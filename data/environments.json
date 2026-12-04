@@ -1,0 +1,24 @@
+{
+	"environments": [
+		{
+			"id": "Арена Гнева",
+			"name_key": "ENV_WRATH_ARENA",
+			"condition_type": "DAMAGE_TO_ENEMY_UNITS",
+			"replace_mode": "FULL_REPLACE",
+			"target_count": 10,
+			"duration_turns": 3,
+			"effect_id": "wrath_burn",
+			"power": 1
+		},
+		{
+			"id": "Жар Крылышек",
+			"name_key": "ENV_WING_HEAT",
+			"condition_type": "DAMAGE_TO_ENEMY_UNITS",
+			"replace_mode": "FULL_REPLACE",
+			"target_count": 10,
+			"duration_turns": 3,
+			"effect_id": "boss_heat",
+			"power": 1
+		}
+	]
+}

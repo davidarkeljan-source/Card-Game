@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://cbjhjg2td05m4"]
+
+[ext_resource type="Script" uid="uid://c2t4qqb0qs27h" path="res://boss_view/Boss_View.gd" id="1_ju864"]
+
+[node name="BossView" type="Control" unique_id=362413435]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ju864")

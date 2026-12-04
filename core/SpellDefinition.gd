@@ -1,0 +1,32 @@
+class_name SpellDefinition
+extends Resource
+
+enum TargetType {
+	NONE,
+	ENEMY_UNIT,
+	ALLY_UNIT,
+	ANY_UNIT,
+	ENEMY_HERO,
+	ALL_ENEMIES
+}
+
+enum EffectType {
+	DAMAGE,
+	HEAL_LIFESTEAL,
+	DRAW_CARDS,
+	STUN_CONTROL,
+	BUFF_STATS
+}
+
+@export var id: String = ""
+@export var name_key: String = ""
+@export var desc_key: String = ""
+@export var school: CardDefinition.School = CardDefinition.School.NONE
+@export var mana_cost: int = 1
+@export var cooldown_turns: int = 2
+@export var target_type: TargetType = TargetType.ENEMY_UNIT
+@export var effect_type: EffectType = EffectType.DAMAGE
+@export var base_power: int = 2
+@export var escalation_multiplier: float = 1.5
+@export var max_escalation_turns: int = 3
+@export var spell_level: int = 1

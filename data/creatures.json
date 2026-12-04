@@ -1,0 +1,70 @@
+{
+	"creatures": [
+		{
+			"id": "Бес",
+			"name_key": "UNIT_IMP",
+			"school": "DESTRUCTION",
+			"mana_cost": 1,
+			"attack": 1,
+			"health": 2,
+			"tags": [],
+			"default_spell_id": "bolt",
+			"alt_spell_ids": ["inferno"]
+		},
+		{
+			"id": "Собиратель",
+			"name_key": "UNIT_COLLECTOR",
+			"school": "GREED",
+			"mana_cost": 2,
+			"attack": 2,
+			"health": 1,
+			"tags": ["deathrattle_draw"],
+			"default_spell_id": "greed",
+			"alt_spell_ids": ["bolt"]
+		},
+		{
+			"id": "Страж",
+			"name_key": "UNIT_GUARD",
+			"school": "LUST",
+			"mana_cost": 2,
+			"attack": 2,
+			"health": 4,
+			"tags": ["taunt"],
+			"default_spell_id": "charm",
+			"alt_spell_ids": ["rage_buff"]
+		},
+		{
+			"id": "Храмовник",
+			"name_key": "UNIT_TEMPLAR",
+			"school": "WRATH",
+			"mana_cost": 3,
+			"attack": 3,
+			"health": 2,
+			"tags": ["divine_shield"],
+			"default_spell_id": "bolt",
+			"alt_spell_ids": ["rage_buff"]
+		},
+		{
+			"id": "Пожиратель",
+			"name_key": "UNIT_DEVOURER",
+			"school": "GLUTTONY",
+			"mana_cost": 3,
+			"attack": 2,
+			"health": 5,
+			"tags": ["lifesteal"],
+			"default_spell_id": "drain",
+			"alt_spell_ids": ["rage_buff"]
+		},
+		{
+			"id": "Берсерк",
+			"name_key": "UNIT_BERSERKER",
+			"school": "WRATH",
+			"mana_cost": 4,
+			"attack": 3,
+			"health": 4,
+			"tags": [],
+			"default_spell_id": "rage_buff",
+			"alt_spell_ids": ["inferno"]
+		}
+	]
+}

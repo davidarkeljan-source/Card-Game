@@ -1,0 +1,7 @@
+join Босс center
+Босс: Думаешь, ты переживёшь мой жопный огонь? Проверим за туалетом!
+- Принять вызов (+25 золота)
+	[signal arg="give_gold:25"]
+	[signal arg="flag:accepted_challenge"]
+- Сразу в бой!
+	[signal arg="start_battle"]

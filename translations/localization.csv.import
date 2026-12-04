@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://don02qtcprk4c"
+
+[deps]
+
+files=["res://translations/localization.ru.translation", "res://translations/localization.en.translation", "res://translations/localization.fr.translation"]
+
+source_file="res://translations/localization.csv"
+dest_files=["res://translations/localization.ru.translation", "res://translations/localization.en.translation", "res://translations/localization.fr.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
