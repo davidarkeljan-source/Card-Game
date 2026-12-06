@@ -4,7 +4,7 @@ extends Node
 signal queue_finished
 
 var is_playing: bool = false
-var step_delay: float = 0.40
+var step_delay: float = 0.36
 var board_view: BoardView = null
 var boss_view: BossView = null
 
@@ -47,6 +47,21 @@ func _sync_views(state: BattleState) -> void:
 		boss_view.refresh_stats(state)
 
 
+func _build_visual_spell(def: CardDefinition, is_player: bool) -> SpellDefinition:
+	var spell_id: String = def.default_spell_id
+	var level: int = 1
+	if is_player and SaveManager.owned_creatures.has(def.id):
+		var entry: Dictionary = SaveManager.owned_creatures[def.id]
+		spell_id = str(entry.get("equipped_spell_id", spell_id))
+		level = int(entry.get("spell_level", 1))
+	var base_sp: SpellDefinition = GameData.get_spell(spell_id)
+	if base_sp == null:
+		return null
+	var sp_copy: SpellDefinition = base_sp.duplicate()
+	sp_copy.spell_level = level
+	return sp_copy
+
+
 func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 	match cmd.type:
 		VisualCommand.Type.TURN_STARTED:
@@ -58,16 +73,21 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			else:
 				v_state.enemy_max_mana = mini(v_state.enemy_max_mana + 1, v_state.config.max_mana_cap) if v_state.turn_number > 1 else v_state.config.start_mana
 				v_state.enemy_mana = v_state.enemy_max_mana
+
+			var ended_board: Array[CardInstance] = v_state.enemy_board if cmd.is_player else v_state.player_board
+			for u in ended_board:
+				if u != null:
+					u.is_stunned = false
+
 			var turn_board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
 			for u in turn_board:
 				if u != null:
 					u.turns_on_board += 1
-					u.actions_left = 1
-					u.is_stunned = false
+					u.actions_left = 0 if u.is_stunned else 1
 					if u.spell_cooldown_left > 0:
 						u.spell_cooldown_left -= 1
 			_sync_views(v_state)
-			await _wait_step(0.6)
+			await _wait_step(0.55)
 
 		VisualCommand.Type.CARD_DRAWN:
 			var deck: Array[CardDefinition] = v_state.player_deck if cmd.is_player else v_state.enemy_deck
@@ -76,28 +96,35 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 				deck.pop_back()
 			var def: CardDefinition = GameData.get_creature(cmd.tag)
 			if def != null:
-				var sp: SpellDefinition = GameData.get_spell(def.default_spell_id)
+				var sp: SpellDefinition = _build_visual_spell(def, cmd.is_player)
 				hand.append(CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp))
 			_sync_views(v_state)
 
 		VisualCommand.Type.CREATURE_SUMMONED:
+			var board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
+			var hand: Array[CardInstance] = v_state.player_hand if cmd.is_player else v_state.enemy_hand
+			var summoned_inst: CardInstance = null
+			for i in range(hand.size()):
+				if hand[i].creature_def != null and hand[i].creature_def.id == cmd.tag:
+					summoned_inst = hand[i]
+					summoned_inst.instance_id = cmd.source_id
+					hand.remove_at(i)
+					break
+
 			var def: CardDefinition = GameData.get_creature(cmd.tag)
-			if def != null and cmd.slot_index >= 0:
-				var sp: SpellDefinition = GameData.get_spell(def.default_spell_id)
-				var inst := CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp)
-				inst.actions_left = 1 if def.tags.has("charge") else 0
-				var board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
-				var hand: Array[CardInstance] = v_state.player_hand if cmd.is_player else v_state.enemy_hand
-				if cmd.slot_index < board.size():
-					board[cmd.slot_index] = inst
+			if summoned_inst == null and def != null:
+				var sp: SpellDefinition = _build_visual_spell(def, cmd.is_player)
+				summoned_inst = CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp)
+
+			if summoned_inst != null and cmd.slot_index >= 0 and cmd.slot_index < board.size():
+				summoned_inst.actions_left = 1 if (def != null and def.tags.has("charge")) else 0
+				board[cmd.slot_index] = summoned_inst
+				var cost: int = summoned_inst.current_mana_cost
 				if cmd.is_player:
-					v_state.player_mana = maxi(0, v_state.player_mana - def.mana_cost)
+					v_state.player_mana = maxi(0, v_state.player_mana - cost)
 				else:
-					v_state.enemy_mana = maxi(0, v_state.enemy_mana - def.mana_cost)
-				for i in range(hand.size()):
-					if hand[i].creature_def != null and hand[i].creature_def.id == cmd.tag:
-						hand.remove_at(i)
-						break
+					v_state.enemy_mana = maxi(0, v_state.enemy_mana - cost)
+
 			_sync_views(v_state)
 			var slot: BoardSlot = _get_slot(cmd.is_player, cmd.slot_index)
 			var dir_y: float = -14.0 if cmd.is_player else 14.0
@@ -114,6 +141,16 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 					else:
 						v_state.enemy_mana = maxi(0, v_state.enemy_mana - caster.bound_spell.mana_cost)
 					caster.spell_cooldown_left = maxi(1, caster.bound_spell.cooldown_turns)
+					if cmd.target_id >= 0:
+						var target_u: CardInstance = v_state.find_unit_by_id(cmd.target_id)
+						if target_u != null:
+							if caster.bound_spell.effect_type == SpellDefinition.EffectType.BUFF_STATS:
+								target_u.current_attack += cmd.value
+								target_u.current_health += cmd.value
+								target_u.max_health += cmd.value
+							elif caster.bound_spell.effect_type == SpellDefinition.EffectType.STUN_CONTROL:
+								target_u.is_stunned = true
+								target_u.actions_left = 0
 			_sync_views(v_state)
 			var dir_y: float = -16.0 if cmd.is_player else 16.0
 			await _pulse_control(caster_slot, Vector2(0.0, dir_y))
@@ -158,7 +195,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			if cmd.is_player:
 				v_state.player_hp = mini(v_state.player_hp + cmd.value, v_state.config.player_start_hp)
 			else:
-				v_state.enemy_hp += cmd.value
+				v_state.enemy_hp = mini(v_state.enemy_hp + cmd.value, v_state.enemy_max_hp)
 			_sync_views(v_state)
 
 		VisualCommand.Type.UNIT_DIED:
@@ -187,7 +224,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 					v_state.player_half_env = env_copy.clone_runtime()
 					v_state.enemy_half_env = env_copy.clone_runtime()
 			_sync_views(v_state)
-			await _wait_step(0.6)
+			await _wait_step(0.55)
 
 		VisualCommand.Type.ENV_PROGRESS:
 			var prep: ZoneEffect = v_state.player_prepared_env if cmd.is_player else v_state.enemy_prepared_env
@@ -200,6 +237,14 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 				v_state.player_half_env = null
 			else:
 				v_state.enemy_half_env = null
+			_sync_views(v_state)
+
+		VisualCommand.Type.DECK_RESHUFFLED, VisualCommand.Type.CARD_BURNED:
+			await _wait_step(0.45)
+
+		VisualCommand.Type.GAME_OVER:
+			v_state.game_over = true
+			v_state.player_won = cmd.is_player
 			_sync_views(v_state)
 
 

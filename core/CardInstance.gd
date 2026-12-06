@@ -24,12 +24,13 @@ var is_stunned: bool:
 	set(value):
 		stun_turns_left = 1 if value else 0
 
+
 static func create_creature(p_instance_id: int, def: CardDefinition, p_owner_is_player: bool, p_spell: SpellDefinition = null) -> CardInstance:
 	var inst := CardInstance.new()
 	inst.instance_id = p_instance_id
 	inst.owner_is_player = p_owner_is_player
 	inst.creature_def = def
-	inst.bound_spell = p_spell
+	inst.bound_spell = p_spell.duplicate() if p_spell != null else null
 	inst.spell_cooldown_left = 0
 	inst.current_mana_cost = def.mana_cost
 	inst.current_attack = def.attack
@@ -38,17 +39,22 @@ static func create_creature(p_instance_id: int, def: CardDefinition, p_owner_is_
 	inst.has_divine_shield = def.tags.has("divine_shield")
 	return inst
 
+
 func get_definition_id() -> String:
 	return creature_def.id if creature_def != null else ""
+
 
 func has_taunt() -> bool:
 	return creature_def != null and creature_def.tags.has("taunt")
 
+
 func has_lifesteal() -> bool:
 	return creature_def != null and creature_def.tags.has("lifesteal")
 
+
 func has_deathrattle() -> bool:
 	return creature_def != null and creature_def.tags.has("deathrattle_draw")
+
 
 func take_damage(amount: int) -> int:
 	if amount <= 0:
@@ -59,10 +65,12 @@ func take_damage(amount: int) -> int:
 	current_health -= amount
 	return amount
 
+
 func can_cast_bound_spell(available_mana: int) -> bool:
 	if bound_spell == null or is_stunned:
 		return false
 	return spell_cooldown_left <= 0 and bound_spell.mana_cost <= available_mana
+
 
 func get_bound_spell_power() -> int:
 	if bound_spell == null:
@@ -72,12 +80,13 @@ func get_bound_spell_power() -> int:
 	var scaled: float = float(bound_spell.base_power + level_bonus) * pow(bound_spell.escalation_multiplier, float(effective_turns))
 	return roundi(scaled)
 
+
 func clone() -> CardInstance:
 	var copy := CardInstance.new()
 	copy.instance_id = instance_id
 	copy.owner_is_player = owner_is_player
 	copy.creature_def = creature_def
-	copy.bound_spell = bound_spell
+	copy.bound_spell = bound_spell.duplicate() if bound_spell != null else null
 	copy.spell_cooldown_left = spell_cooldown_left
 	copy.current_mana_cost = current_mana_cost
 	copy.current_attack = current_attack

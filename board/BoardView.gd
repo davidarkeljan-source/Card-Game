@@ -306,7 +306,8 @@ func _on_player_action_done(pre_state: BattleState) -> void:
 			parent_screen.call("_check_battle_completion")
 		return
 
-	if sys.state.enemy_hp <= 15:
+	var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
+	if sys.state.enemy_hp <= low_hp_threshold:
 		EventBus.battle_event_triggered.emit("boss_low_hp")
 	elif sys.state.has_player_active_env():
 		EventBus.battle_event_triggered.emit("player_env_activated")

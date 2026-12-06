@@ -1,4 +1,4 @@
-keys,ru,en,fr
+keys,?plural,ru,en,fr
 UI_HUB_TITLE,ЛАГЕРЬ (ХАБ КАМПАНИИ),CAMP (CAMPAIGN HUB),CAMP (HUB DE CAMPAGNE)
 UI_HUB_INFO,"Золото: %d  |  Окружение: %s
 Сюжетные флаги: %s","Gold: %d  |  Environment: %s
@@ -89,7 +89,10 @@ UI_BATTLE_HAND,Рука: %d/%d,Hand: %d/%d,Main : %d/%d
 UI_BATTLE_ALTAR_TITLE,АЛТАРЬ ОКРУЖЕНИЯ,ENVIRONMENT ALTAR,AUTEL D'ENVIRONNEMENT
 UI_BATTLE_ALTAR_ACTIVATE,Активировать Алтарь,Activate Altar,Activer l'Autel
 UI_ALTAR_CARD,Карта: %s,Card: %s,Carte : %s
-UI_ALTAR_CHARGE_DMG,Заряд: %d/%d урона,Charge: %d/%d damage,Charge : %d/%d dégâts
+UI_ALTAR_CHARGE,,Заряд: %d/%d,Charge: %d/%d,Charge : %d/%d
+UI_SHOP_UPGRADE_SPELL,,Улучшить до ур. %d (%d зол.),Upgrade to Lv.%d (%d gold),Améliorer niv. %d (%d or)
+UI_SHOP_MSG_SPELL_UPGRADED,,Умение «%s» улучшено до ур. %d!,Skill "%s" upgraded to Lv.%d!,Compétence « %s » améliorée niv. %d !
+UI_SHOP_LOCKED_CREATURE,,Закрыто в кампании,Locked in campaign,Verrouillé dans la campagne
 UI_ALTAR_WAITING,(Ждёт исчезновения текущей карты окружения),(Waiting for active environment to expire),(En attente de la fin de l'environnement actif)
 UI_ALTAR_HALF_FMT,%s (%d х.),%s (%dt),%s (%dt)
 UI_ALTAR_EMPTY,пусто,empty,vide

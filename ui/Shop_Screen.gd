@@ -2,6 +2,8 @@ class_name ShopScreen
 extends Control
 
 const SPELL_UNLOCK_COST: int = 40
+const SPELL_UPGRADE_BASE_COST: int = 50
+const MAX_SPELL_LEVEL: int = 5
 const ENV_UNLOCK_COST: int = 50
 
 var gold_label: Label
@@ -39,27 +41,28 @@ func _build_ui() -> void:
 	gold_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(gold_label)
 
-	var add_gold_btn := Button.new()
-	add_gold_btn.text = tr("UI_SHOP_ADD_GOLD")
-	add_gold_btn.custom_minimum_size = Vector2(160, 42)
-	add_gold_btn.pressed.connect(func() -> void:
-		SaveManager.gold += 100
-		SaveManager.save_game()
-		status_label.text = tr("UI_SHOP_MSG_GOLD")
-		refresh_ui()
-	)
-	top_bar.add_child(add_gold_btn)
+	if OS.is_debug_build():
+		var add_gold_btn := Button.new()
+		add_gold_btn.text = tr("UI_SHOP_ADD_GOLD")
+		add_gold_btn.custom_minimum_size = Vector2(160, 42)
+		add_gold_btn.pressed.connect(func() -> void:
+			SaveManager.gold += 100
+			SaveManager.save_game()
+			status_label.text = tr("UI_SHOP_MSG_GOLD")
+			refresh_ui()
+		)
+		top_bar.add_child(add_gold_btn)
 
-	var reset_btn := Button.new()
-	reset_btn.text = tr("UI_SHOP_RESET")
-	reset_btn.custom_minimum_size = Vector2(140, 42)
-	reset_btn.pressed.connect(func() -> void:
-		SaveManager.reset_to_new_game()
-		SaveManager.save_game()
-		status_label.text = tr("UI_SHOP_MSG_RESET")
-		refresh_ui()
-	)
-	top_bar.add_child(reset_btn)
+		var reset_btn := Button.new()
+		reset_btn.text = tr("UI_SHOP_RESET")
+		reset_btn.custom_minimum_size = Vector2(140, 42)
+		reset_btn.pressed.connect(func() -> void:
+			SaveManager.reset_to_new_game()
+			SaveManager.save_game()
+			status_label.text = tr("UI_SHOP_MSG_RESET")
+			refresh_ui()
+		)
+		top_bar.add_child(reset_btn)
 
 	var hub_btn := Button.new()
 	hub_btn.text = tr("UI_SHOP_TO_HUB")
@@ -87,6 +90,20 @@ func _build_ui() -> void:
 
 	inspect_popup = CardInspectPopup.new()
 	add_child(inspect_popup)
+
+
+func _ensure_creature_entry(creature_id: String) -> Dictionary:
+	if not SaveManager.owned_creatures.has(creature_id):
+		var def: CardDefinition = GameData.get_creature(creature_id)
+		var def_spell: String = def.default_spell_id if def != null else ""
+		var unlocked_sp: Array[String] = [def_spell] if def_spell != "" else []
+		SaveManager.owned_creatures[creature_id] = {
+			"unlocked": SaveManager.STARTER_CREATURE_IDS.has(creature_id),
+			"equipped_spell_id": def_spell,
+			"unlocked_spells": unlocked_sp,
+			"spell_level": 1
+		}
+	return SaveManager.owned_creatures[creature_id]
 
 
 func refresh_ui() -> void:
@@ -137,7 +154,8 @@ func refresh_ui() -> void:
 
 	for cid in GameData.creatures.keys():
 		var def: CardDefinition = GameData.creatures[cid]
-		var entry: Dictionary = SaveManager.owned_creatures.get(cid, {})
+		var entry: Dictionary = _ensure_creature_entry(str(cid))
+		var is_unlocked: bool = bool(entry.get("unlocked", false))
 		var equipped_id: String = str(entry.get("equipped_spell_id", def.default_spell_id))
 		var unlocked_list: Array = entry.get("unlocked_spells", [def.default_spell_id])
 		var sp_level: int = int(entry.get("spell_level", 1))
@@ -153,7 +171,7 @@ func refresh_ui() -> void:
 
 		var info := Label.new()
 		info.text = tr("UI_SHOP_CR_ROW") % [tr(def.name_key), def.mana_cost, def.attack, def.health]
-		info.custom_minimum_size = Vector2(220, 0)
+		info.custom_minimum_size = Vector2(210, 0)
 		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hbox.add_child(info)
 
@@ -164,6 +182,14 @@ func refresh_ui() -> void:
 			inspect_popup.show_creature(def, equipped_id, sp_level)
 		)
 		hbox.add_child(inspect_btn)
+
+		if not is_unlocked:
+			var locked_lbl := Label.new()
+			locked_lbl.text = tr("UI_SHOP_LOCKED_CREATURE")
+			locked_lbl.modulate = Color(0.7, 0.7, 0.7, 1.0)
+			locked_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hbox.add_child(locked_lbl)
+			continue
 
 		var all_spell_ids: Array[String] = []
 		if def.default_spell_id != "":
@@ -176,18 +202,27 @@ func refresh_ui() -> void:
 			var sp: SpellDefinition = GameData.get_spell(sid)
 			var sp_name: String = tr(sp.name_key) if sp != null else sid
 			var sp_btn := Button.new()
-			sp_btn.custom_minimum_size = Vector2(220, 42)
+			sp_btn.custom_minimum_size = Vector2(205, 42)
 			if equipped_id == sid:
 				sp_btn.text = tr("UI_SHOP_SPELL_ACTIVE") % sp_name
 				sp_btn.disabled = true
 			elif unlocked_list.has(sid):
 				sp_btn.text = tr("UI_SHOP_SPELL_EQUIP") % sp_name
-				sp_btn.pressed.connect(_on_equip_spell.bind(cid, sid))
+				sp_btn.pressed.connect(_on_equip_spell.bind(str(cid), sid))
 			else:
 				sp_btn.text = tr("UI_SHOP_SPELL_UNLOCK") % [sp_name, SPELL_UNLOCK_COST]
 				sp_btn.disabled = SaveManager.gold < SPELL_UNLOCK_COST
-				sp_btn.pressed.connect(_on_buy_spell.bind(cid, sid))
+				sp_btn.pressed.connect(_on_buy_spell.bind(str(cid), sid))
 			hbox.add_child(sp_btn)
+
+		if sp_level < MAX_SPELL_LEVEL:
+			var upg_cost: int = SPELL_UPGRADE_BASE_COST * sp_level
+			var upg_btn := Button.new()
+			upg_btn.custom_minimum_size = Vector2(215, 42)
+			upg_btn.text = tr("UI_SHOP_UPGRADE_SPELL") % [sp_level + 1, upg_cost]
+			upg_btn.disabled = SaveManager.gold < upg_cost
+			upg_btn.pressed.connect(_on_upgrade_spell.bind(str(cid), upg_cost))
+			hbox.add_child(upg_btn)
 
 
 func _format_env_condition(z: ZoneEffect) -> String:
@@ -204,7 +239,8 @@ func _on_buy_env(env_id: String) -> void:
 	if SaveManager.gold < ENV_UNLOCK_COST:
 		return
 	SaveManager.gold -= ENV_UNLOCK_COST
-	SaveManager.unlocked_env_ids.append(env_id)
+	if not SaveManager.unlocked_env_ids.has(env_id):
+		SaveManager.unlocked_env_ids.append(env_id)
 	SaveManager.equipped_env_id = env_id
 	SaveManager.save_game()
 	var z: ZoneEffect = GameData.get_environment(env_id)
@@ -224,10 +260,11 @@ func _on_buy_spell(creature_id: String, spell_id: String) -> void:
 	if SaveManager.gold < SPELL_UNLOCK_COST:
 		return
 	SaveManager.gold -= SPELL_UNLOCK_COST
-	var entry: Dictionary = SaveManager.owned_creatures[creature_id]
-	var unlocked_list: Array = entry["unlocked_spells"]
+	var entry: Dictionary = _ensure_creature_entry(creature_id)
+	var unlocked_list: Array = entry.get("unlocked_spells", [])
 	if not unlocked_list.has(spell_id):
 		unlocked_list.append(spell_id)
+	entry["unlocked_spells"] = unlocked_list
 	entry["equipped_spell_id"] = spell_id
 	SaveManager.save_game()
 	var def: CardDefinition = GameData.get_creature(creature_id)
@@ -236,9 +273,26 @@ func _on_buy_spell(creature_id: String, spell_id: String) -> void:
 
 
 func _on_equip_spell(creature_id: String, spell_id: String) -> void:
-	var entry: Dictionary = SaveManager.owned_creatures[creature_id]
+	var entry: Dictionary = _ensure_creature_entry(creature_id)
 	entry["equipped_spell_id"] = spell_id
 	SaveManager.save_game()
 	var def: CardDefinition = GameData.get_creature(creature_id)
 	status_label.text = tr("UI_SHOP_MSG_SPELL_EQUIPPED") % (tr(def.name_key) if def != null else creature_id)
+	refresh_ui()
+
+
+func _on_upgrade_spell(creature_id: String, cost: int) -> void:
+	if SaveManager.gold < cost:
+		return
+	var entry: Dictionary = _ensure_creature_entry(creature_id)
+	var cur_lvl: int = int(entry.get("spell_level", 1))
+	if cur_lvl >= MAX_SPELL_LEVEL:
+		return
+	SaveManager.gold -= cost
+	entry["spell_level"] = cur_lvl + 1
+	SaveManager.save_game()
+	var equipped_id: String = str(entry.get("equipped_spell_id", ""))
+	var sp: SpellDefinition = GameData.get_spell(equipped_id)
+	var sp_name: String = tr(sp.name_key) if sp != null else equipped_id
+	status_label.text = tr("UI_SHOP_MSG_SPELL_UPGRADED") % [sp_name, cur_lvl + 1]
 	refresh_ui()

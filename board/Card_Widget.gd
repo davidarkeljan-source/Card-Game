@@ -58,6 +58,7 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 
 func set_selected(selected: bool) -> void:
 	is_selected = selected
+	offset_transform_visual_only = false
 	offset_transform_enabled = true
 	offset_transform_position = Vector2(0.0, -22.0) if selected else Vector2.ZERO
 	if selected:

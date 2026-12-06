@@ -82,7 +82,10 @@ func _on_player_end_turn() -> void:
 	var cmds: Array[VisualCommand] = sys.pop_commands()
 	await visual_queue.play_commands(cmds, pre_state, sys.state)
 	_check_battle_completion()
-
+	if not sys.state.game_over:
+		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
+		if sys.state.enemy_hp <= low_hp_threshold:
+			EventBus.battle_event_triggered.emit("boss_low_hp")
 
 func _check_battle_completion() -> void:
 	if not sys.state.game_over or battle_result_processed:

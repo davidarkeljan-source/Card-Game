@@ -12,8 +12,6 @@ static func execute_turn(sys: ActionSystem) -> Array[String]:
 		if sys.activate_prepared_environment(false):
 			logs.append("ENV_ACTIVATED")
 
-	_play_creatures_on_curve(sys, logs)
-
 	for slot_idx in range(state.enemy_board.size()):
 		if state.game_over:
 			break
@@ -22,6 +20,8 @@ static func execute_turn(sys: ActionSystem) -> Array[String]:
 			var target_id: int = _pick_spell_target(state, unit)
 			if target_id != -2 and sys.cast_unit_spell(false, slot_idx, target_id):
 				logs.append("SPELL_CAST:" + unit.bound_spell.id)
+
+	_play_creatures_on_curve(sys, logs)
 
 	for slot_idx in range(state.enemy_board.size()):
 		if state.game_over:
@@ -65,15 +65,23 @@ static func _find_empty_slot(board: Array[CardInstance]) -> int:
 	return -1
 
 
+static func _has_any_unit(board: Array[CardInstance]) -> bool:
+	for u in board:
+		if u != null and u.current_health > 0:
+			return true
+	return false
+
+
 static func _pick_spell_target(state: BattleState, caster: CardInstance) -> int:
 	var sp: SpellDefinition = caster.bound_spell
 	if sp == null:
 		return -2
 
-	if sp.target_type == SpellDefinition.TargetType.NONE or sp.target_type == SpellDefinition.TargetType.ALL_ENEMIES:
+	if sp.target_type == SpellDefinition.TargetType.NONE or sp.target_type == SpellDefinition.TargetType.ENEMY_HERO:
 		return -1
-	if sp.target_type == SpellDefinition.TargetType.ENEMY_HERO:
-		return -1
+
+	if sp.target_type == SpellDefinition.TargetType.ALL_ENEMIES:
+		return -1 if _has_any_unit(state.player_board) else -2
 
 	if sp.target_type == SpellDefinition.TargetType.ALLY_UNIT or sp.effect_type == SpellDefinition.EffectType.BUFF_STATS:
 		var best_ally: CardInstance = null
@@ -116,21 +124,17 @@ static func _pick_spell_target(state: BattleState, caster: CardInstance) -> int:
 
 	if best_dmg_target != null and best_dmg_score > 0:
 		return best_dmg_target.instance_id
-	if sp.target_type == SpellDefinition.TargetType.ANY_UNIT:
-		return -1
-	return best_dmg_target.instance_id if best_dmg_target != null else -2
+	return -2
 
 
 static func _pick_attack_target(state: BattleState, attacker: CardInstance) -> int:
 	var taunt_slots: Array[int] = []
-	var has_flying: bool = attacker.creature_def.tags.has("flying")
-
 	for i in range(state.player_board.size()):
 		var u: CardInstance = state.player_board[i]
 		if u != null and u.has_taunt():
 			taunt_slots.append(i)
 
-	if not taunt_slots.is_empty() and not has_flying:
+	if not taunt_slots.is_empty():
 		var best_taunt: int = taunt_slots[0]
 		var lowest_hp: int = 999
 		for idx in taunt_slots:
