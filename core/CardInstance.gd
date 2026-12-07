@@ -77,8 +77,9 @@ func get_bound_spell_power() -> int:
 		return 0
 	var effective_turns: int = clampi(turns_on_board, 0, bound_spell.max_escalation_turns)
 	var level_bonus: int = maxi(0, bound_spell.spell_level - 1)
-	var scaled: float = float(bound_spell.base_power + level_bonus) * pow(bound_spell.escalation_multiplier, float(effective_turns))
-	return roundi(scaled)
+	var step_ratio: float = maxf(0.0, bound_spell.escalation_multiplier - 1.0)
+	var linear_bonus: int = roundi(float(bound_spell.base_power) * step_ratio * float(effective_turns))
+	return bound_spell.base_power + level_bonus + linear_bonus
 
 
 func clone() -> CardInstance:

@@ -1,6 +1,8 @@
 class_name GameData
 extends RefCounted
 
+const MAX_BOSS_DECK_SIZE: int = 30
+
 static var _is_loaded: bool = false
 static var spells: Dictionary = {}
 static var creatures: Dictionary = {}
@@ -61,6 +63,8 @@ static func build_boss_deck(boss: BossDefinition) -> Array[CardDefinition]:
 		if def == null:
 			continue
 		for i in range(count):
+			if deck.size() >= MAX_BOSS_DECK_SIZE:
+				return deck
 			deck.append(def)
 	return deck
 
@@ -79,18 +83,12 @@ static func _read_json(path: String) -> Dictionary:
 
 static func _parse_school(raw: String) -> CardDefinition.School:
 	match raw:
-		"DESTRUCTION":
-			return CardDefinition.School.DESTRUCTION
-		"WRATH":
-			return CardDefinition.School.WRATH
-		"LUST":
-			return CardDefinition.School.LUST
-		"GREED":
-			return CardDefinition.School.GREED
-		"GLUTTONY":
-			return CardDefinition.School.GLUTTONY
-		_:
-			return CardDefinition.School.NONE
+		"DESTRUCTION": return CardDefinition.School.DESTRUCTION
+		"WRATH": return CardDefinition.School.WRATH
+		"LUST": return CardDefinition.School.LUST
+		"GREED": return CardDefinition.School.GREED
+		"GLUTTONY": return CardDefinition.School.GLUTTONY
+		_: return CardDefinition.School.NONE
 
 
 static func _load_spells() -> void:
@@ -110,29 +108,18 @@ static func _load_spells() -> void:
 		s.escalation_multiplier = float(d.get("escalation_multiplier", 1.5))
 		s.max_escalation_turns = int(d.get("max_escalation_turns", 3))
 		match str(d.get("target_type", "ENEMY_UNIT")):
-			"NONE":
-				s.target_type = SpellDefinition.TargetType.NONE
-			"ALLY_UNIT":
-				s.target_type = SpellDefinition.TargetType.ALLY_UNIT
-			"ANY_UNIT":
-				s.target_type = SpellDefinition.TargetType.ANY_UNIT
-			"ENEMY_HERO":
-				s.target_type = SpellDefinition.TargetType.ENEMY_HERO
-			"ALL_ENEMIES":
-				s.target_type = SpellDefinition.TargetType.ALL_ENEMIES
-			_:
-				s.target_type = SpellDefinition.TargetType.ENEMY_UNIT
+			"NONE": s.target_type = SpellDefinition.TargetType.NONE
+			"ALLY_UNIT": s.target_type = SpellDefinition.TargetType.ALLY_UNIT
+			"ANY_UNIT": s.target_type = SpellDefinition.TargetType.ANY_UNIT
+			"ENEMY_HERO": s.target_type = SpellDefinition.TargetType.ENEMY_HERO
+			"ALL_ENEMIES": s.target_type = SpellDefinition.TargetType.ALL_ENEMIES
+			_: s.target_type = SpellDefinition.TargetType.ENEMY_UNIT
 		match str(d.get("effect_type", "DAMAGE")):
-			"HEAL_LIFESTEAL":
-				s.effect_type = SpellDefinition.EffectType.HEAL_LIFESTEAL
-			"DRAW_CARDS":
-				s.effect_type = SpellDefinition.EffectType.DRAW_CARDS
-			"STUN_CONTROL":
-				s.effect_type = SpellDefinition.EffectType.STUN_CONTROL
-			"BUFF_STATS":
-				s.effect_type = SpellDefinition.EffectType.BUFF_STATS
-			_:
-				s.effect_type = SpellDefinition.EffectType.DAMAGE
+			"HEAL_LIFESTEAL": s.effect_type = SpellDefinition.EffectType.HEAL_LIFESTEAL
+			"DRAW_CARDS": s.effect_type = SpellDefinition.EffectType.DRAW_CARDS
+			"STUN_CONTROL": s.effect_type = SpellDefinition.EffectType.STUN_CONTROL
+			"BUFF_STATS": s.effect_type = SpellDefinition.EffectType.BUFF_STATS
+			_: s.effect_type = SpellDefinition.EffectType.DAMAGE
 		spells[s.id] = s
 
 
@@ -150,6 +137,7 @@ static func _load_creatures() -> void:
 		c.mana_cost = int(d.get("mana_cost", 1))
 		c.attack = int(d.get("attack", 1))
 		c.health = int(d.get("health", 1))
+		c.unlock_cost = int(d.get("unlock_cost", 50))
 		c.default_spell_id = str(d.get("default_spell_id", ""))
 		for t in d.get("tags", []):
 			c.tags.append(str(t))
@@ -169,20 +157,14 @@ static func _load_environments() -> void:
 		z.name_key = str(d.get("name_key", z.id))
 		z.desc_key = str(d.get("desc_key", ""))
 		match str(d.get("condition_type", "DAMAGE_TO_ENEMY_UNITS")):
-			"ENEMY_KILLS":
-				z.condition_type = ZoneEffect.ConditionType.ENEMY_KILLS
-			"SPELLS_CAST":
-				z.condition_type = ZoneEffect.ConditionType.SPELLS_CAST
-			"TURNS_PASSED":
-				z.condition_type = ZoneEffect.ConditionType.TURNS_PASSED
-			_:
-				z.condition_type = ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS
+			"ENEMY_KILLS": z.condition_type = ZoneEffect.ConditionType.ENEMY_KILLS
+			"SPELLS_CAST": z.condition_type = ZoneEffect.ConditionType.SPELLS_CAST
+			"TURNS_PASSED": z.condition_type = ZoneEffect.ConditionType.TURNS_PASSED
+			_: z.condition_type = ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS
 		match str(d.get("replace_mode", "FULL_REPLACE")):
-			"OWN_HALF_ONLY":
-				z.replace_mode = ZoneEffect.ReplaceMode.OWN_HALF_ONLY
-			_:
-				z.replace_mode = ZoneEffect.ReplaceMode.FULL_REPLACE
-		z.target_count = int(d.get("target_count", 10))
+			"OWN_HALF_ONLY": z.replace_mode = ZoneEffect.ReplaceMode.OWN_HALF_ONLY
+			_: z.replace_mode = ZoneEffect.ReplaceMode.FULL_REPLACE
+		z.target_count = int(d.get("target_count", 16))
 		z.duration_turns = int(d.get("duration_turns", 3))
 		z.effect_id = str(d.get("effect_id", ""))
 		z.power = int(d.get("power", 1))

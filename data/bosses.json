@@ -10,11 +10,11 @@
 			"reward_gold": 60,
 			"reward_env_id": "ENV_WING_HEAT",
 			"deck": [
-				{ "id": "IMP", "count": 4 },
-				{ "id": "COLLECTOR", "count": 3 },
-				{ "id": "GUARD", "count": 3 },
-				{ "id": "TEMPLAR", "count": 3 },
-				{ "id": "BERSERKER", "count": 3 }
+				{ "id": "IMP", "count": 6 },
+				{ "id": "COLLECTOR", "count": 5 },
+				{ "id": "GUARD", "count": 5 },
+				{ "id": "TEMPLAR", "count": 5 },
+				{ "id": "BERSERKER", "count": 5 }
 			],
 			"events": {
 				"boss_low_hp": "res://vn/boss_phase2.dtl",
@@ -32,11 +32,11 @@
 			"reward_gold": 100,
 			"reward_env_id": "ENV_WRATH_ARENA",
 			"deck": [
-				{ "id": "IMP", "count": 3 },
-				{ "id": "GUARD", "count": 4 },
-				{ "id": "DEVOURER", "count": 4 },
-				{ "id": "TEMPLAR", "count": 3 },
-				{ "id": "BERSERKER", "count": 4 }
+				{ "id": "IMP", "count": 5 },
+				{ "id": "GUARD", "count": 6 },
+				{ "id": "DEVOURER", "count": 6 },
+				{ "id": "TEMPLAR", "count": 5 },
+				{ "id": "BERSERKER", "count": 6 }
 			],
 			"events": {
 				"boss_low_hp": "res://vn/boss_phase2.dtl",

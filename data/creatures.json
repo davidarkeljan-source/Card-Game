@@ -7,6 +7,7 @@
 			"mana_cost": 1,
 			"attack": 1,
 			"health": 2,
+			"unlock_cost": 0,
 			"tags": [],
 			"default_spell_id": "bolt",
 			"alt_spell_ids": ["inferno"]
@@ -18,6 +19,7 @@
 			"mana_cost": 2,
 			"attack": 2,
 			"health": 1,
+			"unlock_cost": 40,
 			"tags": ["deathrattle_draw"],
 			"default_spell_id": "greed",
 			"alt_spell_ids": ["bolt"]
@@ -29,6 +31,7 @@
 			"mana_cost": 2,
 			"attack": 2,
 			"health": 4,
+			"unlock_cost": 50,
 			"tags": ["taunt"],
 			"default_spell_id": "charm",
 			"alt_spell_ids": ["rage_buff"]
@@ -40,6 +43,7 @@
 			"mana_cost": 3,
 			"attack": 3,
 			"health": 2,
+			"unlock_cost": 75,
 			"tags": ["divine_shield"],
 			"default_spell_id": "bolt",
 			"alt_spell_ids": ["rage_buff"]
@@ -51,6 +55,7 @@
 			"mana_cost": 3,
 			"attack": 2,
 			"health": 5,
+			"unlock_cost": 80,
 			"tags": ["lifesteal"],
 			"default_spell_id": "drain",
 			"alt_spell_ids": ["rage_buff"]
@@ -62,6 +67,7 @@
 			"mana_cost": 4,
 			"attack": 3,
 			"health": 4,
+			"unlock_cost": 100,
 			"tags": [],
 			"default_spell_id": "rage_buff",
 			"alt_spell_ids": ["inferno"]

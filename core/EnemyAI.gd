@@ -12,16 +12,9 @@ static func execute_turn(sys: ActionSystem) -> Array[String]:
 		if sys.activate_prepared_environment(false):
 			logs.append("ENV_ACTIVATED")
 
-	for slot_idx in range(state.enemy_board.size()):
-		if state.game_over:
-			break
-		var unit: CardInstance = state.enemy_board[slot_idx]
-		if unit != null and unit.can_cast_bound_spell(state.enemy_mana):
-			var target_id: int = _pick_spell_target(state, unit)
-			if target_id != -2 and sys.cast_unit_spell(false, slot_idx, target_id):
-				logs.append("SPELL_CAST:" + unit.bound_spell.id)
-
+	_cast_spells_by_phase(sys, true, logs)
 	_play_creatures_on_curve(sys, logs)
+	_cast_spells_by_phase(sys, false, logs)
 
 	for slot_idx in range(state.enemy_board.size()):
 		if state.game_over:
@@ -34,6 +27,35 @@ static func execute_turn(sys: ActionSystem) -> Array[String]:
 			logs.append("ATTACK:%d->%d" % [slot_idx, target_slot])
 
 	return logs
+
+
+static func _cast_spells_by_phase(sys: ActionSystem, prep_phase: bool, logs: Array[String]) -> void:
+	var state: BattleState = sys.state
+	for slot_idx in range(state.enemy_board.size()):
+		if state.game_over:
+			break
+		var unit: CardInstance = state.enemy_board[slot_idx]
+		if unit == null or not unit.can_cast_bound_spell(state.enemy_mana):
+			continue
+		var is_prep: bool = _is_preparation_spell(unit.bound_spell)
+		if is_prep != prep_phase:
+			continue
+		if unit.bound_spell.effect_type == SpellDefinition.EffectType.DRAW_CARDS:
+			if state.enemy_hand.size() >= state.config.hand_limit:
+				continue
+		var target_id: int = _pick_spell_target(state, unit)
+		if target_id != -2 and sys.cast_unit_spell(false, slot_idx, target_id):
+			logs.append("SPELL_CAST:" + unit.bound_spell.id)
+
+
+static func _is_preparation_spell(sp: SpellDefinition) -> bool:
+	if sp == null:
+		return false
+	return (
+		sp.effect_type == SpellDefinition.EffectType.DRAW_CARDS
+		or sp.effect_type == SpellDefinition.EffectType.STUN_CONTROL
+		or sp.effect_type == SpellDefinition.EffectType.BUFF_STATS
+	)
 
 
 static func _play_creatures_on_curve(sys: ActionSystem, logs: Array[String]) -> void:
@@ -72,12 +94,22 @@ static func _has_any_unit(board: Array[CardInstance]) -> bool:
 	return false
 
 
+static func _can_pop_shield_with_attack(state: BattleState) -> bool:
+	for u in state.enemy_board:
+		if u != null and u.actions_left > 0 and not u.is_stunned and u.current_attack > 0:
+			return true
+	return false
+
+
 static func _pick_spell_target(state: BattleState, caster: CardInstance) -> int:
 	var sp: SpellDefinition = caster.bound_spell
 	if sp == null:
 		return -2
 
-	if sp.target_type == SpellDefinition.TargetType.NONE or sp.target_type == SpellDefinition.TargetType.ENEMY_HERO:
+	if sp.target_type == SpellDefinition.TargetType.NONE:
+		return -1
+
+	if sp.target_type == SpellDefinition.TargetType.ENEMY_HERO:
 		return -1
 
 	if sp.target_type == SpellDefinition.TargetType.ALL_ENEMIES:
@@ -89,7 +121,7 @@ static func _pick_spell_target(state: BattleState, caster: CardInstance) -> int:
 		for u in state.enemy_board:
 			if u == null:
 				continue
-			var score: int = u.current_health + (4 if u.has_taunt() else 0) + (2 if u.has_divine_shield else 0)
+			var score: int = u.current_health + (4 if u.has_taunt() else 0) + (2 if u.has_divine_shield else 0) + (2 if u.actions_left > 0 else 0)
 			if score > best_score:
 				best_score = score
 				best_ally = u
@@ -107,15 +139,22 @@ static func _pick_spell_target(state: BattleState, caster: CardInstance) -> int:
 				best_stun_target = u
 		return best_stun_target.instance_id if best_stun_target != null else -2
 
+	var is_lifesteal: bool = sp.effect_type == SpellDefinition.EffectType.HEAL_LIFESTEAL or caster.has_lifesteal()
 	var power: int = caster.get_bound_spell_power()
 	var best_dmg_target: CardInstance = null
 	var best_dmg_score: int = -999
+
 	for u in state.player_board:
 		if u == null:
 			continue
+		if u.has_divine_shield:
+			if is_lifesteal:
+				continue
+			if not _can_pop_shield_with_attack(state) and not u.has_taunt():
+				continue
 		var score: int = _evaluate_unit_threat(u)
 		if u.has_divine_shield:
-			score -= 8
+			score -= 10
 		elif u.current_health <= power:
 			score += 6
 		if score > best_dmg_score:
@@ -136,11 +175,14 @@ static func _pick_attack_target(state: BattleState, attacker: CardInstance) -> i
 
 	if not taunt_slots.is_empty():
 		var best_taunt: int = taunt_slots[0]
-		var lowest_hp: int = 999
+		var best_taunt_score: int = -999
 		for idx in taunt_slots:
 			var t_unit: CardInstance = state.player_board[idx]
-			if t_unit.current_health < lowest_hp:
-				lowest_hp = t_unit.current_health
+			var score: int = 20 - t_unit.current_health
+			if t_unit.has_divine_shield:
+				score = 25 if attacker.current_attack == 1 else (score - 8)
+			if score > best_taunt_score:
+				best_taunt_score = score
 				best_taunt = idx
 		return best_taunt
 
