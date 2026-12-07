@@ -1,20 +1,6 @@
 class_name GameData
 extends RefCounted
 
-const CREATURE_ALIASES: Dictionary = {
-	"IMP": "Бес",
-	"COLLECTOR": "Собиратель",
-	"GUARD": "Страж",
-	"TEMPLAR": "Храмовник",
-	"DEVOURER": "Пожиратель",
-	"BERSERKER": "Берсерк"
-}
-
-const ENV_ALIASES: Dictionary = {
-	"ENV_WRATH_ARENA": "Арена Гнева",
-	"ENV_WINGS_HEAT": "Жар Крылышек"
-}
-
 static var _is_loaded: bool = false
 static var spells: Dictionary = {}
 static var creatures: Dictionary = {}
@@ -45,21 +31,12 @@ static func get_spell(spell_id: String) -> SpellDefinition:
 
 static func get_creature(creature_id: String) -> CardDefinition:
 	ensure_loaded()
-	if creatures.has(creature_id):
-		return creatures[creature_id]
-	var alias_id: String = str(CREATURE_ALIASES.get(creature_id, ""))
-	if alias_id != "" and creatures.has(alias_id):
-		return creatures[alias_id]
-	return null
+	return creatures.get(creature_id, null)
 
 
 static func get_environment(env_id: String) -> ZoneEffect:
 	ensure_loaded()
 	var template: ZoneEffect = environments.get(env_id, null)
-	if template == null:
-		var alias_id: String = str(ENV_ALIASES.get(env_id, ""))
-		if alias_id != "":
-			template = environments.get(alias_id, null)
 	return template.clone_runtime() if template != null else null
 
 
@@ -102,12 +79,18 @@ static func _read_json(path: String) -> Dictionary:
 
 static func _parse_school(raw: String) -> CardDefinition.School:
 	match raw:
-		"DESTRUCTION": return CardDefinition.School.DESTRUCTION
-		"WRATH": return CardDefinition.School.WRATH
-		"LUST": return CardDefinition.School.LUST
-		"GREED": return CardDefinition.School.GREED
-		"GLUTTONY": return CardDefinition.School.GLUTTONY
-		_: return CardDefinition.School.NONE
+		"DESTRUCTION":
+			return CardDefinition.School.DESTRUCTION
+		"WRATH":
+			return CardDefinition.School.WRATH
+		"LUST":
+			return CardDefinition.School.LUST
+		"GREED":
+			return CardDefinition.School.GREED
+		"GLUTTONY":
+			return CardDefinition.School.GLUTTONY
+		_:
+			return CardDefinition.School.NONE
 
 
 static func _load_spells() -> void:
@@ -127,18 +110,29 @@ static func _load_spells() -> void:
 		s.escalation_multiplier = float(d.get("escalation_multiplier", 1.5))
 		s.max_escalation_turns = int(d.get("max_escalation_turns", 3))
 		match str(d.get("target_type", "ENEMY_UNIT")):
-			"NONE": s.target_type = SpellDefinition.TargetType.NONE
-			"ALLY_UNIT": s.target_type = SpellDefinition.TargetType.ALLY_UNIT
-			"ANY_UNIT": s.target_type = SpellDefinition.TargetType.ANY_UNIT
-			"ENEMY_HERO": s.target_type = SpellDefinition.TargetType.ENEMY_HERO
-			"ALL_ENEMIES": s.target_type = SpellDefinition.TargetType.ALL_ENEMIES
-			_: s.target_type = SpellDefinition.TargetType.ENEMY_UNIT
+			"NONE":
+				s.target_type = SpellDefinition.TargetType.NONE
+			"ALLY_UNIT":
+				s.target_type = SpellDefinition.TargetType.ALLY_UNIT
+			"ANY_UNIT":
+				s.target_type = SpellDefinition.TargetType.ANY_UNIT
+			"ENEMY_HERO":
+				s.target_type = SpellDefinition.TargetType.ENEMY_HERO
+			"ALL_ENEMIES":
+				s.target_type = SpellDefinition.TargetType.ALL_ENEMIES
+			_:
+				s.target_type = SpellDefinition.TargetType.ENEMY_UNIT
 		match str(d.get("effect_type", "DAMAGE")):
-			"HEAL_LIFESTEAL": s.effect_type = SpellDefinition.EffectType.HEAL_LIFESTEAL
-			"DRAW_CARDS": s.effect_type = SpellDefinition.EffectType.DRAW_CARDS
-			"STUN_CONTROL": s.effect_type = SpellDefinition.EffectType.STUN_CONTROL
-			"BUFF_STATS": s.effect_type = SpellDefinition.EffectType.BUFF_STATS
-			_: s.effect_type = SpellDefinition.EffectType.DAMAGE
+			"HEAL_LIFESTEAL":
+				s.effect_type = SpellDefinition.EffectType.HEAL_LIFESTEAL
+			"DRAW_CARDS":
+				s.effect_type = SpellDefinition.EffectType.DRAW_CARDS
+			"STUN_CONTROL":
+				s.effect_type = SpellDefinition.EffectType.STUN_CONTROL
+			"BUFF_STATS":
+				s.effect_type = SpellDefinition.EffectType.BUFF_STATS
+			_:
+				s.effect_type = SpellDefinition.EffectType.DAMAGE
 		spells[s.id] = s
 
 
@@ -175,13 +169,19 @@ static func _load_environments() -> void:
 		z.name_key = str(d.get("name_key", z.id))
 		z.desc_key = str(d.get("desc_key", ""))
 		match str(d.get("condition_type", "DAMAGE_TO_ENEMY_UNITS")):
-			"ENEMY_KILLS": z.condition_type = ZoneEffect.ConditionType.ENEMY_KILLS
-			"SPELLS_CAST": z.condition_type = ZoneEffect.ConditionType.SPELLS_CAST
-			"TURNS_PASSED": z.condition_type = ZoneEffect.ConditionType.TURNS_PASSED
-			_: z.condition_type = ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS
+			"ENEMY_KILLS":
+				z.condition_type = ZoneEffect.ConditionType.ENEMY_KILLS
+			"SPELLS_CAST":
+				z.condition_type = ZoneEffect.ConditionType.SPELLS_CAST
+			"TURNS_PASSED":
+				z.condition_type = ZoneEffect.ConditionType.TURNS_PASSED
+			_:
+				z.condition_type = ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS
 		match str(d.get("replace_mode", "FULL_REPLACE")):
-			"OWN_HALF_ONLY": z.replace_mode = ZoneEffect.ReplaceMode.OWN_HALF_ONLY
-			_: z.replace_mode = ZoneEffect.ReplaceMode.FULL_REPLACE
+			"OWN_HALF_ONLY":
+				z.replace_mode = ZoneEffect.ReplaceMode.OWN_HALF_ONLY
+			_:
+				z.replace_mode = ZoneEffect.ReplaceMode.FULL_REPLACE
 		z.target_count = int(d.get("target_count", 10))
 		z.duration_turns = int(d.get("duration_turns", 3))
 		z.effect_id = str(d.get("effect_id", ""))
