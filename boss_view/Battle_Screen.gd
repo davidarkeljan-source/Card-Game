@@ -9,6 +9,8 @@ var visual_queue: VisualQueue
 var current_boss: BossDefinition
 var triggered_events: Dictionary = {}
 var battle_result_processed: bool = false
+var pending_timelines: Array[String] = []
+var is_timeline_playing: bool = false
 
 
 func _ready() -> void:
@@ -69,14 +71,12 @@ func _on_player_end_turn() -> void:
 		return
 
 	var pre_state: BattleState = sys.state.clone()
-	if sys.has_method("end_turn"):
-		sys.call("end_turn", true)
+	sys.end_turn(true)
 	sys.start_turn(false)
 	EnemyAI.execute_turn(sys)
 
 	if not sys.state.game_over:
-		if sys.has_method("end_turn"):
-			sys.call("end_turn", false)
+		sys.end_turn(false)
 		sys.start_turn(true)
 
 	var cmds: Array[VisualCommand] = sys.pop_commands()
@@ -86,6 +86,9 @@ func _on_player_end_turn() -> void:
 		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
 		if sys.state.enemy_hp <= low_hp_threshold:
 			EventBus.battle_event_triggered.emit("boss_low_hp")
+		if sys.state.has_player_active_env():
+			EventBus.battle_event_triggered.emit("player_env_activated")
+
 
 func _check_battle_completion() -> void:
 	if not sys.state.game_over or battle_result_processed:
@@ -96,11 +99,7 @@ func _check_battle_completion() -> void:
 		var reward: Dictionary = GameDirector.claim_boss_victory(current_boss)
 		board_view.set_victory_reward(reward)
 		if current_boss != null and current_boss.post_victory_dtl != "" and ResourceLoader.exists(current_boss.post_victory_dtl):
-			_on_toggle_boss_view(true)
-			Dialogic.start(current_boss.post_victory_dtl)
-			Dialogic.timeline_ended.connect(func() -> void:
-				_on_toggle_boss_view(false)
-			, CONNECT_ONE_SHOT)
+			_enqueue_timeline(current_boss.post_victory_dtl)
 	board_view.refresh_all()
 
 
@@ -112,16 +111,39 @@ func _on_toggle_boss_view(show_boss: bool) -> void:
 
 
 func _on_battle_event(event_id: String) -> void:
-	if triggered_events.has(event_id) or Dialogic.current_timeline != null:
+	if triggered_events.has(event_id):
 		return
 	var timeline_path: String = current_boss.get_event_timeline(event_id) if current_boss != null else "res://vn/boss_phase2.dtl"
 	if timeline_path == "" or not ResourceLoader.exists(timeline_path):
 		return
 	triggered_events[event_id] = true
+	_enqueue_timeline(timeline_path)
+
+
+func _enqueue_timeline(timeline_path: String) -> void:
+	pending_timelines.append(timeline_path)
+	if not is_timeline_playing and Dialogic.current_timeline == null:
+		_play_next_timeline()
+
+
+func _play_next_timeline() -> void:
+	if pending_timelines.is_empty():
+		is_timeline_playing = false
+		_on_toggle_boss_view(false)
+		return
+
+	is_timeline_playing = true
+	var next_path: String = pending_timelines.pop_front()
 	if visual_queue != null and visual_queue.is_playing:
 		await visual_queue.queue_finished
 	_on_toggle_boss_view(true)
-	Dialogic.start(timeline_path)
-	Dialogic.timeline_ended.connect(func() -> void:
+	Dialogic.start(next_path)
+	Dialogic.timeline_ended.connect(_on_timeline_finished, CONNECT_ONE_SHOT)
+
+
+func _on_timeline_finished() -> void:
+	if not pending_timelines.is_empty():
+		_play_next_timeline()
+	else:
+		is_timeline_playing = false
 		_on_toggle_boss_view(false)
-	, CONNECT_ONE_SHOT)

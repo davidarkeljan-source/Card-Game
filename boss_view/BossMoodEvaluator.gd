@@ -6,7 +6,8 @@ static func evaluate(state: BattleState) -> void:
 	if state == null:
 		return
 
-	if state.enemy_hp <= 10:
+	var panic_threshold: int = maxi(1, ceili(float(state.enemy_max_hp) * 0.3))
+	if state.enemy_hp <= panic_threshold:
 		EventBus.boss_mood_changed.emit("PANIC", "REASON_PANIC")
 		return
 

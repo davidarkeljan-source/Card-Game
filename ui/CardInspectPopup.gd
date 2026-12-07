@@ -96,8 +96,9 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 		var p0: int = _calc_power(sp, 0, spell_level)
 		var p1: int = _calc_power(sp, 1, spell_level)
 		var p2: int = _calc_power(sp, 2, spell_level)
+		var p3: int = _calc_power(sp, 3, spell_level)
 		text += tr("UI_INSPECT_SPELL") % [
-			tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2
+			tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3
 		]
 	else:
 		text += tr("UI_INSPECT_NO_SPELL")

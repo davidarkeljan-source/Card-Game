@@ -71,7 +71,7 @@ UI_CARD_SPELL_LINE,,Умение: %s (%dм),Skill: %s (%dm),Compétence : %s (%d
 UI_CARD_TEXT,,[%d] %s\n(%s)\nАТК: %d | ХП: %d%s,[%d] %s\n(%s)\nATK: %d | HP: %d%s,[%d] %s\n(%s)\nATQ : %d | PV : %d%s
 UI_INSPECT_CLOSE,,Закрыть,Close,Fermer
 UI_INSPECT_CREATURE,,%s\nСтоимость: %d маны | Школа: %s\nАтака: %d | Здоровье: %d\nСвойства: %s,%s\nCost: %d mana | School: %s\nAttack: %d | Health: %d\nTraits: %s,%s\nCoût : %d mana | École : %s\nAttaque : %d | Santé : %d\nTraits : %s
-UI_INSPECT_SPELL,,\n\nПривязанное заклинание: %s\nСтоимость: %d маны | Перезарядка: %s | Школа: %s\nСила (0 / 1 / 2+ хода на столе): %d / %d / %d,\n\nBound Spell: %s\nCost: %d mana | Cooldown: %s | School: %s\nPower (0 / 1 / 2+ turns on board): %d / %d / %d,\n\nSort lié : %s\nCoût : %d mana | Recharge : %s | École : %s\nPuissance (0 / 1 / 2+ tours en jeu) : %d / %d / %d
+UI_INSPECT_SPELL,,\n\nПривязанное заклинание: %s\nСтоимость: %d маны | Перезарядка: %s | Школа: %s\nСила (0 / 1 / 2 / 3+ хода на столе): %d / %d / %d / %d,\n\nBound Spell: %s\nCost: %d mana | Cooldown: %s | School: %s\nPower (0 / 1 / 2 / 3+ turns on board): %d / %d / %d / %d,\n\nSort lié : %s\nCoût : %d mana | Recharge : %s | École : %s\nPuissance (0 / 1 / 2 / 3+ tours en jeu) : %d / %d / %d / %d
 UI_INSPECT_NO_SPELL,,\n\nПривязанное заклинание: отсутствует,\n\nBound Spell: none,\n\nSort lié : aucun
 UI_BOSS_TITLE,,КОМНАТА БОССА,BOSS CHAMBER,CHAMBRE DU BOSS
 UI_BOSS_MOOD_FMT,,Настроение: %s,Mood: %s,Humeur : %s

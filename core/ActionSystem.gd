@@ -275,7 +275,7 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 		var unit_dealt: int = _damage_unit(not for_player, target_slot, atk_dmg)
 		if attacker.has_lifesteal() and unit_dealt > 0:
 			_heal_hero(for_player, unit_dealt)
-		if def_dmg > 0 and defender.current_health > 0:
+		if def_dmg > 0:
 			var ret_dealt: int = _damage_unit(for_player, attacker_slot, def_dmg)
 			if defender.has_lifesteal() and ret_dealt > 0:
 				_heal_hero(not for_player, ret_dealt)

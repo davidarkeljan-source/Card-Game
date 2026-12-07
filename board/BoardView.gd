@@ -223,7 +223,7 @@ func refresh_all() -> void:
 		env_lines.append(tr("UI_ALTAR_CHARGE_DMG") % [st.player_prepared_env.current_progress, st.player_prepared_env.target_count])
 		if not st.can_accumulate_env_progress() and not st.player_prepared_env.is_ready_to_activate():
 			env_lines.append(tr("UI_ALTAR_WAITING"))
-		altar_activate_btn.disabled = not st.player_prepared_env.is_ready_to_activate()
+		altar_activate_btn.disabled = st.game_over or not st.is_player_turn or not st.player_prepared_env.is_ready_to_activate()
 	else:
 		altar_activate_btn.disabled = true
 
@@ -260,14 +260,17 @@ func refresh_all() -> void:
 	if st.game_over:
 		return_hub_btn.visible = true
 		if st.player_won:
-			var gold_won: int = int(victory_reward.get("gold", 50))
-			var env_id: String = str(victory_reward.get("env_id", ""))
-			var env_suffix: String = ""
-			if env_id != "":
-				var z: ZoneEffect = GameData.get_environment(env_id)
-				var env_name: String = tr(z.name_key) if z != null else env_id
-				env_suffix = tr("UI_WIN_ENV_UNLOCKED") % env_name
-			hint_label.text = tr("UI_WIN_REWARD_HINT") % [gold_won, env_suffix]
+			if victory_reward.is_empty():
+				hint_label.text = ""
+			else:
+				var gold_won: int = int(victory_reward.get("gold", 50))
+				var env_id: String = str(victory_reward.get("env_id", ""))
+				var env_suffix: String = ""
+				if env_id != "":
+					var z: ZoneEffect = GameData.get_environment(env_id)
+					var env_name: String = tr(z.name_key) if z != null else env_id
+					env_suffix = tr("UI_WIN_ENV_UNLOCKED") % env_name
+				hint_label.text = tr("UI_WIN_REWARD_HINT") % [gold_won, env_suffix]
 		else:
 			hint_label.text = tr("UI_LOSE_HINT")
 	elif selected_hand_index != -1:
@@ -309,7 +312,7 @@ func _on_player_action_done(pre_state: BattleState) -> void:
 	var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
 	if sys.state.enemy_hp <= low_hp_threshold:
 		EventBus.battle_event_triggered.emit("boss_low_hp")
-	elif sys.state.has_player_active_env():
+	if sys.state.has_player_active_env():
 		EventBus.battle_event_triggered.emit("player_env_activated")
 
 
@@ -422,7 +425,7 @@ func _on_enemy_hero_clicked() -> void:
 
 
 func _on_activate_altar_pressed() -> void:
-	if _is_input_locked():
+	if _is_input_locked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
 	var pre_env: BattleState = sys.state.clone()
 	if sys.activate_prepared_environment(true):
