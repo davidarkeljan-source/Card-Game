@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://je6ubxue7nj6"]
+
+[ext_resource type="Script" uid="uid://bwvb18paj8vs8" path="res://board/Board_Slot.gd" id="1_unyf1"]
+
+[node name="BoardSlot" type="PanelContainer" unique_id=1858605459]
+custom_minimum_size = Vector2(120, 130)
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_unyf1")
+
+[node name="Label" type="Label" parent="." unique_id=1938599699]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

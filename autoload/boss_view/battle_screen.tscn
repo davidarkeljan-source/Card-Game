@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://inonbr2p6f5u"]
+
+[ext_resource type="Script" uid="uid://cjcrla2vllyj0" path="res://boss_view/Battle_Screen.gd" id="1_kxbwt"]
+[ext_resource type="Script" uid="uid://sg2x4ug4du05" path="res://board/BoardView.gd" id="1_ma03w"]
+[ext_resource type="PackedScene" uid="uid://cbjhjg2td05m4" path="res://boss_view/boss_view.tscn" id="2_kxbwt"]
+
+[node name="BattleScreen" type="Control" unique_id=194660464]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_kxbwt")
+
+[node name="BoardView" type="Control" parent="." unique_id=235225094]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ma03w")
+
+[node name="BossView" parent="." unique_id=362413435 instance=ExtResource("2_kxbwt")]
+layout_mode = 1

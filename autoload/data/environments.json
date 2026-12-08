@@ -1,0 +1,24 @@
+{
+	"environments": [
+		{
+			"id": "ENV_WRATH_ARENA",
+			"name_key": "ENV_WRATH_ARENA",
+			"condition_type": "DAMAGE_TO_ENEMY_UNITS",
+			"replace_mode": "FULL_REPLACE",
+			"target_count": 16,
+			"duration_turns": 3,
+			"effect_id": "wrath_burn",
+			"power": 1
+		},
+		{
+			"id": "ENV_WING_HEAT",
+			"name_key": "ENV_WING_HEAT",
+			"condition_type": "DAMAGE_TO_ENEMY_UNITS",
+			"replace_mode": "FULL_REPLACE",
+			"target_count": 18,
+			"duration_turns": 3,
+			"effect_id": "boss_heat",
+			"power": 1
+		}
+	]
+}

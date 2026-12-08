@@ -1,0 +1,76 @@
+{
+	"spells": [
+		{
+			"id": "bolt",
+			"name_key": "SPELL_BOLT",
+			"school": "DESTRUCTION",
+			"mana_cost": 1,
+			"cooldown_turns": 2,
+			"target_type": "ENEMY_UNIT",
+			"effect_type": "DAMAGE",
+			"base_power": 2,
+			"escalation_multiplier": 1.5,
+			"max_escalation_turns": 3
+		},
+		{
+			"id": "inferno",
+			"name_key": "SPELL_INFERNO",
+			"school": "DESTRUCTION",
+			"mana_cost": 2,
+			"cooldown_turns": 2,
+			"target_type": "ENEMY_UNIT",
+			"effect_type": "DAMAGE",
+			"base_power": 4,
+			"escalation_multiplier": 1.25,
+			"max_escalation_turns": 3
+		},
+		{
+			"id": "drain",
+			"name_key": "SPELL_DRAIN",
+			"school": "GLUTTONY",
+			"mana_cost": 2,
+			"cooldown_turns": 2,
+			"target_type": "ENEMY_UNIT",
+			"effect_type": "HEAL_LIFESTEAL",
+			"base_power": 2,
+			"escalation_multiplier": 1.5,
+			"max_escalation_turns": 3
+		},
+		{
+			"id": "greed",
+			"name_key": "SPELL_GREED",
+			"school": "GREED",
+			"mana_cost": 1,
+			"cooldown_turns": 2,
+			"target_type": "NONE",
+			"effect_type": "DRAW_CARDS",
+			"base_power": 1,
+			"escalation_multiplier": 1.5,
+			"max_escalation_turns": 2
+		},
+		{
+			"id": "charm",
+			"name_key": "SPELL_CHARM",
+			"school": "LUST",
+			"mana_cost": 1,
+			"cooldown_turns": 2,
+			"target_type": "ENEMY_UNIT",
+			"effect_type": "STUN_CONTROL",
+			"base_power": 1,
+			"escalation_multiplier": 1.0,
+			"max_escalation_turns": 1
+		},
+		{
+			"id": "rage_buff",
+			"name_key": "SPELL_RAGE_BUFF",
+			"school": "WRATH",
+			"mana_cost": 2,
+			"cooldown_turns": 2,
+			"target_type": "ALLY_UNIT",
+			"effect_type": "BUFF_STATS",
+			"base_power": 2,
+			"escalation_multiplier": 1.5,
+			"max_escalation_turns": 3
+		}
+	]
+}

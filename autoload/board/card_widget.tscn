@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://cm7xocwlr3ssg"]
+
+[ext_resource type="Script" uid="uid://cf4wjpjyvw7yy" path="res://board/Card_Widget.gd" id="1_6ed4y"]
+
+[node name="CardWidget" type="PanelContainer" unique_id=1511466067]
+custom_minimum_size = Vector2(130, 180)
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_6ed4y")
+
+[node name="Label" type="Label" parent="." unique_id=1540558589]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
