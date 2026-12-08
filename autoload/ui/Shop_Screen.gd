@@ -97,8 +97,10 @@ func _ensure_creature_entry(creature_id: String) -> Dictionary:
 		var def: CardDefinition = GameData.get_creature(creature_id)
 		var def_spell: String = def.default_spell_id if def != null else ""
 		var unlocked_sp: Array[String] = [def_spell] if def_spell != "" else []
+		var is_starter: bool = SaveManager.STARTER_CREATURE_IDS.has(creature_id)
 		SaveManager.owned_creatures[creature_id] = {
-			"unlocked": SaveManager.STARTER_CREATURE_IDS.has(creature_id),
+			"unlocked": is_starter,
+			"deck_copies": SaveManager.MAX_COPIES_PER_CREATURE if is_starter else 0,
 			"equipped_spell_id": def_spell,
 			"unlocked_spells": unlocked_sp,
 			"spell_level": 1
@@ -148,13 +150,14 @@ func refresh_ui() -> void:
 		row.add_child(btn)
 
 	var cr_header := Label.new()
-	cr_header.text = "\n" + tr("UI_SHOP_CR_HEADER")
+	cr_header.text = "\n" + (tr("UI_SHOP_CR_HEADER") % [SaveManager.get_active_deck_size(), SaveManager.MAX_DECK_SIZE])
 	cr_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list_vbox.add_child(cr_header)
 
 	for cid in GameData.creatures.keys():
+		var cid_str: String = str(cid)
 		var def: CardDefinition = GameData.creatures[cid]
-		var entry: Dictionary = _ensure_creature_entry(str(cid))
+		var entry: Dictionary = _ensure_creature_entry(cid_str)
 		var is_unlocked: bool = bool(entry.get("unlocked", false))
 		var equipped_id: String = str(entry.get("equipped_spell_id", def.default_spell_id))
 		var unlocked_list: Array = entry.get("unlocked_spells", [def.default_spell_id])
@@ -165,31 +168,39 @@ func refresh_ui() -> void:
 		list_vbox.add_child(panel)
 
 		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 10)
+		hbox.add_theme_constant_override("separation", 8)
 		hbox.mouse_filter = Control.MOUSE_FILTER_PASS
 		panel.add_child(hbox)
 
 		var info := Label.new()
 		info.text = tr("UI_SHOP_CR_ROW") % [tr(def.name_key), def.mana_cost, def.attack, def.health]
-		info.custom_minimum_size = Vector2(210, 0)
+		info.custom_minimum_size = Vector2(195, 0)
 		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hbox.add_child(info)
 
 		var inspect_btn := Button.new()
 		inspect_btn.text = tr("UI_SHOP_INSPECT")
-		inspect_btn.custom_minimum_size = Vector2(100, 42)
+		inspect_btn.custom_minimum_size = Vector2(92, 42)
 		inspect_btn.pressed.connect(func() -> void:
 			inspect_popup.show_creature(def, equipped_id, sp_level)
 		)
 		hbox.add_child(inspect_btn)
 
 		if not is_unlocked:
-			var locked_lbl := Label.new()
-			locked_lbl.text = tr("UI_SHOP_LOCKED_CREATURE")
-			locked_lbl.modulate = Color(0.7, 0.7, 0.7, 1.0)
-			locked_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			hbox.add_child(locked_lbl)
+			var unlock_cr_btn := Button.new()
+			unlock_cr_btn.text = tr("UI_SHOP_CREATURE_UNLOCK") % def.unlock_cost
+			unlock_cr_btn.custom_minimum_size = Vector2(220, 42)
+			unlock_cr_btn.disabled = SaveManager.gold < def.unlock_cost
+			unlock_cr_btn.pressed.connect(_on_buy_creature.bind(cid_str))
+			hbox.add_child(unlock_cr_btn)
 			continue
+
+		var copies: int = SaveManager.get_deck_copies(cid_str)
+		var deck_btn := Button.new()
+		deck_btn.text = tr("UI_SHOP_DECK_COPIES") % [copies, SaveManager.MAX_COPIES_PER_CREATURE]
+		deck_btn.custom_minimum_size = Vector2(145, 42)
+		deck_btn.pressed.connect(_on_cycle_deck_copies.bind(cid_str))
+		hbox.add_child(deck_btn)
 
 		var all_spell_ids: Array[String] = []
 		if def.default_spell_id != "":
@@ -202,26 +213,26 @@ func refresh_ui() -> void:
 			var sp: SpellDefinition = GameData.get_spell(sid)
 			var sp_name: String = tr(sp.name_key) if sp != null else sid
 			var sp_btn := Button.new()
-			sp_btn.custom_minimum_size = Vector2(205, 42)
+			sp_btn.custom_minimum_size = Vector2(185, 42)
 			if equipped_id == sid:
 				sp_btn.text = tr("UI_SHOP_SPELL_ACTIVE") % sp_name
 				sp_btn.disabled = true
 			elif unlocked_list.has(sid):
 				sp_btn.text = tr("UI_SHOP_SPELL_EQUIP") % sp_name
-				sp_btn.pressed.connect(_on_equip_spell.bind(str(cid), sid))
+				sp_btn.pressed.connect(_on_equip_spell.bind(cid_str, sid))
 			else:
 				sp_btn.text = tr("UI_SHOP_SPELL_UNLOCK") % [sp_name, SPELL_UNLOCK_COST]
 				sp_btn.disabled = SaveManager.gold < SPELL_UNLOCK_COST
-				sp_btn.pressed.connect(_on_buy_spell.bind(str(cid), sid))
+				sp_btn.pressed.connect(_on_buy_spell.bind(cid_str, sid))
 			hbox.add_child(sp_btn)
 
 		if sp_level < MAX_SPELL_LEVEL:
 			var upg_cost: int = SPELL_UPGRADE_BASE_COST * sp_level
 			var upg_btn := Button.new()
-			upg_btn.custom_minimum_size = Vector2(215, 42)
+			upg_btn.custom_minimum_size = Vector2(205, 42)
 			upg_btn.text = tr("UI_SHOP_UPGRADE_SPELL") % [sp_level + 1, upg_cost]
 			upg_btn.disabled = SaveManager.gold < upg_cost
-			upg_btn.pressed.connect(_on_upgrade_spell.bind(str(cid), upg_cost))
+			upg_btn.pressed.connect(_on_upgrade_spell.bind(cid_str, upg_cost))
 			hbox.add_child(upg_btn)
 
 
@@ -233,6 +244,49 @@ func _format_env_condition(z: ZoneEffect) -> String:
 			return tr_n("PLURAL_TURNS", "PLURAL_TURNS", z.target_count) % z.target_count
 		_:
 			return tr_n("PLURAL_DAMAGE", "PLURAL_DAMAGE", z.target_count) % z.target_count
+
+
+func _on_buy_creature(creature_id: String) -> void:
+	var def: CardDefinition = GameData.get_creature(creature_id)
+	if def == null or SaveManager.gold < def.unlock_cost:
+		return
+	var entry: Dictionary = _ensure_creature_entry(creature_id)
+	if bool(entry.get("unlocked", false)):
+		return
+
+	SaveManager.gold -= def.unlock_cost
+	entry["unlocked"] = true
+	var free_slots: int = maxi(0, SaveManager.MAX_DECK_SIZE - SaveManager.get_active_deck_size())
+	entry["deck_copies"] = mini(SaveManager.MAX_COPIES_PER_CREATURE, free_slots)
+	SaveManager.save_game()
+	status_label.text = tr("UI_SHOP_MSG_CREATURE_BOUGHT") % tr(def.name_key)
+	refresh_ui()
+
+
+func _on_cycle_deck_copies(creature_id: String) -> void:
+	var def: CardDefinition = GameData.get_creature(creature_id)
+	if def == null:
+		return
+	var cur: int = SaveManager.get_deck_copies(creature_id)
+	var next_copies: int = (cur + 1) % (SaveManager.MAX_COPIES_PER_CREATURE + 1)
+	var projected_total: int = SaveManager.get_active_deck_size() - cur + next_copies
+
+	if projected_total > SaveManager.MAX_DECK_SIZE:
+		next_copies = 0
+		projected_total = SaveManager.get_active_deck_size() - cur
+
+	if projected_total < SaveManager.MIN_DECK_SIZE:
+		status_label.text = tr("UI_SHOP_MSG_DECK_MIN") % SaveManager.MIN_DECK_SIZE
+		return
+
+	if SaveManager.set_deck_copies(creature_id, next_copies):
+		status_label.text = tr("UI_SHOP_MSG_DECK_UPDATED") % [
+			tr(def.name_key),
+			next_copies,
+			SaveManager.MAX_COPIES_PER_CREATURE,
+			SaveManager.get_active_deck_size()
+		]
+		refresh_ui()
 
 
 func _on_buy_env(env_id: String) -> void:
