@@ -242,10 +242,10 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	_ensure_ui()
 	unit = p_unit
 	last_available_mana = available_mana
+	is_highlighted = false
+	is_valid_drop_target = false
 
 	if unit == null or unit.creature_def == null:
-		is_highlighted = false
-		is_valid_drop_target = false
 		_empty_label.visible = true
 		_empty_label.text = tr("UI_SLOT_EMPTY")
 		_content_vbox.visible = false
@@ -346,9 +346,9 @@ func _apply_frame_style() -> void:
 		_panel_style.set_border_width_all(2)
 		return
 	if is_highlighted:
-		_panel_style.bg_color = Color(0.24, 0.21, 0.12, 0.98)
-		_panel_style.border_color = Color(1.0, 0.82, 0.25, 1.0)
-		_panel_style.set_border_width_all(3)
+		_panel_style.bg_color = Color(0.26, 0.18, 0.11, 0.98)
+		_panel_style.border_color = Color(1.0, 0.52, 0.18, 1.0)
+		_panel_style.set_border_width_all(4)
 		return
 
 	_panel_style.bg_color = Color(0.14, 0.16, 0.20, 0.96)

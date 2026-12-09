@@ -1,7 +1,14 @@
 class_name BossView
 extends Control
 
-const DEFAULT_PORTRAIT_PATH: String = "res://assets/portraits/boss_default.png"
+const DEFAULT_PORTRAIT_PATH: String = "res://assets/portraits/boss_default.webp"
+const MOOD_PORTRAITS: Dictionary = {
+	"CALM": "res://assets/portraits/boss_default.webp",
+	"AGGRESSIVE": "res://assets/portraits/boss_aggresive.webp",
+	"NERVOUS": "res://assets/portraits/boss_nervous.webp",
+	"PANIC": "res://assets/portraits/boss_panic.webp",
+	"SMUG": "res://assets/portraits/boss_smug.webp"
+}
 
 var current_boss: BossDefinition = null
 var current_mood_id: String = "CALM"
@@ -69,8 +76,7 @@ func _build_ui() -> void:
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(DEFAULT_PORTRAIT_PATH):
-		portrait_rect.texture = load(DEFAULT_PORTRAIT_PATH) as Texture2D
+	_update_portrait_texture("CALM")
 	portrait_vbox.add_child(portrait_rect)
 
 	mood_label = Label.new()
@@ -106,8 +112,20 @@ func _build_ui() -> void:
 	vbox.add_child(back_btn)
 
 
+func _update_portrait_texture(mood_id: String) -> void:
+	if portrait_rect == null:
+		return
+	var path: String = str(MOOD_PORTRAITS.get(mood_id, DEFAULT_PORTRAIT_PATH))
+	if not ResourceLoader.exists(path):
+		path = DEFAULT_PORTRAIT_PATH
+	if ResourceLoader.exists(path):
+		portrait_rect.texture = load(path) as Texture2D
+
+
 func set_boss(boss: BossDefinition) -> void:
 	current_boss = boss
+	current_mood_id = "CALM"
+	_update_portrait_texture("CALM")
 	if title_label == null:
 		return
 	if current_boss != null and current_boss.name_key != "":
@@ -136,6 +154,7 @@ func refresh_stats(state: BattleState) -> void:
 
 func _on_mood_changed(mood_id: String, reason_key: String) -> void:
 	current_mood_id = mood_id
+	_update_portrait_texture(mood_id)
 	if mood_label == null:
 		return
 	mood_label.text = tr("UI_BOSS_MOOD_FMT") % tr("MOOD_" + mood_id)

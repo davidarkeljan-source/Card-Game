@@ -21,6 +21,8 @@ var _camera_tween: Tween = null
 
 func _ready() -> void:
 	clip_contents = true
+	board_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_build_board_edge_overlay()
 
 	visual_queue = VisualQueue.new()
@@ -70,6 +72,8 @@ func _apply_camera_layout(show_boss: bool) -> void:
 	var travel_y: float = _get_travel_y()
 	var peek_h: float = _get_peek_height()
 
+	board_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	board_view.size = Vector2(w, h)
 	boss_view.size = Vector2(w, travel_y)
 
