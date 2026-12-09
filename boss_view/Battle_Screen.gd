@@ -1,6 +1,9 @@
 class_name BattleScreen
 extends Control
 
+const BOARD_PEEK_RATIO: float = 0.17
+const PAN_DURATION: float = 0.48
+
 @onready var board_view: BoardView = $BoardView
 @onready var boss_view: BossView = $BossView
 
@@ -11,10 +14,15 @@ var triggered_events: Dictionary = {}
 var battle_result_processed: bool = false
 var pending_timelines: Array[String] = []
 var is_timeline_playing: bool = false
+var is_boss_view_active: bool = false
+var board_edge_btn: Button
+var _camera_tween: Tween = null
 
 
 func _ready() -> void:
-	boss_view.visible = false
+	clip_contents = true
+	_build_board_edge_overlay()
+
 	visual_queue = VisualQueue.new()
 	visual_queue.board_view = board_view
 	visual_queue.boss_view = boss_view
@@ -23,12 +31,110 @@ func _ready() -> void:
 	EventBus.toggle_boss_view_requested.connect(_on_toggle_boss_view)
 	EventBus.battle_event_triggered.connect(_on_battle_event)
 	board_view.end_turn_pressed.connect(_on_player_end_turn)
+
+	_apply_camera_layout(false)
 	_start_campaign_battle()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_apply_camera_layout(is_boss_view_active)
+
+
+func _build_board_edge_overlay() -> void:
+	board_edge_btn = Button.new()
+	board_edge_btn.text = tr("UI_BOSS_BOARD_EDGE_HINT")
+	board_edge_btn.visible = false
+	board_edge_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	board_edge_btn.modulate = Color(1.0, 1.0, 1.0, 0.88)
+	board_edge_btn.pressed.connect(func() -> void:
+		if Dialogic.current_timeline == null and not is_timeline_playing:
+			EventBus.toggle_boss_view_requested.emit(false)
+	)
+	add_child(board_edge_btn)
+
+
+func _get_peek_height() -> float:
+	var h: float = size.y if size.y > 0.0 else 720.0
+	return clampf(h * BOARD_PEEK_RATIO, 96.0, 140.0)
+
+
+func _get_travel_y() -> float:
+	var h: float = size.y if size.y > 0.0 else 720.0
+	return maxf(240.0, h - _get_peek_height())
+
+
+func _apply_camera_layout(show_boss: bool) -> void:
+	var w: float = size.x if size.x > 0.0 else 1280.0
+	var h: float = size.y if size.y > 0.0 else 720.0
+	var travel_y: float = _get_travel_y()
+	var peek_h: float = _get_peek_height()
+
+	board_view.size = Vector2(w, h)
+	boss_view.size = Vector2(w, travel_y)
+
+	if show_boss:
+		boss_view.visible = true
+		boss_view.position = Vector2(0.0, 0.0)
+		board_view.position = Vector2(0.0, travel_y)
+		board_edge_btn.position = Vector2(0.0, travel_y)
+		board_edge_btn.size = Vector2(w, peek_h)
+		board_edge_btn.visible = (Dialogic.current_timeline == null and not is_timeline_playing)
+	else:
+		boss_view.position = Vector2(0.0, -travel_y)
+		boss_view.visible = false
+		board_view.position = Vector2(0.0, 0.0)
+		board_edge_btn.visible = false
+
+
+func _pan_camera_to_boss(show_boss: bool) -> void:
+	if is_boss_view_active == show_boss and boss_view.visible == show_boss:
+		board_edge_btn.visible = show_boss and (Dialogic.current_timeline == null and not is_timeline_playing)
+		return
+
+	is_boss_view_active = show_boss
+	var w: float = size.x if size.x > 0.0 else 1280.0
+	var h: float = size.y if size.y > 0.0 else 720.0
+	var travel_y: float = _get_travel_y()
+	var peek_h: float = _get_peek_height()
+
+	board_view.size = Vector2(w, h)
+	boss_view.size = Vector2(w, travel_y)
+
+	if _camera_tween != null and _camera_tween.is_valid():
+		_camera_tween.kill()
+
+	if show_boss:
+		boss_view.refresh_stats(sys.state)
+		if not boss_view.visible:
+			boss_view.position = Vector2(0.0, -travel_y)
+			boss_view.visible = true
+		board_edge_btn.position = Vector2(0.0, travel_y)
+		board_edge_btn.size = Vector2(w, peek_h)
+		board_edge_btn.visible = false
+
+		_camera_tween = create_tween().set_parallel(true)
+		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_camera_tween.tween_property(boss_view, "position:y", 0.0, PAN_DURATION)
+		_camera_tween.tween_property(board_view, "position:y", travel_y, PAN_DURATION)
+		await _camera_tween.finished
+		board_edge_btn.visible = (Dialogic.current_timeline == null and not is_timeline_playing)
+	else:
+		board_edge_btn.visible = false
+		_camera_tween = create_tween().set_parallel(true)
+		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_camera_tween.tween_property(boss_view, "position:y", -travel_y, PAN_DURATION)
+		_camera_tween.tween_property(board_view, "position:y", 0.0, PAN_DURATION)
+		await _camera_tween.finished
+		if not is_boss_view_active:
+			boss_view.visible = false
 
 
 func _start_campaign_battle() -> void:
 	GameData.ensure_loaded()
 	current_boss = GameDirector.get_current_boss()
+	boss_view.set_boss(current_boss)
+
 	var config := BattleConfig.new()
 	var player_deck: Array[CardDefinition] = SaveManager.build_player_deck()
 	var enemy_deck: Array[CardDefinition] = GameData.build_boss_deck(current_boss)
@@ -67,7 +173,7 @@ func _start_campaign_battle() -> void:
 
 
 func _on_player_end_turn() -> void:
-	if sys.state.game_over or Dialogic.current_timeline != null or visual_queue.is_playing:
+	if sys.state.game_over or Dialogic.current_timeline != null or visual_queue.is_playing or is_timeline_playing:
 		return
 
 	var pre_state: BattleState = sys.state.clone()
@@ -86,8 +192,16 @@ func _on_player_end_turn() -> void:
 		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
 		if sys.state.enemy_hp <= low_hp_threshold:
 			EventBus.battle_event_triggered.emit("boss_low_hp")
-		if sys.state.has_player_active_env():
+		if _is_player_env_active(sys.state):
 			EventBus.battle_event_triggered.emit("player_env_activated")
+
+
+func _is_player_env_active(st: BattleState) -> bool:
+	if st == null:
+		return false
+	var on_player_half: bool = st.player_half_env != null and st.player_half_env.owner_is_player
+	var on_enemy_half: bool = st.enemy_half_env != null and st.enemy_half_env.owner_is_player
+	return on_player_half or on_enemy_half
 
 
 func _check_battle_completion() -> void:
@@ -104,16 +218,15 @@ func _check_battle_completion() -> void:
 
 
 func _on_toggle_boss_view(show_boss: bool) -> void:
-	boss_view.visible = show_boss
-	board_view.visible = not show_boss
-	if show_boss:
-		boss_view.refresh_stats(sys.state)
+	if Dialogic.current_timeline != null or is_timeline_playing:
+		return
+	await _pan_camera_to_boss(show_boss)
 
 
 func _on_battle_event(event_id: String) -> void:
 	if triggered_events.has(event_id):
 		return
-	var timeline_path: String = current_boss.get_event_timeline(event_id) if current_boss != null else "res://vn/boss_phase2.dtl"
+	var timeline_path: String = current_boss.get_event_timeline(event_id) if current_boss != null else ""
 	if timeline_path == "" or not ResourceLoader.exists(timeline_path):
 		return
 	triggered_events[event_id] = true
@@ -129,14 +242,17 @@ func _enqueue_timeline(timeline_path: String) -> void:
 func _play_next_timeline() -> void:
 	if pending_timelines.is_empty():
 		is_timeline_playing = false
-		_on_toggle_boss_view(false)
+		boss_view.set_dialogue_mode(false)
+		await _pan_camera_to_boss(false)
 		return
 
 	is_timeline_playing = true
 	var next_path: String = pending_timelines.pop_front()
 	if visual_queue != null and visual_queue.is_playing:
 		await visual_queue.queue_finished
-	_on_toggle_boss_view(true)
+
+	boss_view.set_dialogue_mode(true)
+	await _pan_camera_to_boss(true)
 	Dialogic.start(next_path)
 	Dialogic.timeline_ended.connect(_on_timeline_finished, CONNECT_ONE_SHOT)
 
@@ -146,4 +262,5 @@ func _on_timeline_finished() -> void:
 		_play_next_timeline()
 	else:
 		is_timeline_playing = false
-		_on_toggle_boss_view(false)
+		boss_view.set_dialogue_mode(false)
+		await _pan_camera_to_boss(false)

@@ -10,16 +10,52 @@
 "style": "",
 "suffix": ""
 },
-&"default_portrait": "default",
+&"default_portrait": "CALM",
 &"description": "",
 &"display_name": "Босс",
 &"mirror": false,
 &"nicknames": [""],
 &"offset": Vector2(0, 0),
 &"portraits": {
-"default": {
+"AGGRESSIVE": {
 "export_overrides": {
-"image": "\"res://board/Gemini_Generated_Image_52fslz52fslz52fs.png\""
+"image": "\"res://assets/portraits/boss_aggresive.webp\""
+},
+"mirror": false,
+"offset": Vector2(0, 0),
+"scale": 1,
+"scene": ""
+},
+"CALM": {
+"export_overrides": {
+"image": "\"res://assets/portraits/boss_default.webp\""
+},
+"mirror": false,
+"offset": Vector2(0, 0),
+"scale": 1,
+"scene": ""
+},
+"NERVOUS": {
+"export_overrides": {
+"image": "\"res://assets/portraits/boss_nervous.webp\""
+},
+"mirror": false,
+"offset": Vector2(0, 0),
+"scale": 1,
+"scene": ""
+},
+"PANIC": {
+"export_overrides": {
+"image": "\"res://assets/portraits/boss_panic.webp\""
+},
+"mirror": false,
+"offset": Vector2(0, 0),
+"scale": 1,
+"scene": ""
+},
+"SMUG": {
+"export_overrides": {
+"image": "\"res://assets/portraits/boss_smug.webp\""
 },
 "mirror": false,
 "offset": Vector2(0, 0),

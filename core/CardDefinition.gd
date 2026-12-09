@@ -22,3 +22,4 @@ enum School {
 @export var default_spell_id: String = ""
 @export var alt_spell_ids: Array[String] = []
 @export var ability_ids: Array[String] = []
+@export var bound_spell_level: int = 1

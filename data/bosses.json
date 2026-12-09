@@ -17,10 +17,10 @@
 				{ "id": "BERSERKER", "count": 5 }
 			],
 			"events": {
-				"boss_low_hp": "res://vn/boss_phase2.dtl",
-				"player_env_activated": "res://vn/boss_phase2.dtl"
+				"boss_low_hp": "res://vn/chicken_lord_low_hp.dtl",
+				"player_env_activated": "res://vn/chicken_lord_env_react.dtl"
 			},
-			"post_victory_dtl": ""
+			"post_victory_dtl": "res://vn/chicken_lord_victory.dtl"
 		},
 		{
 			"id": "BOSS_ABYSS_MATRON",
@@ -39,10 +39,10 @@
 				{ "id": "BERSERKER", "count": 6 }
 			],
 			"events": {
-				"boss_low_hp": "res://vn/boss_phase2.dtl",
-				"player_env_activated": "res://vn/boss_phase2.dtl"
+				"boss_low_hp": "res://vn/abyss_matron_low_hp.dtl",
+				"player_env_activated": "res://vn/abyss_matron_env_react.dtl"
 			},
-			"post_victory_dtl": ""
+			"post_victory_dtl": "res://vn/abyss_matron_victory.dtl"
 		}
 	]
 }

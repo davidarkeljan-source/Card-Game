@@ -6,15 +6,14 @@ static func evaluate(state: BattleState) -> void:
 	if state == null:
 		return
 
-	var panic_threshold: int = maxi(1, ceili(float(state.enemy_max_hp) * 0.3))
+	var panic_threshold: int = maxi(8, ceili(float(state.enemy_max_hp) * 0.30))
 	if state.enemy_hp <= panic_threshold:
 		EventBus.boss_mood_changed.emit("PANIC", "REASON_PANIC")
 		return
 
 	if state.player_prepared_env != null:
 		var left: int = state.player_prepared_env.target_count - state.player_prepared_env.current_progress
-		var warn_threshold: int = maxi(3, ceili(float(state.player_prepared_env.target_count) * 0.3))
-		if state.player_prepared_env.is_ready_to_activate() or left <= warn_threshold:
+		if left <= 2:
 			EventBus.boss_mood_changed.emit("NERVOUS", "REASON_NERVOUS")
 			return
 
@@ -24,7 +23,7 @@ static func evaluate(state: BattleState) -> void:
 			return
 
 	for card in state.enemy_hand:
-		if card.current_mana_cost >= 4:
+		if card != null and card.current_mana_cost >= 4:
 			EventBus.boss_mood_changed.emit("SMUG", "REASON_SMUG")
 			return
 

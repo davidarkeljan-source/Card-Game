@@ -27,7 +27,13 @@ directories/dch_directory={
 "Босс": "res://vn/Босс.dch"
 }
 directories/dtl_directory={
+"abyss_matron_env_react": "res://vn/abyss_matron_env_react.dtl",
+"abyss_matron_low_hp": "res://vn/abyss_matron_low_hp.dtl",
+"abyss_matron_victory": "res://vn/abyss_matron_victory.dtl",
 "boss_phase2": "res://vn/boss_phase2.dtl",
+"chicken_lord_env_react": "res://vn/chicken_lord_env_react.dtl",
+"chicken_lord_low_hp": "res://vn/chicken_lord_low_hp.dtl",
+"chicken_lord_victory": "res://vn/chicken_lord_victory.dtl",
 "hub_intro": "res://vn/hub_intro.dtl"
 }
 layout/style_directory={}

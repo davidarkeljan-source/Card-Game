@@ -36,7 +36,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(500, 350)
+	panel.custom_minimum_size = Vector2(540, 400)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 
@@ -47,7 +47,7 @@ func _build_ui() -> void:
 
 	details_label = Label.new()
 	details_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	details_label.custom_minimum_size = Vector2(460, 250)
+	details_label.custom_minimum_size = Vector2(500, 300)
 	details_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	details_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	details_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -67,17 +67,17 @@ func show_creature(def: CardDefinition, equipped_spell_id: String, spell_level: 
 	if def == null:
 		return
 	var sp: SpellDefinition = GameData.get_spell(equipped_spell_id)
-	_render_details(def, def.mana_cost, def.attack, def.health, sp, spell_level)
+	_render_details(def, def.mana_cost, def.attack, def.health, sp, spell_level, null)
 
 
 func show_card_instance(inst: CardInstance) -> void:
 	if inst == null or inst.creature_def == null:
 		return
 	var lvl: int = inst.bound_spell.spell_level if inst.bound_spell != null else 1
-	_render_details(inst.creature_def, inst.current_mana_cost, inst.current_attack, inst.current_health, inst.bound_spell, lvl)
+	_render_details(inst.creature_def, inst.current_mana_cost, inst.current_attack, inst.current_health, inst.bound_spell, lvl, inst)
 
 
-func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, spell_level: int) -> void:
+func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, spell_level: int, live_inst: CardInstance) -> void:
 	close_btn.text = tr("UI_INSPECT_CLOSE")
 	var school_str: String = tr(SCHOOL_KEYS.get(def.school, "SCHOOL_NONE"))
 	var readable_tags: Array[String] = []
@@ -98,19 +98,47 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 		var p2: int = _calc_power(sp, 2, spell_level)
 		var p3: int = _calc_power(sp, 3, spell_level)
 		text += tr("UI_INSPECT_SPELL") % [
-			tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3
+			tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3
 		]
 	else:
 		text += tr("UI_INSPECT_NO_SPELL")
+
+	if live_inst != null:
+		text += _format_live_state(live_inst)
 
 	details_label.text = text
 	visible = true
 
 
+func _format_live_state(inst: CardInstance) -> String:
+	var cd_left_str: String = tr("UI_STATUS_READY") if inst.spell_cooldown_left <= 0 else (tr_n("PLURAL_TURNS", "PLURAL_TURNS", inst.spell_cooldown_left) % inst.spell_cooldown_left)
+	var statuses: Array[String] = []
+	if inst.has_divine_shield:
+		statuses.append(tr("TAG_DIVINE_SHIELD"))
+	if inst.is_stunned:
+		statuses.append(tr("UI_STATUS_STUNNED"))
+	elif inst.actions_left > 0:
+		statuses.append(tr("UI_STATUS_READY"))
+	else:
+		statuses.append(tr("UI_STATUS_WAIT"))
+
+	var status_str: String = ", ".join(statuses)
+	return tr("UI_INSPECT_LIVE_STATE") % [
+		inst.current_health,
+		inst.max_health,
+		inst.turns_on_board,
+		inst.get_bound_spell_power(),
+		cd_left_str,
+		status_str
+	]
+
+
 func _calc_power(sp: SpellDefinition, host_turns: int, spell_level: int) -> int:
 	var eff_turns: int = clampi(host_turns, 0, sp.max_escalation_turns)
 	var lvl_bonus: int = maxi(0, spell_level - 1)
-	return roundi(float(sp.base_power + lvl_bonus) * pow(sp.escalation_multiplier, float(eff_turns)))
+	var step_ratio: float = maxf(0.0, sp.escalation_multiplier - 1.0)
+	var linear_bonus: int = roundi(float(sp.base_power) * step_ratio * float(eff_turns))
+	return sp.base_power + lvl_bonus + linear_bonus
 
 
 func _gui_input(event: InputEvent) -> void:

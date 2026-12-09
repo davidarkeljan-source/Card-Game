@@ -1,149 +1,161 @@
 keys,?plural,ru,en,fr
-UI_HUB_TITLE,,КАРТОЧНАЯ ИГРА,CARD GAME,JEU DE CARTES
-UI_HUB_TALK,,Поговорить,Talk,Parler
-UI_HUB_SHOP,,Магазин и колода,Shop & Deck,Boutique et deck
-UI_HUB_BATTLE,,В бой!,Enter Battle!,Combattre !
-UI_HUB_LANG,,Язык: Русский,Language: English,Langue : Français
-UI_HUB_BOSS_DEFEATED,,Побеждён,Defeated,Vaincu
-UI_HUB_BOSS_ACTIVE,,ХП: %d | Награда: %d зол.,HP: %d | Reward: %d gold,PV : %d | Récompense : %d or
-UI_HUB_BOSS_BTN,,Босс: %s (%s),Boss: %s (%s),Boss : %s (%s)
-UI_HUB_INFO,,Золото: %d | Окружение: %s\nСюжетные метки: %s,Gold: %d | Environment: %s\nStory flags: %s,Or : %d | Environnement : %s\nRepères : %s
-UI_NONE,,Нет,None,Aucun
-UI_SHOP_TITLE,,Магазин и улучшения — Золото: %d,Shop & Upgrades — Gold: %d,Boutique et améliorations — Or : %d
-UI_SHOP_SUBTITLE,,Открывайте карты окружения и настраивайте заклинания существ.,Unlock environment cards and customize creature spells.,Débloquez des environnements et personnalisez les sorts.
-UI_SHOP_ADD_GOLD,,+100 золота (тест),+100 Gold (Debug),+100 or (Debug)
-UI_SHOP_RESET,,Сбросить сейв,Reset Save,Réinitialiser
-UI_SHOP_TO_HUB,,В хаб,To Hub,Au hub
-UI_SHOP_MSG_GOLD,,Начислено 100 тестового золота.,Added 100 debug gold.,100 pièces d'or ajoutées.
-UI_SHOP_MSG_RESET,,Сохранение сброшено к началу игры.,Save file reset to new game.,Sauvegarde réinitialisée.
-UI_SHOP_ENV_HEADER,,КАРТЫ ОКРУЖЕНИЯ (АЛТАРЬ),ENVIRONMENT CARDS (ALTAR),CARTES D'ENVIRONNEMENT (AUTEL)
-UI_SHOP_ENV_ROW,,%s — Условие зарядки: %s,%s — Charge condition: %s,%s — Condition de charge : %s
-UI_SHOP_EQUIPPED,,Экипировано,Equipped,Équipé
-UI_SHOP_EQUIP_FREE,,Выбрать,Equip,Équiper
-UI_SHOP_UNLOCK_ENV,,Открыть (%d зол.),Unlock (%d gold),Débloquer (%d or)
-UI_SHOP_CR_HEADER,,СУЩЕСТВА И ПРИВЯЗАННЫЕ ЗАКЛИНАНИЯ,CREATURES & BOUND SPELLS,CRÉATURES ET SORTS LIÉS
-UI_SHOP_CR_ROW,,%s [%dм | %d/%d],%s [%dm | %d/%d],%s [%dm | %d/%d]
-UI_SHOP_INSPECT,,Осмотр,Inspect,Inspecter
-UI_SHOP_LOCKED_CREATURE,,Закрыто в кампании,Locked in campaign,Verrouillé dans la campagne
-UI_SHOP_SPELL_ACTIVE,,Активно: %s,Active: %s,Actif : %s
-UI_SHOP_SPELL_EQUIP,,Выбрать: %s,Equip: %s,Équiper : %s
-UI_SHOP_SPELL_UNLOCK,,%s (%d зол.),%s (%d gold),%s (%d or)
-UI_SHOP_UPGRADE_SPELL,,Улучшить до ур. %d (%d зол.),Upgrade to Lv.%d (%d gold),Améliorer niv. %d (%d or)
-UI_SHOP_MSG_ENV_BOUGHT,,Куплено и экипировано окружение: %s,Bought and equipped environment: %s,Environnement acheté et équipé : %s
-UI_SHOP_MSG_ENV_EQUIPPED,,Экипировано окружение: %s,Equipped environment: %s,Environnement équipé : %s
-UI_SHOP_MSG_SPELL_BOUGHT,,Открыто новое умение для существа: %s,Unlocked new skill for creature: %s,Nouvelle compétence débloquée : %s
-UI_SHOP_MSG_SPELL_EQUIPPED,,Сменено умение для существа: %s,Equipped skill for creature: %s,Compétence équipée : %s
-UI_SHOP_MSG_SPELL_UPGRADED,,Умение «%s» улучшено до ур. %d!,Skill '%s' upgraded to Lv.%d!,Compétence « %s » améliorée niv. %d !
-UI_BATTLE_HUD,,Ход: %d | ХП: %d | Мана: %d/%d | Колода: %d,Turn: %d | HP: %d | Mana: %d/%d | Deck: %d,Tour : %d | PV : %d | Mana : %d/%d | Deck : %d
-UI_BATTLE_RETURN_HUB,,Вернуться в хаб,Return to Hub,Retour au hub
-UI_BATTLE_TARGET_BOSS,,Босс (ХП: %d),Boss (HP: %d),Boss (PV : %d)
-UI_BATTLE_BOSS_VIEW,,Осмотреть босса,View Boss,Voir le boss
-UI_BATTLE_END_TURN,,Следующий ход,End Turn,Fin du tour
-UI_BATTLE_LOG_EMPTY,,Бой начался.,Battle started.,Le combat a commencé.
-UI_BATTLE_ALTAR_TITLE,,АЛТАРЬ ОКРУЖЕНИЯ,ENVIRONMENT ALTAR,AUTEL D'ENVIRONNEMENT
-UI_BATTLE_ALTAR_ACTIVATE,,Активировать окружение,Activate Environment,Activer l'environnement
-UI_ALTAR_CARD,,Карта: %s,Card: %s,Carte : %s
-UI_ALTAR_CHARGE,,Заряд: %d/%d,Charge: %d/%d,Charge : %d/%d
-UI_ALTAR_CHARGE_DMG,,Заряд (урон): %d/%d,Charge (damage): %d/%d,Charge (dégâts) : %d/%d
-UI_ALTAR_WAITING,,Ожидает свободной половины стола,Waiting for a free board half,En attente d'une moitié libre
-UI_ALTAR_HALF_FMT,,%s (%d х.),%s (%d t.),%s (%d t.)
-UI_ALTAR_EMPTY,,нет,none,aucun
-UI_ALTAR_ACTIVE,,Активно: %s\nИгрок: %s | Враг: %s,Active: %s\nPlayer: %s | Enemy: %s,Actif : %s\nJoueur : %s | Ennemi : %s
-UI_ALTAR_NONE,,Активное окружение: нет,Active environment: none,Environnement actif : aucun
-UI_BATTLE_HAND,,Рука (%d/%d):,Hand (%d/%d):,Main (%d/%d) :
-UI_WIN_ENV_UNLOCKED,, | Открыто окружение: %s, | Unlocked environment: %s, | Environnement débloqué : %s
-UI_WIN_REWARD_HINT,,Победа! Награда: +%d золота%s,Victory! Reward: +%d gold%s,Victoire ! Récompense : +%d or%s
-UI_LOSE_HINT,,Поражение! Вернитесь в хаб.,Defeat! Return to the hub.,Défaite ! Retournez au hub.
-UI_HINT_HAND,,Выберите пустой слот на своей половине стола для призыва.,Select an empty slot on your side to summon.,Sélectionnez un emplacement libre de votre côté pour invoquer.
-UI_HINT_SPELL,,Выберите цель для привязанного заклинания.,Select a target for the bound spell.,Sélectionnez une cible pour le sort lié.
-UI_HINT_ATTACK,,Выберите существо противника или кнопку Босса для атаки.,Select an enemy creature or the Boss button to attack.,Sélectionnez une créature ennemie ou le bouton du Boss pour attaquer.
-UI_HINT_IDLE,,"Выберите карту в руке, существо для атаки или умение в слоте.","Select a card in hand, a creature to attack, or a slot skill.","Sélectionnez une carte en main, une créature pour attaquer ou une compétence."
-UI_SLOT_EMPTY,,[Пусто],[Empty],[Vide]
-UI_STATUS_READY,,Готов,Ready,Prêt
-UI_STATUS_WAIT,,Ожидает,Waiting,En attente
-UI_STATUS_STUNNED,,Оглушён,Stunned,Étourdi
-UI_SLOT_STATS,,%s\nАТК: %d | ХП: %d%s\nХодов: %d (%s),%s\nATK: %d | HP: %d%s\nTurns: %d (%s),%s\nATQ : %d | PV : %d%s\nTours : %d (%s)
-UI_SLOT_CD_BTN,,КД %d | %s,CD %d | %s,Recharge %d | %s
-UI_SLOT_CD_TIP,,Умение «%s» перезаряжается (осталось: %s),Skill '%s' is on cooldown (%s left),Compétence « %s » en recharge (%s restants)
-UI_SLOT_SPELL_BTN,,%dм|%d %s,%dm|%d %s,%dm|%d %s
-UI_SLOT_SPELL_TIP,,"Применить «%s» (Мана: %d, Сила: %d)","Cast '%s' (Mana: %d, Power: %d)","Lancer « %s » (Mana : %d, Puissance : %d)"
-UI_CARD_SPELL_LINE,,Умение: %s (%dм),Skill: %s (%dm),Compétence : %s (%dm)
-UI_CARD_TEXT,,[%d] %s\n(%s)\nАТК: %d | ХП: %d%s,[%d] %s\n(%s)\nATK: %d | HP: %d%s,[%d] %s\n(%s)\nATQ : %d | PV : %d%s
-UI_INSPECT_CLOSE,,Закрыть,Close,Fermer
-UI_INSPECT_CREATURE,,%s\nСтоимость: %d маны | Школа: %s\nАтака: %d | Здоровье: %d\nСвойства: %s,%s\nCost: %d mana | School: %s\nAttack: %d | Health: %d\nTraits: %s,%s\nCoût : %d mana | École : %s\nAttaque : %d | Santé : %d\nTraits : %s
-UI_INSPECT_SPELL,,\n\nПривязанное заклинание: %s\nСтоимость: %d маны | Перезарядка: %s | Школа: %s\nСила (0 / 1 / 2 / 3+ хода на столе): %d / %d / %d / %d,\n\nBound Spell: %s\nCost: %d mana | Cooldown: %s | School: %s\nPower (0 / 1 / 2 / 3+ turns on board): %d / %d / %d / %d,\n\nSort lié : %s\nCoût : %d mana | Recharge : %s | École : %s\nPuissance (0 / 1 / 2 / 3+ tours en jeu) : %d / %d / %d / %d
-UI_INSPECT_NO_SPELL,,\n\nПривязанное заклинание: отсутствует,\n\nBound Spell: none,\n\nSort lié : aucun
-UI_BOSS_TITLE,,КОМНАТА БОССА,BOSS CHAMBER,CHAMBRE DU BOSS
-UI_BOSS_MOOD_FMT,,Настроение: %s,Mood: %s,Humeur : %s
-UI_BOSS_BACK,,Вернуться к столу,Back to Board,Retour au plateau
-UI_BOSS_STATS,,ХП Босса: %d | Мана: %d/%d | Карт в руке: %d,Boss HP: %d | Mana: %d/%d | Cards in hand: %d,PV du Boss : %d | Mana : %d/%d | Cartes en main : %d
-MOOD_CALM,,Спокойствие,Calm,Calme
-MOOD_PANIC,,Паника,Panic,Panique
-MOOD_NERVOUS,,Нервозность,Nervous,Nerveux
-MOOD_SMUG,,Самодовольство,Smug,Suffisant
-MOOD_AGGRESSIVE,,Агрессия,Aggressive,Agressif
-REASON_CALM,,Босс уверенно контролирует ход поединка.,The boss calmly controls the flow of battle.,Le boss contrôle calmement le déroulement du combat.
-REASON_PANIC,,Здоровье босса на исходе!,The boss is critically low on health!,La santé du boss est critique !
-REASON_NERVOUS,,Босс теряет преимущество на столе.,The boss is losing board advantage.,Le boss perd l'avantage sur le plateau.
-REASON_SMUG,,Босс насмехается над вашими попытками.,The boss mocks your efforts.,Le boss se moque de vos efforts.
-REASON_AGGRESSIVE,,Босс готовит сокрушительный натиск!,The boss prepares a crushing assault!,Le boss prépare un assaut dévastateur !
-SCHOOL_NONE,,Без школы,No School,Sans école
-SCHOOL_DESTRUCTION,,Разрушение,Destruction,Destruction
-SCHOOL_WRATH,,Гнев,Wrath,Colère
-SCHOOL_LUST,,Похоть,Lust,Luxure
-SCHOOL_GREED,,Жадность,Greed,Cupidité
-SCHOOL_GLUTTONY,,Обжорство,Gluttony,Gourmandise
-TAG_DIVINE_SHIELD,,Божественный щит,Divine Shield,Bouclier divin
-TAG_TAUNT,,Провокация,Taunt,Provocation
-TAG_DEATHRATTLE_DRAW,,Предсмертный хрип,Deathrattle,Râle d'agonie
-TAG_LIFESTEAL,,Похищение жизни,Lifesteal,Vol de vie
-TAG_DESC_DIVINE_SHIELD,,Божественный щит (блокирует первый урон),Divine Shield (blocks first damage),Bouclier divin (bloque les premiers dégâts)
-TAG_DESC_TAUNT,,Провокация (враги обязаны атаковать это существо),Taunt (enemies must attack this creature),Provocation (les ennemis doivent attaquer cette créature)
-TAG_DESC_DEATHRATTLE_DRAW,,Предсмертный хрип: возьмите 1 карту,Deathrattle: draw 1 card,Râle d'agonie : piochez 1 carte
-TAG_DESC_LIFESTEAL,,Похищение жизни (исцеляет героя на величину урона),Lifesteal (heals hero for damage dealt),Vol de vie (soigne le héros à hauteur des dégâts infligés)
-UNIT_IMP,,Бес,Imp,Diablotin
-UNIT_COLLECTOR,,Собиратель,Collector,Collecteur
-UNIT_GUARD,,Страж,Guard,Garde
-UNIT_TEMPLAR,,Храмовник,Templar,Templier
-UNIT_DEVOURER,,Пожиратель,Devourer,Dévoreur
-UNIT_BERSERKER,,Берсерк,Berserker,Berserker
-SPELL_BOLT,,Огненный шар,Fireball,Boule de feu
-SPELL_INFERNO,,Испепеление,Incinerate,Incinération
-SPELL_DRAIN,,Поглощение,Drain,Drainage
-SPELL_GREED,,Алчность,Greed,Cupidité
-SPELL_CHARM,,Очарование,Charm,Charme
-SPELL_RAGE_BUFF,,Кровавый раж,Blood Frenzy,Frénésie sanguinaire
-ENV_WRATH_ARENA,,Арена Гнева,Arena of Wrath,Arène de la colère
-ENV_WING_HEAT,,Жар Крылышек,Wing Heat,Chaleur des ailes
-BOSS_CHICKEN_LORD_NAME,,Повелитель Куриц,Chicken Lord,Seigneur des poulets
-BOSS_CHICKEN_LORD_DESC,,"Пернатый тиран, обожающий жаркие стычки.",A feathered tyrant who loves heated skirmishes.,Un tyran à plumes qui adore les escarmouches brûlantes.
-BOSS_ABYSS_MATRON_NAME,,Матрона Бездны,Abyss Matron,Matrone des Abysses
-BOSS_ABYSS_MATRON_DESC,,"Владычица глубин, черпающая силу из ярости.",Mistress of the depths drawing strength from wrath.,Maîtresse des profondeurs puisant sa force dans la colère.
-LOG_TURN_PLAYER,,Ход %d: ваш ход.,Turn %d: your turn.,Tour %d : votre tour.
-LOG_TURN_BOSS,,Ход %d: ход босса.,Turn %d: boss turn.,Tour %d : tour du boss.
-LOG_SUMMON_PLAYER,,Вы призвали: %s.,You summoned: %s.,Vous avez invoqué : %s.
-LOG_SUMMON_BOSS,,Босс призвал: %s.,Boss summoned: %s.,Le boss a invoqué : %s.
-LOG_SPELL_PLAYER,,Вы применили «%s» (сила: %d).,You cast '%s' (power: %d).,Vous avez lancé « %s » (puissance : %d).
-LOG_SPELL_BOSS,,Босс применил «%s» (сила: %d).,Boss cast '%s' (power: %d).,Le boss a lancé « %s » (puissance : %d).
-LOG_ATTACK_HERO,,%s атакует героя на %d урона.,%s attacks the hero for %d damage.,%s attaque le héros pour %d dégâts.
-LOG_ATTACK_UNIT,,%s атакует существо на %d урона.,%s attacks a creature for %d damage.,%s attaque une créature pour %d dégâts.
-LOG_SHIELD_BROKEN,,Божественный щит поглотил урон!,Divine Shield absorbed the damage!,Le Bouclier divin a absorbé les dégâts !
-LOG_HEAL_PLAYER,,Вы восстановили %d ХП.,You restored %d HP.,Vous avez restauré %d PV.
-LOG_HEAL_BOSS,,Босс восстановил %d ХП.,Boss restored %d HP.,Le boss a restauré %d PV.
-LOG_UNIT_DIED,,Существо погибло.,A creature died.,Une créature est morte.
-LOG_DEATHRATTLE,,Сработал предсмертный хрип!,Deathrattle triggered!,Râle d'agonie déclenché !
-LOG_ENV_ACTIVATED_P,,Вы активировали окружение: %s!,You activated environment: %s!,Vous avez activé l'environnement : %s !
-LOG_ENV_ACTIVATED_E,,Босс активировал окружение: %s!,Boss activated environment: %s!,Le boss a activé l'environnement : %s !
-LOG_ENV_TICKED,,Окружение «%s» нанесло %d урона.,Environment '%s' dealt %d damage.,L'environnement « %s » a infligé %d dégâts.
-LOG_RESHUFFLE_P,,Ваш сброс замешан обратно в колоду.,Your discard pile was shuffled into your deck.,Votre défausse a été mélangée dans votre deck.
-LOG_RESHUFFLE_E,,Сброс босса замешан обратно в колоду.,Boss discard pile was shuffled into its deck.,La défausse du boss a été mélangée dans son deck.
-LOG_CARD_BURNED,,Рука переполнена! Карта сгорела.,Hand is full! Card burned.,Main pleine ! Carte brûlée.
-PLURAL_TURNS,PLURAL_TURNS,%d ход,%d turn,%d tour
-,,%d хода,%d turns,%d tours
-,,%d ходов,,
-PLURAL_KILLS,PLURAL_KILLS,%d убийство,%d kill,%d élimination
-,,%d убийства,%d kills,%d éliminations
-,,%d убийств,,
-PLURAL_DAMAGE,PLURAL_DAMAGE,%d урона,%d damage,%d dégâts
-,,%d урона,%d damage,%d dégâts
-,,%d урона,,
+UI_HUB_TITLE,,"КАРТОЧНАЯ ИГРА","CARD GAME","JEU DE CARTES"
+UI_HUB_INFO,,"Золото: %d  |  Окружение: %s\nСюжетные метки: %s","Gold: %d  |  Environment: %s\nStory flags: %s","Or : %d  |  Environnement : %s\nRepères : %s"
+UI_HUB_TALK,,"Поговорить","Talk","Parler"
+UI_HUB_SHOP,,"Магазин и колода","Shop & Deck","Boutique et deck"
+UI_HUB_BATTLE,,"В бой!","Enter Battle!","Combattre !"
+UI_HUB_LANG,,"Язык: Русский","Language: English","Langue : Français"
+UI_HUB_BOSS_DEFEATED,,"Побеждён","Defeated","Vaincu"
+UI_HUB_BOSS_ACTIVE,,"ХП: %d | Награда: %d зол.","HP: %d | Reward: %d gold","PV : %d | Récompense : %d or"
+UI_HUB_BOSS_BTN,,"Босс: %s (%s)","Boss: %s (%s)","Boss : %s (%s)"
+UI_NONE,,"Нет","None","Aucun"
+UI_YES,,"ДА","YES,OUI"
+UI_SHOP_TITLE,,"Магазин и улучшения — Золото: %d","Shop & Upgrades — Gold: %d","Boutique et améliorations — Or : %d"
+UI_SHOP_SUBTITLE,,"Открывайте карты окружения и настраивайте заклинания существ.","Unlock environment cards and customize creature spells.","Débloquez des environnements et personnalisez les sorts."
+UI_SHOP_ADD_GOLD,,"+100 золота (тест)","+100 Gold (Debug)","+100 or (Debug)"
+UI_SHOP_RESET,,"Сбросить сейв","Reset Save","Réinitialiser"
+UI_SHOP_TO_HUB,,"В хаб","To Hub","Au hub"
+UI_SHOP_MSG_GOLD,,"Начислено 100 тестового золота.","Added 100 debug gold.","100 pièces d'or ajoutées."
+UI_SHOP_MSG_RESET,,"Сохранение сброшено к началу игры.","Save file reset to new game.","Sauvegarde réinitialisée."
+UI_SHOP_ENV_HEADER,,"КАРТЫ ОКРУЖЕНИЯ (АЛТАРЬ)","ENVIRONMENT CARDS (ALTAR)","CARTES D'ENVIRONNEMENT (AUTEL)"
+UI_SHOP_ENV_ROW,,"%s — Условие зарядки: %s","%s — Charge condition: %s","%s — Condition de charge : %s"
+UI_SHOP_EQUIPPED,,"Экипировано","Equipped","Équipé"
+UI_SHOP_EQUIP_FREE,,"Выбрать","Equip","Équiper"
+UI_SHOP_UNLOCK_ENV,,"Открыть (%d зол.)","Unlock (%d gold)","Débloquer (%d or)"
+UI_SHOP_CR_HEADER,,"СУЩЕСТВА И ПРИВЯЗАННЫЕ ЗАКЛИНАНИЯ","CREATURES & BOUND SPELLS","CRÉATURES ET SORTS LIÉS"
+UI_SHOP_CR_ROW,,"%s [%dм | %d/%d]","%s [%dm | %d/%d]","%s [%dm | %d/%d]"
+UI_SHOP_INSPECT,,"Осмотр","Inspect","Inspecter"
+UI_SHOP_LOCKED_CREATURE,,"Закрыто в кампании","Locked in campaign","Verrouillé dans la campagne"
+UI_SHOP_SPELL_ACTIVE,,"Активно: %s","Active: %s","Actif : %s"
+UI_SHOP_SPELL_EQUIP,,"Выбрать: %s","Equip: %s","Équiper : %s"
+UI_SHOP_SPELL_UNLOCK,,"%s (%d зол.)","%s (%d gold)","%s (%d or)"
+UI_SHOP_UPGRADE_SPELL,,"Улучшить до ур. %d (%d зол.)","Upgrade to Lv.%d (%d gold)","Améliorer niv. %d (%d or)"
+UI_SHOP_MSG_ENV_BOUGHT,,"Куплено и экипировано окружение: %s","Bought and equipped environment: %s","Environnement acheté et équipé : %s"
+UI_SHOP_MSG_ENV_EQUIPPED,,"Экипировано окружение: %s","Equipped environment: %s","Environnement équipé : %s"
+UI_SHOP_MSG_SPELL_BOUGHT,,"Открыто новое умение для существа: %s","Unlocked new skill for creature: %s","Nouvelle compétence débloquée : %s"
+UI_SHOP_MSG_SPELL_EQUIPPED,,"Сменено умение для существа: %s","Equipped skill for creature: %s","Compétence équipée : %s"
+UI_SHOP_MSG_SPELL_UPGRADED,,"Умение «%s» улучшено до ур. %d!","Skill \"%s\" upgraded to Lv.%d!","Compétence « %s » améliorée niv. %d !"
+UI_INSPECT_CLOSE,,"Закрыть","Close","Fermer"
+UI_INSPECT_CREATURE,,"%s\nСтоимость: %d маны | Школа: %s\nАтака: %d | Здоровье: %d\nСвойства: %s","%s\nCost: %d mana | School: %s\nAttack: %d | Health: %d\nTraits: %s","%s\nCoût : %d mana | École : %s\nAttaque : %d | Santé : %d\nTraits : %s"
+UI_INSPECT_SPELL,,"\n\nПривязанное заклинание: %s (ур. %d)\nСтоимость: %d маны | Перезарядка: %s | Школа: %s\nСила от времени на столе:\n0 х.: %d  |  1 х.: %d  |  2 х.: %d  |  3+ х.: %d","\n\nBound Spell: %s (Lv.%d)\nCost: %d mana | Cooldown: %s | School: %s\nPower by turns on board:\n0 t.: %d  |  1 t.: %d  |  2 t.: %d  |  3+ t.: %d","\n\nSort lié : %s (niv. %d)\nCoût : %d mana | Recharge : %s | École : %s\nPuissance selon les tours :\n0 t. : %d  |  1 t. : %d  |  2 t. : %d  |  3+ t. : %d"
+UI_INSPECT_NO_SPELL,,"\n\nПривязанное заклинание: отсутствует","\n\nBound Spell: none","\n\nSort lié : aucun"
+UI_INSPECT_LIVE_STATE,,"\n\nНа столе: ХП %d/%d | Ходов на столе: %d\nТекущая сила умения: %d | Откат: %s\nСостояние: %s","\n\nOn board: HP %d/%d | Turns on board: %d\nCurrent skill power: %d | Cooldown: %s\nStatus: %s","\n\nEn jeu : PV %d/%d | Tours en jeu : %d\nPuissance actuelle : %d | Recharge : %s\nÉtat : %s"
+UI_CARD_TEXT,,"[%d] %s\n(%s)\nАТК: %d | ХП: %d%s","[%d] %s\n(%s)\nATK: %d | HP: %d%s","[%d] %s\n(%s)\nATQ : %d | PV : %d%s"
+UI_CARD_SPELL_LINE,,"Умение: %s (%dм)","Skill: %s (%dm)","Compétence : %s (%dm)"
+UI_SLOT_EMPTY,,"[Пусто]","[Empty]","[Vide]"
+UI_SLOT_STATS,,"%s\nАТК: %d | ХП: %d%s\nХодов: %d (%s)","%s\nATK: %d | HP: %d%s\nTurns: %d (%s)","%s\nATQ : %d | PV : %d%s\nTours : %d (%s)"
+UI_SLOT_CD_BTN,,"КД %d | %s","CD %d | %s","Recharge %d | %s"
+UI_SLOT_CD_TIP,,"Умение «%s» перезаряжается (осталось: %s)","Skill \"%s\" is on cooldown (%s left)","Compétence « %s » en recharge (%s restants)"
+UI_SLOT_SPELL_BTN,,"%dм|%d %s","%dm|%d %s","%dm|%d %s"
+UI_SLOT_SPELL_TIP,,"Применить «%s» (Мана: %d, Сила: %d)","Cast \"%s\" (Mana: %d, Power: %d)","Lancer « %s » (Mana : %d, Puissance : %d)"
+UI_STATUS_READY,,"Готов","Ready","Prêt"
+UI_STATUS_WAIT,,"Ожидает","Waiting","En attente"
+UI_STATUS_STUNNED,,"Оглушён","Stunned","Étourdi"
+TAG_DIVINE_SHIELD,,"Божественный щит","Divine Shield","Bouclier divin"
+TAG_TAUNT,,"Провокация","Taunt","Provocation"
+TAG_DEATHRATTLE_DRAW,,"Предсмертный хрип","Deathrattle","Râle d'agonie"
+TAG_LIFESTEAL,,"Похищение жизни","Lifesteal","Vol de vie"
+TAG_DESC_DIVINE_SHIELD,,"Божественный щит (блокирует первый урон)","Divine Shield (blocks first damage)","Bouclier divin (bloque les premiers dégâts)"
+TAG_DESC_TAUNT,,"Провокация (враги обязаны атаковать это существо)","Taunt (enemies must attack this creature)","Provocation (les ennemis doivent attaquer cette créature)"
+TAG_DESC_DEATHRATTLE_DRAW,,"Предсмертный хрип: возьмите 1 карту","Deathrattle: draw 1 card","Râle d'agonie : piochez 1 carte"
+TAG_DESC_LIFESTEAL,,"Похищение жизни (исцеляет героя на величину урона)","Lifesteal (heals hero for damage dealt)","Vol de vie (soigne le héros à hauteur des dégâts infligés)"
+UI_BATTLE_HUD,,"Ход: %d | Твоё ХП: %d | Мана: %d/%d | Колода: %d","Turn: %d | Your HP: %d | Mana: %d/%d | Deck: %d","Tour : %d | Vos PV : %d | Mana : %d/%d | Deck : %d"
+UI_BATTLE_TARGET_BOSS,,"Цель: Босс (%d ХП)","Target: Boss (%d HP)","Cible : Boss (%d PV)"
+UI_BATTLE_BOSS_VIEW,,"Экран Босса","Boss View","Vue du Boss"
+UI_BATTLE_END_TURN,,"Конец хода","End Turn","Fin du tour"
+UI_BATTLE_RETURN_HUB,,"Вернуться в Хаб","Return to Hub","Retour au Hub"
+UI_BATTLE_HAND,,"Рука: %d/%d","Hand: %d/%d","Main : %d/%d"
+UI_BATTLE_PILES,,"Колода: %d | Сброс: %d\nБосс: %d / %d","Deck: %d | Discard: %d\nBoss: %d / %d","Deck : %d | Défausse : %d\nBoss : %d / %d"
+UI_BATTLE_ALTAR_TITLE,,"АЛТАРЬ ОКРУЖЕНИЯ","ENVIRONMENT ALTAR","AUTEL D'ENVIRONNEMENT"
+UI_BATTLE_ALTAR_ACTIVATE,,"Активировать Алтарь","Activate Altar","Activer l'Autel"
+UI_BATTLE_ALTAR_CLEANSE,,"Очистить поле (3 маны)","Cleanse half (3 mana)","Purifier moitié (3 mana)"
+UI_ALTAR_CARD,,"Карта: %s","Card: %s","Carte : %s"
+UI_ALTAR_CHARGE,,"Заряд: %d/%d","Charge: %d/%d","Charge : %d/%d"
+UI_ALTAR_CHARGE_DMG,,"Заряд (урон): %d/%d","Charge (damage): %d/%d","Charge (dégâts) : %d/%d"
+UI_ALTAR_WAITING,,"Ожидает свободной половины стола","Waiting for a free board half","En attente d'une moitié libre"
+UI_ALTAR_HALF_FMT,,"%s (%d х.)","%s (%d t.)","%s (%d t.)"
+UI_ALTAR_EMPTY,,"нет","none","aucun"
+UI_ALTAR_ACTIVE,,"Активно: %s\nИгрок: %s | Враг: %s","Active: %s\nPlayer: %s | Enemy: %s","Actif : %s\nJoueur : %s | Ennemi : %s"
+UI_ALTAR_NONE,,"Активное окружение: нет","Active environment: none","Environnement actif : aucun"
+UI_CONTEXT_SPELL_CAST,,"Умение: %s (%dм | Сила %d)","Cast: %s (%dm | Power %d)","Sort : %s (%dm | Puiss. %d)"
+UI_CONTEXT_SPELL_CANCEL,,"Отменить выбор цели","Cancel targeting","Annuler le ciblage"
+UI_LOG_EMPTY,,"Бой начался.","Battle started.","Le combat commence."
+UI_LOG_HISTORY_SHOW,,"История ▼","History ▼","Historique ▼"
+UI_LOG_HISTORY_HIDE,,"История ▲","History ▲","Historique ▲"
+UI_WIN_ENV_UNLOCKED,," | Открыто окружение: %s"," | Unlocked environment: %s"," | Environnement débloqué : %s"
+UI_WIN_REWARD_HINT,,"Победа! Награда: +%d золота%s","Victory! Reward: +%d gold%s","Victoire ! Récompense : +%d or%s"
+UI_WIN_HINT,,"ПОБЕДА! Награда сохранена. Нажми «Вернуться в Хаб»","VICTORY! Reward saved. Click 'Return to Hub'","VICTOIRE ! Récompense sauvegardée. Cliquez sur « Retour au Hub »"
+UI_LOSE_HINT,,"Поражение! Вернитесь в хаб.","Defeat! Return to the hub.","Défaite ! Retournez au hub."
+UI_HINT_HAND,,"Выбран боец: нажми или перетащи на пустой нижний слот","Creature selected: click or drag to an empty bottom slot","Créature sélectionnée : cliquez ou glissez sur un emplacement vide"
+UI_HINT_SPELL,,"Выбрано заклинание: выбери цель на столе или кнопку Босса","Ability selected: choose a target or the Boss button","Sort sélectionné : choisissez une cible ou le Boss"
+UI_HINT_ATTACK,,"Выбран атакующий: выбери врага сверху или кнопку Босса","Attacker selected: choose an enemy above or the Boss button","Attaquant sélectionné : choisissez un ennemi ou le Boss"
+UI_HINT_IDLE,,"Выбери карту в руке, бойца на столе или умение","Select a card in hand, a board unit, or an ability","Choisissez une carte, une unité ou un sort"
+UI_BOSS_TITLE,,"ЭКРАН БОССА","BOSS VIEW","VUE DU BOSS"
+UI_BOSS_VIEW_HEADER,,"БОСС: %s","BOSS: %s","BOSS : %s"
+UI_BOSS_BACK,,"Вернуться к столу","Back to Board","Retour au plateau"
+UI_BOSS_BOARD_EDGE_HINT,,"Край стола (нажми, чтобы вернуться к картам)","Board edge (tap to return to cards)","Bord du plateau (appuyez pour revenir aux cartes)"
+UI_BOSS_STATS,,"ХП Босса: %d / %d | Мана: %d/%d | Карт в руке: %d","Boss HP: %d / %d | Mana: %d/%d | Cards in hand: %d","PV du Boss : %d / %d | Mana : %d/%d | Cartes en main : %d"
+UI_BOSS_MOOD_FMT,,"Настроение:\n%s","Mood:\n%s","Humeur :\n%s"
+MOOD_CALM,,"Спокойствие","Calm","Calme"
+MOOD_PANIC,,"Паника","Panic","Panique"
+MOOD_NERVOUS,,"Нервозность","Nervous","Nerveux"
+MOOD_SMUG,,"Самодовольство","Smug","Suffisant"
+MOOD_AGGRESSIVE,,"Агрессия","Aggressive","Agressif"
+REASON_CALM,,"Босс уверенно контролирует ход поединка.","The boss calmly controls the flow of battle.","Le boss contrôle calmement le déroulement du combat."
+REASON_PANIC,,"Здоровье босса на исходе!","The boss is critically low on health!","La santé du boss est critique !"
+REASON_NERVOUS,,"Босс теряет преимущество на столе.","The boss is losing board advantage.","Le boss perd l'avantage sur le plateau."
+REASON_SMUG,,"Босс насмехается над вашими попытками.","The boss mocks your efforts.","Le boss se moque de vos efforts."
+REASON_AGGRESSIVE,,"Босс готовит сокрушительный натиск!","The boss prepares a crushing assault!","Le boss prépare un assaut dévastateur !"
+SCHOOL_NONE,,"Без школы","No School","Sans école"
+SCHOOL_DESTRUCTION,,"Разрушение","Destruction","Destruction"
+SCHOOL_WRATH,,"Гнев","Wrath","Colère"
+SCHOOL_LUST,,"Похоть","Lust","Luxure"
+SCHOOL_GREED,,"Жадность","Greed","Cupidité"
+SCHOOL_GLUTTONY,,"Обжорство","Gluttony","Gourmandise"
+UNIT_IMP,,"Бес","Imp","Diablotin"
+UNIT_COLLECTOR,,"Собиратель","Collector","Collecteur"
+UNIT_MERCHANT,,"Купец","Merchant","Marchand"
+UNIT_GUARD,,"Страж","Guard","Garde"
+UNIT_TEMPLAR,,"Храмовник","Templar","Templier"
+UNIT_DEVOURER,,"Пожиратель","Devourer","Dévoreur"
+UNIT_BERSERKER,,"Берсерк","Berserker","Berserker"
+SPELL_BOLT,,"Огненный шар","Fireball","Boule de feu"
+SPELL_INFERNO,,"Испепеление","Incinerate","Incinération"
+SPELL_DRAIN,,"Поглощение","Drain","Drainage"
+SPELL_GREED,,"Алчность","Greed","Cupidité"
+SPELL_CHARM,,"Очарование","Charm","Charme"
+SPELL_RAGE_BUFF,,"Кровавый раж","Blood Frenzy","Frénésie sanglante"
+ENV_WRATH_ARENA,,"Арена Гнева","Arena of Wrath","Arène de la colère"
+ENV_WING_HEAT,,"Жар Крылышек","Wing Heat","Chaleur des ailes"
+BOSS_CHICKEN_LORD_NAME,,"Хозяин Крылышек","Lord of Wings","Seigneur des Ailes"
+BOSS_CHICKEN_LORD_DESC,,"Первый хранитель арены. Давит жаром и быстрыми бойцами.","First arena keeper. Pressures with heat and fast fighters.","Premier gardien de l'arène. Met la pression avec la chaleur."
+BOSS_ABYSS_MATRON_NAME,,"Матриарх Бездны","Matriarch of the Abyss","Matriarche des Abysses"
+BOSS_ABYSS_MATRON_DESC,,"Владычица истощения с повышенным запасом здоровья (40 ХП).","Mistress of attrition with increased health pool (40 HP).","Maîtresse de l'usure avec une réserve de vie accrue (40 PV)."
+LOG_TURN_PLAYER,,"Ход %d: ваш ход.","Turn %d: your turn.","Tour %d : votre tour."
+LOG_TURN_BOSS,,"Ход %d: ход босса.","Turn %d: boss turn.","Tour %d : tour du boss."
+LOG_SUMMON_PLAYER,,"Вы призвали: %s.","You summoned: %s.","Vous avez invoqué : %s."
+LOG_SUMMON_BOSS,,"Босс призвал: %s.","Boss summoned: %s.","Le boss a invoqué : %s."
+LOG_SPELL_PLAYER,,"Вы применили «%s» (сила: %d).","You cast \"%s\" (power: %d).","Vous avez lancé « %s » (puissance : %d)."
+LOG_SPELL_BOSS,,"Босс применил «%s» (сила: %d).","Boss cast \"%s\" (power: %d).","Le boss a lancé « %s » (puissance : %d)."
+LOG_ATTACK_HERO,,"%s атакует героя на %d урона.","%s attacks the hero for %d damage.","%s attaque le héros pour %d dégâts."
+LOG_ATTACK_UNIT,,"%s атакует существо на %d урона.","%s attacks a creature for %d damage.","%s attaque une créature pour %d dégâts."
+LOG_SHIELD_BROKEN,,"Божественный щит поглотил урон!","Divine Shield absorbed the damage!","Le Bouclier divin a absorbé les dégâts !"
+LOG_HEAL_PLAYER,,"Вы восстановили %d ХП.","You restored %d HP.","Vous avez restauré %d PV."
+LOG_HEAL_BOSS,,"Босс восстановил %d ХП.","Boss restored %d HP.","Le boss a restauré %d PV."
+LOG_UNIT_DIED,,"Существо погибло.","A creature died.","Une créature est morte."
+LOG_DEATHRATTLE,,"Сработал предсмертный хрип!","Deathrattle triggered!","Râle d'agonie déclenché !"
+LOG_ENV_ACTIVATED_P,,"Вы активировали окружение: %s!","You activated environment: %s!","Vous avez activé l'environnement : %s !"
+LOG_ENV_ACTIVATED_E,,"Босс активировал окружение: %s!","Boss activated environment: %s!","Le boss a activé l'environnement : %s !"
+LOG_ENV_TICKED,,"Окружение «%s» нанесло %d урона.","Environment \"%s\" dealt %d damage.","L'environnement « %s » a infligé %d dégâts."
+LOG_RESHUFFLE_P,,"Ваш сброс замешан обратно в колоду.","Your discard pile was shuffled into your deck.","Votre défausse a été mélangée dans votre deck."
+LOG_RESHUFFLE_E,,"Сброс босса замешан обратно в колоду.","Boss discard pile was shuffled into its deck.","La défausse du boss a été mélangée dans son deck."
+LOG_CARD_BURNED,,"Рука переполнена! Карта сгорела.","Hand is full! Card burned.","Main pleine ! Carte brûlée."
+PLURAL_TURNS,PLURAL_TURNS,"%d ход","%d turn","%d tour"
+,,"%d хода","%d turns","%d tours"
+,,"%d ходов",,
+PLURAL_KILLS,PLURAL_KILLS,"%d убийство","%d kill","%d élimination"
+,,"%d убийства","%d kills","%d éliminations"
+,,"%d убийств",,
+PLURAL_DAMAGE,PLURAL_DAMAGE,"%d урона","%d damage","%d dégâts"
+,,"%d урона","%d damage","%d dégâts"
+,,"%d урона",,
