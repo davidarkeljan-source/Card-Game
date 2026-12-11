@@ -43,6 +43,7 @@ var hand_row: HBoxContainer
 var _hero_target_style: StyleBoxFlat
 var enemy_slots: Array[BoardSlot] = []
 var player_slots: Array[BoardSlot] = []
+var hand_widgets: Array[CardWidget] = []
 
 
 func setup_view(p_sys: ActionSystem) -> void:
@@ -276,6 +277,11 @@ func _build_ui() -> void:
 	hand_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(hand_row)
 
+	for i in range(sys.state.config.hand_limit):
+		var widget: CardWidget = _create_hand_widget()
+		hand_row.add_child(widget)
+		hand_widgets.append(widget)
+
 	log_drawer_panel = PanelContainer.new()
 	log_drawer_panel.visible = false
 	log_drawer_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -298,6 +304,34 @@ func _build_ui() -> void:
 
 	inspect_popup = CardInspectPopup.new()
 	add_child(inspect_popup)
+
+
+func _create_hand_widget() -> CardWidget:
+	var widget: CardWidget = CARD_SCENE.instantiate()
+	widget.visible = false
+	widget.card_clicked.connect(_on_hand_card_clicked)
+	return widget
+
+
+func _refresh_hand_widgets(st: BattleState) -> void:
+	while hand_widgets.size() < st.player_hand.size():
+		var extra_widget: CardWidget = _create_hand_widget()
+		hand_row.add_child(extra_widget)
+		hand_widgets.append(extra_widget)
+
+	for i in range(hand_widgets.size()):
+		var widget: CardWidget = hand_widgets[i]
+		if i < st.player_hand.size():
+			var is_sel: bool = (i == selected_hand_index)
+			widget.visible = true
+			widget.setup_card(i, st.player_hand[i])
+			widget.set_selected(is_sel)
+			widget.z_index = 1 if is_sel else 0
+		else:
+			widget.visible = false
+			widget.card = null
+			widget.set_selected(false)
+			widget.z_index = 0
 
 
 func _connect_optional_drag_signals(slot: BoardSlot) -> void:
@@ -373,17 +407,7 @@ func refresh_all() -> void:
 	_update_target_highlights()
 	_refresh_context_spell_button(st)
 	inspect_btn.disabled = last_inspected_card == null
-
-	for child in hand_row.get_children():
-		child.queue_free()
-
-	for i in range(st.player_hand.size()):
-		var c: CardInstance = st.player_hand[i]
-		var widget: CardWidget = CARD_SCENE.instantiate()
-		hand_row.add_child(widget)
-		widget.setup_card(i, c)
-		widget.set_selected(i == selected_hand_index)
-		widget.card_clicked.connect(_on_hand_card_clicked)
+	_refresh_hand_widgets(st)
 
 	if st.game_over:
 		return_hub_btn.visible = true

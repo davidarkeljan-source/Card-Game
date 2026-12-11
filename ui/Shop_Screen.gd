@@ -79,6 +79,7 @@ func _build_ui() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(scroll)
 
@@ -167,16 +168,16 @@ func refresh_ui() -> void:
 		panel.mouse_filter = Control.MOUSE_FILTER_PASS
 		list_vbox.add_child(panel)
 
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		hbox.mouse_filter = Control.MOUSE_FILTER_PASS
-		panel.add_child(hbox)
+		var row_hbox := HBoxContainer.new()
+		row_hbox.add_theme_constant_override("separation", 8)
+		row_hbox.mouse_filter = Control.MOUSE_FILTER_PASS
+		panel.add_child(row_hbox)
 
 		var info := Label.new()
 		info.text = tr("UI_SHOP_CR_ROW") % [tr(def.name_key), def.mana_cost, def.attack, def.health]
 		info.custom_minimum_size = Vector2(195, 0)
 		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hbox.add_child(info)
+		row_hbox.add_child(info)
 
 		var inspect_btn := Button.new()
 		inspect_btn.text = tr("UI_SHOP_INSPECT")
@@ -184,7 +185,14 @@ func refresh_ui() -> void:
 		inspect_btn.pressed.connect(func() -> void:
 			inspect_popup.show_creature(def, equipped_id, sp_level)
 		)
-		hbox.add_child(inspect_btn)
+		row_hbox.add_child(inspect_btn)
+
+		var actions_flow := HFlowContainer.new()
+		actions_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions_flow.add_theme_constant_override("h_separation", 8)
+		actions_flow.add_theme_constant_override("v_separation", 6)
+		actions_flow.mouse_filter = Control.MOUSE_FILTER_PASS
+		row_hbox.add_child(actions_flow)
 
 		if not is_unlocked:
 			var unlock_cr_btn := Button.new()
@@ -192,7 +200,7 @@ func refresh_ui() -> void:
 			unlock_cr_btn.custom_minimum_size = Vector2(220, 42)
 			unlock_cr_btn.disabled = SaveManager.gold < def.unlock_cost
 			unlock_cr_btn.pressed.connect(_on_buy_creature.bind(cid_str))
-			hbox.add_child(unlock_cr_btn)
+			actions_flow.add_child(unlock_cr_btn)
 			continue
 
 		var copies: int = SaveManager.get_deck_copies(cid_str)
@@ -200,7 +208,7 @@ func refresh_ui() -> void:
 		deck_btn.text = tr("UI_SHOP_DECK_COPIES") % [copies, SaveManager.MAX_COPIES_PER_CREATURE]
 		deck_btn.custom_minimum_size = Vector2(145, 42)
 		deck_btn.pressed.connect(_on_cycle_deck_copies.bind(cid_str))
-		hbox.add_child(deck_btn)
+		actions_flow.add_child(deck_btn)
 
 		var all_spell_ids: Array[String] = []
 		if def.default_spell_id != "":
@@ -224,7 +232,7 @@ func refresh_ui() -> void:
 				sp_btn.text = tr("UI_SHOP_SPELL_UNLOCK") % [sp_name, SPELL_UNLOCK_COST]
 				sp_btn.disabled = SaveManager.gold < SPELL_UNLOCK_COST
 				sp_btn.pressed.connect(_on_buy_spell.bind(cid_str, sid))
-			hbox.add_child(sp_btn)
+			actions_flow.add_child(sp_btn)
 
 		if sp_level < MAX_SPELL_LEVEL:
 			var upg_cost: int = SPELL_UPGRADE_BASE_COST * sp_level
@@ -233,7 +241,7 @@ func refresh_ui() -> void:
 			upg_btn.text = tr("UI_SHOP_UPGRADE_SPELL") % [sp_level + 1, upg_cost]
 			upg_btn.disabled = SaveManager.gold < upg_cost
 			upg_btn.pressed.connect(_on_upgrade_spell.bind(cid_str, upg_cost))
-			hbox.add_child(upg_btn)
+			actions_flow.add_child(upg_btn)
 
 
 func _format_env_condition(z: ZoneEffect) -> String:

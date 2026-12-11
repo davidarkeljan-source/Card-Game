@@ -1,8 +1,6 @@
 class_name HubScreen
 extends Control
 
-const LOCALES: Array[String] = ["ru", "en", "fr"]
-
 var title_label: Label
 var info_label: Label
 var boss_desc_label: Label
@@ -15,9 +13,7 @@ var lang_btn: Button
 
 func _ready() -> void:
 	GameData.ensure_loaded()
-	var current: String = TranslationServer.get_locale().substr(0, 2)
-	if not LOCALES.has(current):
-		TranslationServer.set_locale("ru")
+	TranslationServer.set_locale(SaveManager.locale)
 	_build_ui()
 	_refresh_info()
 
@@ -103,10 +99,10 @@ func _on_cycle_boss() -> void:
 func _on_cycle_language() -> void:
 	if Dialogic.current_timeline != null:
 		return
-	var current: String = TranslationServer.get_locale().substr(0, 2)
-	var idx: int = LOCALES.find(current)
-	var next_locale: String = LOCALES[(idx + 1) % LOCALES.size()]
-	TranslationServer.set_locale(next_locale)
+	var locales: Array[String] = SaveManager.SUPPORTED_LOCALES
+	var idx: int = locales.find(SaveManager.locale)
+	var next_locale: String = locales[(idx + 1) % locales.size()]
+	SaveManager.set_locale(next_locale)
 	_refresh_info()
 
 

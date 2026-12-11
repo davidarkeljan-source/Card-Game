@@ -8,6 +8,7 @@ const MIN_DECK_SIZE: int = 10
 const MAX_DECK_SIZE: int = 30
 const MAX_COPIES_PER_CREATURE: int = 2
 const STARTER_CREATURE_IDS: Array[String] = ["IMP", "COLLECTOR", "GUARD", "TEMPLAR", "DEVOURER"]
+const SUPPORTED_LOCALES: Array[String] = ["ru", "en", "fr"]
 
 const LEGACY_CREATURE_MAP: Dictionary = {
 	"Бес": "IMP",
@@ -26,6 +27,7 @@ const LEGACY_ENV_MAP: Dictionary = {
 }
 
 var gold: int = 100
+var locale: String = "ru"
 var owned_creatures: Dictionary = {}
 var unlocked_env_ids: Array[String] = []
 var equipped_env_id: String = "ENV_WRATH_ARENA"
@@ -42,6 +44,8 @@ func _ready() -> void:
 func reset_to_new_game() -> void:
 	GameData.ensure_loaded()
 	gold = 100
+	locale = "ru"
+	TranslationServer.set_locale(locale)
 	owned_creatures.clear()
 	for cid in GameData.creatures.keys():
 		var cid_str: String = str(cid)
@@ -61,6 +65,15 @@ func reset_to_new_game() -> void:
 	equipped_env_id = "ENV_WRATH_ARENA"
 	defeated_bosses.clear()
 	story_flags.clear()
+
+
+func set_locale(new_locale: String) -> void:
+	var short_code: String = new_locale.substr(0, 2).to_lower()
+	if not SUPPORTED_LOCALES.has(short_code):
+		short_code = "ru"
+	locale = short_code
+	TranslationServer.set_locale(locale)
+	save_game()
 
 
 func get_deck_copies(creature_id: String) -> int:
@@ -165,6 +178,7 @@ func snapshot() -> Dictionary:
 	return {
 		"save_version": CURRENT_VERSION,
 		"gold": gold,
+		"locale": locale,
 		"owned_creatures": owned_creatures.duplicate(true),
 		"unlocked_env_ids": unlocked_env_ids.duplicate(),
 		"equipped_env_id": equipped_env_id,
@@ -180,6 +194,10 @@ func restore(data: Dictionary) -> bool:
 
 	GameData.ensure_loaded()
 	gold = int(data.get("gold", 100))
+	var saved_locale: String = str(data.get("locale", "ru")).substr(0, 2).to_lower()
+	locale = saved_locale if SUPPORTED_LOCALES.has(saved_locale) else "ru"
+	TranslationServer.set_locale(locale)
+
 	equipped_env_id = _normalize_env_id(str(data.get("equipped_env_id", "ENV_WRATH_ARENA")))
 	unlocked_env_ids.clear()
 	for eid in data.get("unlocked_env_ids", ["ENV_WRATH_ARENA"]):
