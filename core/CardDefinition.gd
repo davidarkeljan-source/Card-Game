@@ -23,3 +23,11 @@ enum School {
 @export var alt_spell_ids: Array[String] = []
 @export var ability_ids: Array[String] = []
 @export var bound_spell_level: int = 1
+
+
+func has_tag(tag_name: String) -> bool:
+	return tags.has(tag_name) or TraitRegistry.has_family(tags, tag_name)
+
+
+func get_family_param(family_prefix: String) -> int:
+	return TraitRegistry.get_family_param(tags, family_prefix)

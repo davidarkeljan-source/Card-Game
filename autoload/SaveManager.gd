@@ -4,33 +4,13 @@ const SAVE_PATH: String = "user://savegame.json"
 const TMP_PATH: String = "user://savegame.tmp"
 const BAK_PATH: String = "user://savegame.bak"
 const CURRENT_VERSION: int = 1
-const MIN_DECK_SIZE: int = 10
-const MAX_DECK_SIZE: int = 30
-const MAX_COPIES_PER_CREATURE: int = 2
-const STARTER_CREATURE_IDS: Array[String] = ["IMP", "COLLECTOR", "GUARD", "TEMPLAR", "DEVOURER"]
-const SUPPORTED_LOCALES: Array[String] = ["ru", "en", "fr"]
-
-const LEGACY_CREATURE_MAP: Dictionary = {
-	"Бес": "IMP",
-	"Собиратель": "COLLECTOR",
-	"Купец": "COLLECTOR",
-	"Страж": "GUARD",
-	"Храмовник": "TEMPLAR",
-	"Пожиратель": "DEVOURER",
-	"Берсерк": "BERSERKER"
-}
-
-const LEGACY_ENV_MAP: Dictionary = {
-	"Арена Гнева": "ENV_WRATH_ARENA",
-	"Жар Крылышек": "ENV_WING_HEAT",
-	"ENV_WINGS_HEAT": "ENV_WING_HEAT"
-}
+const MAX_DECK_SIZE: int = 25
+const DEFAULT_ENV_ID: String = "ENV_WRATH_ARENA"
 
 var gold: int = 100
-var locale: String = "ru"
 var owned_creatures: Dictionary = {}
 var unlocked_env_ids: Array[String] = []
-var equipped_env_id: String = "ENV_WRATH_ARENA"
+var equipped_env_id: String = DEFAULT_ENV_ID
 var defeated_bosses: Array[String] = []
 var story_flags: Dictionary = {}
 
@@ -41,94 +21,74 @@ func _ready() -> void:
 		save_game()
 
 
+func get_starter_creature_ids() -> Array[String]:
+	GameData.ensure_loaded()
+	var starters: Array[String] = []
+	for cid in GameData.creatures.keys():
+		var def: CardDefinition = GameData.creatures[cid]
+		if def != null and def.unlock_cost <= 0:
+			starters.append(str(cid))
+	if starters.is_empty():
+		for cid in GameData.creatures.keys():
+			starters.append(str(cid))
+			if starters.size() >= 3:
+				break
+	return starters
+
+
+func _resolve_default_env_id() -> String:
+	GameData.ensure_loaded()
+	if GameData.environments.has(DEFAULT_ENV_ID):
+		return DEFAULT_ENV_ID
+	if not GameData.environments.is_empty():
+		return str(GameData.environments.keys()[0])
+	return DEFAULT_ENV_ID
+
+
 func reset_to_new_game() -> void:
 	GameData.ensure_loaded()
+	var starters: Array[String] = get_starter_creature_ids()
+	var start_env: String = _resolve_default_env_id()
 	gold = 100
-	locale = "ru"
-	TranslationServer.set_locale(locale)
 	owned_creatures.clear()
 	for cid in GameData.creatures.keys():
 		var cid_str: String = str(cid)
 		var def: CardDefinition = GameData.creatures[cid]
-		var is_starter: bool = STARTER_CREATURE_IDS.has(cid_str)
 		var unlocked_sp: Array[String] = []
-		if def.default_spell_id != "":
+		if def != null and def.default_spell_id != "":
 			unlocked_sp.append(def.default_spell_id)
 		owned_creatures[cid_str] = {
-			"unlocked": is_starter,
-			"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0,
-			"equipped_spell_id": def.default_spell_id,
+			"unlocked": starters.has(cid_str),
+			"equipped_spell_id": def.default_spell_id if def != null else "",
 			"unlocked_spells": unlocked_sp,
 			"spell_level": 1
 		}
-	unlocked_env_ids = ["ENV_WRATH_ARENA"]
-	equipped_env_id = "ENV_WRATH_ARENA"
+	unlocked_env_ids = [start_env]
+	equipped_env_id = start_env
 	defeated_bosses.clear()
 	story_flags.clear()
 
 
-func set_locale(new_locale: String) -> void:
-	var short_code: String = new_locale.substr(0, 2).to_lower()
-	if not SUPPORTED_LOCALES.has(short_code):
-		short_code = "ru"
-	locale = short_code
-	TranslationServer.set_locale(locale)
-	save_game()
-
-
-func get_deck_copies(creature_id: String) -> int:
-	if not owned_creatures.has(creature_id):
-		return 0
-	var entry: Dictionary = owned_creatures[creature_id]
-	if not bool(entry.get("unlocked", false)):
-		return 0
-	return clampi(int(entry.get("deck_copies", 0)), 0, MAX_COPIES_PER_CREATURE)
-
-
-func get_active_deck_size() -> int:
-	var total: int = 0
-	for cid in owned_creatures.keys():
-		var cid_str: String = str(cid)
-		if GameData.get_creature(cid_str) == null:
-			continue
-		total += get_deck_copies(cid_str)
-	return total
-
-
-func set_deck_copies(creature_id: String, copies: int) -> bool:
-	GameData.ensure_loaded()
-	if not owned_creatures.has(creature_id) or GameData.get_creature(creature_id) == null:
-		return false
-	var entry: Dictionary = owned_creatures[creature_id]
-	if not bool(entry.get("unlocked", false)):
-		return false
-
-	var clamped: int = clampi(copies, 0, MAX_COPIES_PER_CREATURE)
-	var current: int = get_deck_copies(creature_id)
-	var new_total: int = get_active_deck_size() - current + clamped
-	if new_total < MIN_DECK_SIZE or new_total > MAX_DECK_SIZE:
-		return false
-
-	entry["deck_copies"] = clamped
-	save_game()
-	return true
-
-
 func build_player_deck() -> Array[CardDefinition]:
 	GameData.ensure_loaded()
-	_ensure_valid_deck_counts()
-
-	var deck: Array[CardDefinition] = []
-	for cid in owned_creatures.keys():
+	var unlocked_ids: Array[String] = []
+	for cid in GameData.creatures.keys():
 		var cid_str: String = str(cid)
-		var base_def: CardDefinition = GameData.get_creature(cid_str)
+		var entry: Dictionary = owned_creatures.get(cid_str, {})
+		if bool(entry.get("unlocked", false)):
+			unlocked_ids.append(cid_str)
+
+	if unlocked_ids.is_empty():
+		unlocked_ids = get_starter_creature_ids()
+
+	var copies_per_unit: int = 2 if unlocked_ids.size() <= 12 else 1
+	var deck: Array[CardDefinition] = []
+	for cid in unlocked_ids:
+		var entry: Dictionary = owned_creatures.get(cid, {})
+		var base_def: CardDefinition = GameData.get_creature(cid)
 		if base_def == null:
 			continue
-		var entry: Dictionary = owned_creatures[cid_str]
-		if not bool(entry.get("unlocked", false)):
-			continue
-		var copies: int = clampi(int(entry.get("deck_copies", 0)), 0, MAX_COPIES_PER_CREATURE)
-		for _i in range(copies):
+		for copy_idx in range(copies_per_unit):
 			if deck.size() >= MAX_DECK_SIZE:
 				return deck
 			var custom_def := CardDefinition.new()
@@ -149,36 +109,10 @@ func build_player_deck() -> Array[CardDefinition]:
 	return deck
 
 
-func _ensure_valid_deck_counts() -> void:
-	if get_active_deck_size() >= MIN_DECK_SIZE:
-		return
-	for cid in owned_creatures.keys():
-		var cid_str: String = str(cid)
-		if GameData.get_creature(cid_str) == null:
-			continue
-		var entry: Dictionary = owned_creatures[cid_str]
-		if not bool(entry.get("unlocked", false)):
-			entry["deck_copies"] = 0
-			continue
-		var cur: int = clampi(int(entry.get("deck_copies", 0)), 0, MAX_COPIES_PER_CREATURE)
-		while cur < MAX_COPIES_PER_CREATURE and get_active_deck_size() < MIN_DECK_SIZE:
-			cur += 1
-			entry["deck_copies"] = cur
-
-
-func _normalize_creature_id(raw_id: String) -> String:
-	return str(LEGACY_CREATURE_MAP.get(raw_id, raw_id))
-
-
-func _normalize_env_id(raw_id: String) -> String:
-	return str(LEGACY_ENV_MAP.get(raw_id, raw_id))
-
-
 func snapshot() -> Dictionary:
 	return {
 		"save_version": CURRENT_VERSION,
 		"gold": gold,
-		"locale": locale,
 		"owned_creatures": owned_creatures.duplicate(true),
 		"unlocked_env_ids": unlocked_env_ids.duplicate(),
 		"equipped_env_id": equipped_env_id,
@@ -193,19 +127,21 @@ func restore(data: Dictionary) -> bool:
 		return false
 
 	GameData.ensure_loaded()
-	gold = int(data.get("gold", 100))
-	var saved_locale: String = str(data.get("locale", "ru")).substr(0, 2).to_lower()
-	locale = saved_locale if SUPPORTED_LOCALES.has(saved_locale) else "ru"
-	TranslationServer.set_locale(locale)
+	var starters: Array[String] = get_starter_creature_ids()
+	var fallback_env: String = _resolve_default_env_id()
 
-	equipped_env_id = _normalize_env_id(str(data.get("equipped_env_id", "ENV_WRATH_ARENA")))
+	gold = int(data.get("gold", 100))
+	equipped_env_id = str(data.get("equipped_env_id", fallback_env))
+	if not GameData.environments.has(equipped_env_id):
+		equipped_env_id = fallback_env
+
 	unlocked_env_ids.clear()
-	for eid in data.get("unlocked_env_ids", ["ENV_WRATH_ARENA"]):
-		var norm_env: String = _normalize_env_id(str(eid))
-		if not unlocked_env_ids.has(norm_env):
-			unlocked_env_ids.append(norm_env)
+	for eid in data.get("unlocked_env_ids", [fallback_env]):
+		var eid_str: String = str(eid)
+		if GameData.environments.has(eid_str) and not unlocked_env_ids.has(eid_str):
+			unlocked_env_ids.append(eid_str)
 	if unlocked_env_ids.is_empty():
-		unlocked_env_ids.append("ENV_WRATH_ARENA")
+		unlocked_env_ids.append(fallback_env)
 
 	defeated_bosses.clear()
 	for bid in data.get("defeated_bosses", []):
@@ -214,18 +150,16 @@ func restore(data: Dictionary) -> bool:
 
 	owned_creatures.clear()
 	var raw_creatures: Dictionary = data.get("owned_creatures", {})
-	for raw_cid in raw_creatures.keys():
-		var cid: String = _normalize_creature_id(str(raw_cid))
-		var e: Dictionary = raw_creatures[raw_cid]
-		var is_unlocked: bool = bool(e.get("unlocked", false))
-		var default_copies: int = MAX_COPIES_PER_CREATURE if is_unlocked else 0
-		var copies: int = clampi(int(e.get("deck_copies", default_copies)), 0, MAX_COPIES_PER_CREATURE) if is_unlocked else 0
+	for cid in raw_creatures.keys():
+		var cid_str: String = str(cid)
+		if not GameData.creatures.has(cid_str):
+			continue
+		var e: Dictionary = raw_creatures[cid]
 		var sp_list: Array[String] = []
 		for sid in e.get("unlocked_spells", []):
 			sp_list.append(str(sid))
-		owned_creatures[cid] = {
-			"unlocked": is_unlocked,
-			"deck_copies": copies,
+		owned_creatures[cid_str] = {
+			"unlocked": bool(e.get("unlocked", false)),
 			"equipped_spell_id": str(e.get("equipped_spell_id", "")),
 			"unlocked_spells": sp_list,
 			"spell_level": int(e.get("spell_level", 1))
@@ -235,19 +169,15 @@ func restore(data: Dictionary) -> bool:
 		var cid_str: String = str(cid)
 		if not owned_creatures.has(cid_str):
 			var def: CardDefinition = GameData.creatures[cid]
-			var is_starter: bool = STARTER_CREATURE_IDS.has(cid_str)
 			var unlocked_sp: Array[String] = []
-			if def.default_spell_id != "":
+			if def != null and def.default_spell_id != "":
 				unlocked_sp.append(def.default_spell_id)
 			owned_creatures[cid_str] = {
-				"unlocked": is_starter,
-				"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0,
-				"equipped_spell_id": def.default_spell_id,
+				"unlocked": starters.has(cid_str),
+				"equipped_spell_id": def.default_spell_id if def != null else "",
 				"unlocked_spells": unlocked_sp,
 				"spell_level": 1
 			}
-
-	_ensure_valid_deck_counts()
 	return true
 
 

@@ -11,11 +11,18 @@ var player_hp: int = 30
 var player_max_hp: int = 30
 var player_mana: int = 0
 var player_max_mana: int = 0
+var player_locked_mana: int = 0
+var player_next_turn_locked_mana: int = 0
 
 var enemy_hp: int = 30
 var enemy_max_hp: int = 30
 var enemy_mana: int = 0
 var enemy_max_mana: int = 0
+var enemy_locked_mana: int = 0
+var enemy_next_turn_locked_mana: int = 0
+
+var cards_played_this_turn: int = 0
+var spells_cast_this_turn: int = 0
 
 var player_deck: Array[CardDefinition] = []
 var player_discard: Array[CardDefinition] = []
@@ -46,11 +53,18 @@ func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy
 	player_max_hp = config.player_start_hp
 	player_mana = 0
 	player_max_mana = 0
+	player_locked_mana = 0
+	player_next_turn_locked_mana = 0
 
 	enemy_hp = p_enemy_hp
 	enemy_max_hp = p_enemy_hp
 	enemy_mana = 0
 	enemy_max_mana = 0
+	enemy_locked_mana = 0
+	enemy_next_turn_locked_mana = 0
+
+	cards_played_this_turn = 0
+	spells_cast_this_turn = 0
 
 	player_deck = p_player_deck.duplicate()
 	enemy_deck = p_enemy_deck.duplicate()
@@ -130,11 +144,18 @@ func clone() -> BattleState:
 	copy.player_max_hp = player_max_hp
 	copy.player_mana = player_mana
 	copy.player_max_mana = player_max_mana
+	copy.player_locked_mana = player_locked_mana
+	copy.player_next_turn_locked_mana = player_next_turn_locked_mana
 
 	copy.enemy_hp = enemy_hp
 	copy.enemy_max_hp = enemy_max_hp
 	copy.enemy_mana = enemy_mana
 	copy.enemy_max_mana = enemy_max_mana
+	copy.enemy_locked_mana = enemy_locked_mana
+	copy.enemy_next_turn_locked_mana = enemy_next_turn_locked_mana
+
+	copy.cards_played_this_turn = cards_played_this_turn
+	copy.spells_cast_this_turn = spells_cast_this_turn
 
 	copy.player_deck = player_deck.duplicate()
 	copy.player_discard = player_discard.duplicate()

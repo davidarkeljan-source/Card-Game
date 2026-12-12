@@ -4,7 +4,7 @@ extends Node
 signal queue_finished
 
 var is_playing: bool = false
-var step_delay: float = 0.36
+var step_delay: float = 0.34
 var board_view: BoardView = null
 var boss_view: BossView = null
 
@@ -76,18 +76,38 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 
 			var ended_board: Array[CardInstance] = v_state.enemy_board if cmd.is_player else v_state.player_board
 			for u in ended_board:
-				if u != null:
-					u.is_stunned = false
+				if u != null and u.stun_turns_left > 0:
+					u.stun_turns_left = maxi(0, u.stun_turns_left - 1)
 
 			var turn_board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
 			for u in turn_board:
 				if u != null:
 					u.turns_on_board += 1
-					u.actions_left = 0 if u.is_stunned else 1
+					var dormant_left: int = int(u.get("dormant_turns_left"))
+					if dormant_left > 0:
+						u.set("dormant_turns_left", dormant_left - 1)
+						u.actions_left = 0
+					else:
+						u.actions_left = 0 if u.is_stunned else 1
 					if u.spell_cooldown_left > 0:
 						u.spell_cooldown_left -= 1
 			_sync_views(v_state)
-			await _wait_step(0.55)
+			await _wait_step(0.5)
+
+		VisualCommand.Type.MANA_CHANGED:
+			if cmd.is_player:
+				v_state.player_mana = cmd.value
+			else:
+				v_state.enemy_mana = cmd.value
+			_sync_views(v_state)
+
+		VisualCommand.Type.MANA_LOCKED_CHANGED:
+			if cmd.is_player:
+				v_state.set("player_locked_mana", cmd.value)
+			else:
+				v_state.set("enemy_locked_mana", cmd.value)
+			_sync_views(v_state)
+			await _wait_step(0.3)
 
 		VisualCommand.Type.CARD_DRAWN:
 			var deck: Array[CardDefinition] = v_state.player_deck if cmd.is_player else v_state.enemy_deck
@@ -99,6 +119,35 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 				var sp: SpellDefinition = _build_visual_spell(def, cmd.is_player)
 				hand.append(CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp))
 			_sync_views(v_state)
+
+		VisualCommand.Type.CURSE_ADDED:
+			var curse_def: CardDefinition = GameData.get_creature(cmd.tag)
+			var hand: Array[CardInstance] = v_state.player_hand if cmd.is_player else v_state.enemy_hand
+			if curse_def != null:
+				hand.append(CardInstance.create_creature(cmd.source_id, curse_def, cmd.is_player, null))
+			_sync_views(v_state)
+			await _wait_step(0.45)
+
+		VisualCommand.Type.TRAP_TRIGGERED:
+			_sync_views(v_state)
+			if board_view != null:
+				var target_ctrl: Control = board_view.top_hud_label if cmd.is_player else board_view.enemy_hero_btn
+				await _shake_control(target_ctrl)
+			else:
+				await _wait_step(0.45)
+
+		VisualCommand.Type.CARD_CORRUPTED, VisualCommand.Type.CARD_INFUSED:
+			var target_card: CardInstance = _find_hand_card_by_id(v_state, cmd.source_id)
+			if target_card != null:
+				if cmd.type == VisualCommand.Type.CARD_CORRUPTED:
+					target_card.set("corrupt_count", int(target_card.get("corrupt_count")) + 1)
+				else:
+					target_card.set("infuse_progress", cmd.value)
+				target_card.current_attack += 1
+				target_card.current_health += 1
+				target_card.max_health += 1
+			_sync_views(v_state)
+			await _wait_step(0.35)
 
 		VisualCommand.Type.CREATURE_SUMMONED:
 			var board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
@@ -117,7 +166,8 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 				summoned_inst = CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp)
 
 			if summoned_inst != null and cmd.slot_index >= 0 and cmd.slot_index < board.size():
-				summoned_inst.actions_left = 1 if (def != null and def.tags.has("charge")) else 0
+				var has_immediate_atk: bool = def != null and (def.tags.has("charge") or def.tags.has("rush_attack"))
+				summoned_inst.actions_left = 1 if has_immediate_atk else 0
 				board[cmd.slot_index] = summoned_inst
 				var cost: int = summoned_inst.current_mana_cost
 				if cmd.is_player:
@@ -191,8 +241,22 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			var sh_slot: BoardSlot = _find_slot_by_unit_id(cmd.target_id)
 			await _shake_control(sh_slot)
 
+		VisualCommand.Type.STEALTH_BROKEN:
+			var stealth_u: CardInstance = v_state.find_unit_by_id(cmd.source_id if cmd.source_id >= 0 else cmd.target_id)
+			if stealth_u != null:
+				stealth_u.set("is_stealthed", false)
+			_sync_views(v_state)
+			var st_slot: BoardSlot = _find_slot_by_unit_id(cmd.source_id if cmd.source_id >= 0 else cmd.target_id)
+			if st_slot != null and is_instance_valid(st_slot):
+				st_slot.modulate = Color.WHITE
+				await _pulse_control(st_slot, Vector2(0.0, -8.0))
+
 		VisualCommand.Type.HEAL_APPLIED:
-			if cmd.is_player:
+			if cmd.target_id >= 0:
+				var healed_u: CardInstance = v_state.find_unit_by_id(cmd.target_id)
+				if healed_u != null:
+					healed_u.current_health = mini(healed_u.current_health + cmd.value, healed_u.max_health)
+			elif cmd.is_player:
 				v_state.player_hp = mini(v_state.player_hp + cmd.value, v_state.config.player_start_hp)
 			else:
 				v_state.enemy_hp = mini(v_state.enemy_hp + cmd.value, v_state.enemy_max_hp)
@@ -207,6 +271,41 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			if dead_slot != null and is_instance_valid(dead_slot):
 				dead_slot.modulate = Color.WHITE
 			_sync_views(v_state)
+
+		VisualCommand.Type.UNIT_REBORN:
+			var board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
+			var reborn_slot: BoardSlot = _get_slot(cmd.is_player, cmd.slot_index)
+			if cmd.slot_index >= 0 and cmd.slot_index < board.size():
+				var u: CardInstance = board[cmd.slot_index]
+				if u != null:
+					u.set("dormant_turns_left", 0)
+					if cmd.value > 0:
+						u.current_attack = cmd.value
+				elif cmd.tag != "":
+					var def: CardDefinition = GameData.get_creature(cmd.tag)
+					if def != null:
+						var sp: SpellDefinition = _build_visual_spell(def, cmd.is_player)
+						var new_u: CardInstance = CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp)
+						if cmd.value > 0:
+							new_u.current_attack = cmd.value
+						board[cmd.slot_index] = new_u
+			_sync_views(v_state)
+			if reborn_slot != null and is_instance_valid(reborn_slot):
+				reborn_slot.modulate = Color(1.0, 0.85, 0.45, 1.0)
+				await _pulse_control(reborn_slot, Vector2(0.0, -18.0))
+				if is_instance_valid(reborn_slot):
+					reborn_slot.modulate = Color.WHITE
+
+		VisualCommand.Type.ABILITY_TRIGGERED:
+			var focus_id: int = cmd.source_id if cmd.source_id >= 0 else cmd.target_id
+			var focus_slot: BoardSlot = _find_slot_by_unit_id(focus_id)
+			if focus_slot == null and cmd.slot_index >= 0:
+				focus_slot = _get_slot(cmd.is_player, cmd.slot_index)
+			_sync_views(v_state)
+			if focus_slot != null:
+				await _pulse_control(focus_slot, Vector2(0.0, -10.0))
+			else:
+				await _wait_step(0.3)
 
 		VisualCommand.Type.ENV_ACTIVATED:
 			var prep: ZoneEffect = v_state.player_prepared_env if cmd.is_player else v_state.enemy_prepared_env
@@ -224,7 +323,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 					v_state.player_half_env = env_copy.clone_runtime()
 					v_state.enemy_half_env = env_copy.clone_runtime()
 			_sync_views(v_state)
-			await _wait_step(0.55)
+			await _wait_step(0.5)
 
 		VisualCommand.Type.ENV_PROGRESS:
 			var prep: ZoneEffect = v_state.player_prepared_env if cmd.is_player else v_state.enemy_prepared_env
@@ -240,12 +339,24 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			_sync_views(v_state)
 
 		VisualCommand.Type.DECK_RESHUFFLED, VisualCommand.Type.CARD_BURNED:
-			await _wait_step(0.45)
+			await _wait_step(0.4)
 
 		VisualCommand.Type.GAME_OVER:
 			v_state.game_over = true
 			v_state.player_won = cmd.is_player
 			_sync_views(v_state)
+
+
+func _find_hand_card_by_id(v_state: BattleState, card_id: int) -> CardInstance:
+	if card_id < 0 or v_state == null:
+		return null
+	for c in v_state.player_hand:
+		if c != null and c.instance_id == card_id:
+			return c
+	for c in v_state.enemy_hand:
+		if c != null and c.instance_id == card_id:
+			return c
+	return null
 
 
 func _get_slot(is_player: bool, slot_index: int) -> BoardSlot:
@@ -342,12 +453,29 @@ func _format_command(cmd: VisualCommand, state: BattleState) -> String:
 			return _fmt(key, [atk_name, cmd.value])
 		VisualCommand.Type.SHIELD_BROKEN:
 			return _fmt("LOG_SHIELD_BROKEN")
+		VisualCommand.Type.STEALTH_BROKEN:
+			return _fmt("LOG_STEALTH_BROKEN")
 		VisualCommand.Type.HEAL_APPLIED:
 			return _fmt("LOG_HEAL_PLAYER" if cmd.is_player else "LOG_HEAL_BOSS", [cmd.value])
 		VisualCommand.Type.UNIT_DIED:
 			return _fmt("LOG_UNIT_DIED")
+		VisualCommand.Type.UNIT_REBORN:
+			return _fmt("LOG_UNIT_REBORN")
 		VisualCommand.Type.DEATHRATTLE_TRIGGERED:
 			return _fmt("LOG_DEATHRATTLE")
+		VisualCommand.Type.ABILITY_TRIGGERED:
+			var prop_label: String = tr(cmd.tag) if cmd.tag != "" else ""
+			return _fmt("LOG_ABILITY_TRIGGERED", [prop_label])
+		VisualCommand.Type.CARD_CORRUPTED:
+			return _fmt("LOG_CARD_CORRUPTED")
+		VisualCommand.Type.CARD_INFUSED:
+			return _fmt("LOG_CARD_INFUSED")
+		VisualCommand.Type.CURSE_ADDED:
+			return _fmt("LOG_CURSE_ADDED")
+		VisualCommand.Type.TRAP_TRIGGERED:
+			return _fmt("LOG_TRAP_TRIGGERED")
+		VisualCommand.Type.MANA_LOCKED_CHANGED:
+			return _fmt("LOG_MANA_LOCKED", [cmd.value])
 		VisualCommand.Type.ENV_ACTIVATED:
 			var z: ZoneEffect = GameData.get_environment(cmd.tag)
 			var z_name: String = tr(z.name_key) if z != null else cmd.tag

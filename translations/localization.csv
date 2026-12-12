@@ -168,3 +168,80 @@ TAG_SHORT_SHIELD,,"[Щит]","[Shield]","[Bouclier]"
 TAG_SHORT_TAUNT,,"[Провокация]","[Taunt]","[Provocation]"
 TAG_SHORT_LIFESTEAL,,"[Вампиризм]","[Lifesteal]","[Vol de vie]"
 TAG_SHORT_DEATHRATTLE,,"[Хрип]","[Deathrattle]","[Râle]"
+UI_STATUS_STEALTH,,Маскировка,Stealth,Furtivité
+UI_STATUS_DORMANT,,Спячка (%d х.),Dormant (%d t.),Dormant (%d t.)
+UI_CARD_SPELL_LOCKED,,Умение: %s (%dм, с 2-го х.),Skill: %s (%dm, next turn),Compétence : %s (%dm, tour suiv.)
+UI_SHOP_CR_TAGS,,Свойства: %s,Traits: %s,Traits : %s
+UI_INSPECT_SPELL_DELAYED,,\n\nПривязанное заклинание: %s (ур. %d)\nСтоимость: %d маны | Перезарядка: %s | Школа: %s\nСила (ход выхода / +1 х. / +2 х. / +3+ х.): блок / %d / %d / %d,\n\nBound Spell: %s (Lv.%d)\nCost: %d mana | Cooldown: %s | School: %s\nPower (summon turn / +1 t. / +2 t. / +3+ t.): locked / %d / %d / %d,\n\nSort lié : %s (Niv.%d)\nCoût : %d mana | Recharge : %s | École : %s\nPuissance (tour inv. / +1 t. / +2 t. / +3+ t.) : bloqué / %d / %d / %d
+TAG_SHORT_POISON,,[ЯД],[PSN],[PSN]
+TAG_SHORT_RUSH_ATK,,[НАТИСК],[RSH],[RUE]
+TAG_SHORT_RUSH_SPELL,,[БЫСТР.МАГ],[QCK],[RAP]
+TAG_SHORT_CHARGE,,[РЫВОК],[CHG],[CHG]
+TAG_SHORT_STEALTH,,[МСК],[STL],[FRT]
+TAG_SHORT_CLEAVE,,[РАССЕЧ],[CLV],[FEN]
+TAG_SHORT_ADJ_BUFF,,[АУРА+],[AUR],[AUR]
+TAG_SHORT_ENRAGE,,[ЯРОСТЬ],[ENR],[ENR]
+TAG_SHORT_FRENZY,,[БЕШЕН],[FRZ],[FRN]
+TAG_SHORT_HONORABLE,,[ЧЕСТЬ],[HON],[HON]
+TAG_SHORT_OVERKILL,,[СВЕРХУР],[OVK],[SUR]
+TAG_SHORT_OVERHEAL,,[СВЕРХИСЦ],[OVH],[SOI]
+TAG_SHORT_STAT_SWAP,,[ОБМЕН],[SWP],[ECH]
+TAG_SHORT_MIRROR,,[КОПИЯ],[MIR],[MIR]
+TAG_SHORT_SACRIFICE,,[ЖЕРТВА],[SAC],[SAC]
+TAG_SHORT_DEVOUR,,[ПОЖИР],[DEV],[DEV]
+TAG_SHORT_DEATH_BUFF,,[НАСЛЕД],[LEG],[HER]
+TAG_SHORT_ABSORB,,[СЛИЯН],[ABS],[FUS]
+TAG_SHORT_DORMANT,,[СПЯЧКА:%s],[DRM:%s],[DRM:%s]
+TAG_SHORT_LUCIFER,,[ГОРДЫНЯ],[PRD],[ORG]
+TAG_SHORT_PHOENIX,,[ФЕНИКС],[PHX],[PHX]
+TAG_SHORT_FIRE_MAGE,,[ЗАРЯД],[CHG+],[CHG+]
+TAG_SHORT_COMBO,,[СЕРИЯ],[CMB],[CMB]
+TAG_SHORT_FINALE,,[ФИНАЛ],[FIN],[FIN]
+TAG_SHORT_OVERLOAD,,[ПЕРЕГР:%s],[OVL:%s],[SUR:%s]
+TAG_SHORT_UNLOCK_MANA,,[РАЗБЛОК],[UNL],[DEB]
+TAG_SHORT_INVEST,,[ВКЛАД],[INV],[INV]
+TAG_SHORT_MANATHIRST,,[ЖАЖДА:%s],[MTH:%s],[SOI:%s]
+TAG_SHORT_CURSE,,[ПРОКЛ],[CRS],[MAL]
+TAG_SHORT_TRAP,,[ЛОВУШКА],[TRP],[PIE]
+TAG_SHORT_CORRUPT,,[ПОРЧА],[CRP],[COR]
+TAG_SHORT_INFUSE,,[НАСЫЩ:%s],[INF:%s],[INF:%s]
+TAG_DESC_POISON,,Яд (уничтожает любое существо при нанесении урона),Poisonous (destroys any creature damaged by this),Toxicité (détruit toute créature blessée)
+TAG_DESC_RUSH_ATK,,Натиск (может атаковать существ в ход выхода),Rush (can attack creatures immediately),Ruée (peut attaquer les créatures immédiatement)
+TAG_DESC_RUSH_SPELL,,Быстрый каст (заклинание доступно в ход выхода),Quickcast (bound spell is usable on summon turn),Incantation rapide (sort utilisable dès l'invocation)
+TAG_DESC_CHARGE,,Рывок (может атаковать любую цель в ход выхода),Charge (can attack any target immediately),Charge (peut attaquer n'importe quelle cible immédiatement)
+TAG_DESC_STEALTH,,Маскировка (нельзя выбрать целью до первого действия),Stealth (cannot be targeted until it acts),Furtivité (ne peut pas être ciblé avant d'agir)
+TAG_DESC_CLEAVE,,Рассечение (атака также бьёт соседних врагов),Cleave (also damages neighbors of the target),Fendoir (blesse aussi les voisins de la cible)
+TAG_DESC_ADJ_BUFF,,Аура поддержки (усиливает соседних союзников),Support Aura (buffs adjacent allies),Aura de soutien (renforce les alliés adjacents)
+TAG_DESC_ENRAGE,,Неистовство (усиливается при получении урона),Enrage (gains attack when damaged),Enrager (gagne de l'attaque quand blessé)
+TAG_DESC_FRENZY,,Бешенство (первое выживание после урона сбрасывает КД умения),Frenzy (first time surviving damage resets spell cooldown),Frénésie (survivre aux dégâts réinitialise le sort)
+TAG_DESC_HONORABLE,,Почётная победа (точный летальный урон даёт бонус),Honorable Kill (exact lethal damage grants a bonus),Victoire honorable (les dégâts létaux exacts donnent un bonus)
+TAG_DESC_OVERKILL,,Сверхурон (избыточный урон наносится вражескому герою),Overkill (excess damage hits the enemy hero),Brutalité (les dégâts excédentaires frappent le héros ennemi)
+TAG_DESC_OVERHEAL,,Сверхисцеление (избыточное лечение увеличивает макс. ХП),Overheal (excess healing increases max HP),Sursoin (les soins excédentaires augmentent les PV max)
+TAG_DESC_STAT_SWAP,,Алхимия плоти (меняет атаку и здоровье цели местами),Stat Swap (swaps target's attack and health),Échange de stats (inverse l'attaque et les PV de la cible)
+TAG_DESC_MIRROR,,Зеркальный двойник (копирует характеристики врага),Mirror Copy (copies an enemy creature's stats),Copie miroir (copie les stats d'une créature ennemie)
+TAG_DESC_SACRIFICE,,Жертвоприношение (поглощает слабого союзника ради силы),Sacrifice (consumes a weak ally for power),Sacrifice (consume un allié faible pour gagner en puissance)
+TAG_DESC_DEVOUR,,Пожирание (съедает существо с меньшим здоровьем),Devour (consumes a creature with lower health),Dévoration (dévore une créature avec moins de PV)
+TAG_DESC_DEATH_BUFF,,Предсмертное наследие (усиливает союзников на столе),Death Legacy (buffs friendly creatures on board),Héritage funeste (renforce les alliés sur le plateau)
+TAG_DESC_ABSORB,,Слияние (разыгрывается поверх союзника, объединяя статы и свойства),Absorb/Magnetic (merges onto a friendly unit with stats and traits),Fusion (se joue sur un allié en cumulant stats et traits)
+TAG_DESC_DORMANT,,Спячка: %s х. (неуязвим до пробуждения, копит силу умения),Dormant: %s t. (invulnerable until awakening, charges spell),Dormant : %s t. (invulnérable jusqu'au réveil, charge le sort)
+TAG_DESC_LUCIFER,,Гордыня Люцифера (поглощает свойства атакующих его существ),Lucifer's Pride (absorbs traits of creatures that damage him),Orgueil de Lucifer (absorbe les traits des attaquants)
+TAG_DESC_PHOENIX,,Перерождение Феникса (возрождается с усиленной атакой),Phoenix Rebirth (reborns with higher attack),Renaissance du Phénix (renaît avec une attaque accrue)
+TAG_DESC_FIRE_MAGE,,Чародейский заряд (подготавливает заклинание к следующему ходу),Arcane Charge (prepares spell for next turn),Charge arcanique (prépare un sort pour le tour suivant)
+TAG_DESC_COMBO,,Серия приёмов (бонус, если в этот ход уже сыграна карта),Combo (bonus if you already played a card this turn),Combo (bonus si vous avez déjà joué une carte ce tour)
+TAG_DESC_FINALE,,Финал (бонус при трате всей оставшейся маны до 0),Finale (bonus when spending all remaining mana),Final (bonus en dépensant tout le mana restant)
+TAG_DESC_OVERLOAD,,Перегрузка: %s (блокирует кристаллы маны на следующий ход),Overload: %s (locks mana crystals next turn),Surcharge : %s (verrouille des cristaux au tour suivant)
+TAG_DESC_UNLOCK_MANA,,Освобождение маны (снимает всю перегрузку кристаллов),Unlock Mana (clears all overloaded mana crystals),Libération de mana (déverrouille tout le mana surchargé)
+TAG_DESC_INVEST,,Инвестиция (переносит неиспользованную ману на следующий ход),Investment (carries unused mana into next turn),Investissement (transfère le mana inutilisé au tour suivant)
+TAG_DESC_MANATHIRST,,Жажда маны: %s (бонус при наличии %s макс. маны),Manathirst: %s (bonus at %s max mana),Soif de mana : %s (bonus à %s mana max)
+TAG_DESC_CURSE,,Проклятие (наносит урон в начале хода, пока не сброшено из руки),Abyssal Curse (deals damage at turn start until played),Malédiction (inflige des dégâts au début du tour tant qu'en main)
+TAG_DESC_TRAP,,Скрытая ловушка (срабатывает автоматически при взятии из колоды),Cast When Drawn (triggers automatically when drawn),Piège caché (se déclenche automatiquement à la pioche)
+TAG_DESC_CORRUPT,,Порча (усиливается в руке после розыгрыша более дорогой карты),Corrupt (upgrades in hand when you play a higher-cost card),Corruption (s'améliore en main en jouant une carte plus chère)
+TAG_DESC_INFUSE,,Насыщение: %s (усиливается в руке после гибели %s союзников),Infuse: %s (upgrades in hand after %s friendly deaths),Infusion : %s (s'améliore en main après %s morts alliées)
+LOG_STEALTH_BROKEN,,Маскировка рассеялась!,Stealth broken!,Furtivité dissipée !
+LOG_UNIT_REBORN,,Существо возродилось на столе!,A creature was reborn on the board!,Une créature a renaît sur le plateau !
+LOG_ABILITY_TRIGGERED,,Сработало свойство: %s.,Ability triggered: %s.,Capacité déclenchée : %s.
+LOG_CARD_CORRUPTED,,Карта в руке искажена Порчей!,A card in hand was corrupted!,Une carte en main a été corrompue !
+LOG_CARD_INFUSED,,Карта в руке насытилась силой!,A card in hand was infused!,Une carte en main a été infusée !
+LOG_CURSE_ADDED,,В руку подброшено проклятие!,A curse was added to hand!,Une malédiction a été ajoutée en main !
+LOG_TRAP_TRIGGERED,,Сработала скрытая ловушка из колоды!,A hidden trap triggered from deck!,Un piège caché du deck s'est déclenché !
+LOG_MANA_LOCKED,,Изменилась блокировка маны (%d).,Locked mana changed (%d).,Mana verrouillé modifié (%d).

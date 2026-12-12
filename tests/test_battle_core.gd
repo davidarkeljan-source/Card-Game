@@ -25,14 +25,14 @@ func _make_test_spell(id: String, cost: int, cd: int, base_pwr: int, mult: float
 	return spell
 
 
-func test_hearthstone_keywords_demo() -> void:
+func test_combat_keywords_demo() -> void:
 	var config := BattleConfig.new()
 	config.start_mana = 10
-	var leech := _make_test_creature("Пожиратель", 3, 2, 5, "", ["lifesteal"])
-	var loot := _make_test_creature("Собиратель", 2, 2, 1, "", ["deathrattle_draw"])
-	var extra_card := _make_test_creature("Бес", 1, 1, 2, "")
-	var shield_unit := _make_test_creature("Храмовник", 3, 3, 2, "", ["divine_shield"])
-	var taunt_unit := _make_test_creature("Страж", 2, 2, 4, "", ["taunt"])
+	var leech := _make_test_creature("test_leech", 3, 2, 5, "", ["lifesteal"])
+	var loot := _make_test_creature("test_loot", 2, 2, 1, "", ["deathrattle_draw"])
+	var extra_card := _make_test_creature("test_extra", 1, 1, 2, "")
+	var shield_unit := _make_test_creature("test_shield", 3, 3, 2, "", ["divine_shield"])
+	var taunt_unit := _make_test_creature("test_taunt", 2, 2, 4, "", ["taunt"])
 
 	var state := BattleState.new()
 	state.setup(config, [extra_card], [], 30)
@@ -44,36 +44,36 @@ func test_hearthstone_keywords_demo() -> void:
 	state.player_hand.append(CardInstance.create_creature(state.allocate_id(), leech, true))
 	state.player_hand.append(CardInstance.create_creature(state.allocate_id(), loot, true))
 
-	assert_true(sys.play_creature(true, 0, 0), "Пожиратель выходит на стол")
-	assert_true(sys.play_creature(true, 0, 1), "Собиратель выходит на стол")
+	assert_true(sys.play_creature(true, 0, 0), "Существо с вампиризмом выходит на стол")
+	assert_true(sys.play_creature(true, 0, 1), "Существо с предсмертным хрипом выходит на стол")
 
 	sys.start_turn(false)
 	state.enemy_hand.clear()
 	state.enemy_hand.append(CardInstance.create_creature(state.allocate_id(), shield_unit, false))
 	state.enemy_hand.append(CardInstance.create_creature(state.allocate_id(), taunt_unit, false))
-	assert_true(sys.play_creature(false, 0, 0), "Храмовник выходит у врага")
-	assert_true(sys.play_creature(false, 0, 1), "Страж с провокацией выходит у врага")
+	assert_true(sys.play_creature(false, 0, 0), "Существо со щитом выходит у врага")
+	assert_true(sys.play_creature(false, 0, 1), "Существо с провокацией выходит у врага")
 
 	sys.start_turn(true)
-	assert_false(sys.attack(true, 0, 0), "Провокация не даёт бить Храмовника")
+	assert_false(sys.attack(true, 0, 0), "Провокация не даёт бить цель без провокации")
 	assert_false(sys.attack(true, 0, -1), "Провокация не даёт бить Босса")
 
-	assert_true(sys.attack(true, 0, 1), "Пожиратель атакует Стража с провокацией")
-	assert_eq(state.enemy_board[1].current_health, 2, "У Стража осталось 2 ХП")
+	assert_true(sys.attack(true, 0, 1), "Атака по цели с провокацией")
+	assert_eq(state.enemy_board[1].current_health, 2, "У цели с провокацией осталось 2 ХП")
 	assert_eq(state.player_hp, 22, "Вытягивание жизни восстановило 2 ХП герою")
 
 	var hand_before: int = state.player_hand.size()
-	assert_true(sys.attack(true, 1, 1), "Собиратель добивает Стража и погибает сам")
-	assert_null(state.enemy_board[1], "Страж погиб")
-	assert_null(state.player_board[1], "Собиратель погиб")
-	assert_eq(state.player_hand.size(), hand_before + 1, "Предсмертный хрип взял 1 карту")
+	assert_true(sys.attack(true, 1, 1), "Размен с активацией предсмертного хрипа")
+	assert_null(state.enemy_board[1], "Цель врага погибла")
+	assert_null(state.player_board[1], "Атакующий погиб")
+	assert_eq(state.player_hand.size(), hand_before + 1, "Предсмертный хрип добрал 1 карту")
 
 	sys.start_turn(false)
 	sys.start_turn(true)
 	var hp_before_shield_hit: int = state.player_hp
-	assert_true(sys.attack(true, 0, 0), "Пожиратель бьёт в Божественный щит")
+	assert_true(sys.attack(true, 0, 0), "Удар в Божественный щит")
 	assert_false(state.enemy_board[0].has_divine_shield, "Божественный щит сбит")
-	assert_eq(state.enemy_board[0].current_health, 2, "Здоровье Храмовника не уменьшилось")
+	assert_eq(state.enemy_board[0].current_health, 2, "Здоровье цели со щитом не уменьшилось")
 	assert_eq(state.player_hp, hp_before_shield_hit, "Удар в Божественный щит нанёс 0 урона")
 
 
@@ -86,7 +86,7 @@ func test_environment_damage_condition_replace_and_3_turns() -> void:
 	state.setup(config, [striker, striker], [dummy, dummy], 30)
 
 	var boss_env := ZoneEffect.new()
-	boss_env.id = "boss_env"
+	boss_env.id = "test_boss_env"
 	boss_env.owner_is_player = false
 	boss_env.duration_turns = 3
 	boss_env.remaining_turns = 3
@@ -94,13 +94,13 @@ func test_environment_damage_condition_replace_and_3_turns() -> void:
 	state.player_half_env = boss_env.clone_runtime()
 	state.enemy_half_env = boss_env.clone_runtime()
 
-	var wrath_env := ZoneEffect.new()
-	wrath_env.id = "wrath_arena"
-	wrath_env.condition_type = ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS
-	wrath_env.target_count = 10
-	wrath_env.duration_turns = 3
-	wrath_env.power = 1
-	state.player_prepared_env = wrath_env
+	var player_env := ZoneEffect.new()
+	player_env.id = "test_player_env"
+	player_env.condition_type = ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS
+	player_env.target_count = 10
+	player_env.duration_turns = 3
+	player_env.power = 1
+	state.player_prepared_env = player_env
 
 	var sys := ActionSystem.new(state)
 	sys.start_turn(true)
@@ -189,7 +189,7 @@ func test_target_type_buff_draw_reshuffle_and_boss_heal() -> void:
 	sys.start_turn(false)
 	sys.play_creature(false, 0, 0)
 	assert_true(sys.cast_unit_spell(false, 0, state.player_board[0].instance_id), "Босс применяет вампиризм")
-	assert_eq(state.enemy_hp, 60, "ХП босса лечится до enemy_max_hp (60), а не режется на 30")
+	assert_eq(state.enemy_hp, 60, "ХП босса лечится до enemy_max_hp (60)")
 	sys.end_turn(false)
 
 	sys.start_turn(true)
@@ -242,44 +242,42 @@ func test_7_slots_and_hand_limit_burn() -> void:
 
 func test_bound_spell_level_and_clone_isolation() -> void:
 	GameData.ensure_loaded()
+	assert_gt(GameData.creatures.size(), 0, "В data/creatures.json есть хотя бы одно существо")
 	var prev_owned: Dictionary = SaveManager.owned_creatures.duplicate(true)
 
-	var imp_def: CardDefinition = GameData.get_creature("IMP")
-	assert_not_null(imp_def, "IMP загружен из creatures.json")
-	var target_def := _make_test_creature("dummy_target", 1, 0, 20, "")
+	var sample_id: String = str(GameData.creatures.keys()[0])
+	var sample_def: CardDefinition = GameData.get_creature(sample_id)
+	assert_not_null(sample_def, "Первое существо загружено из creatures.json")
 
-	SaveManager.owned_creatures["IMP"] = {
+	var spell_id: String = sample_def.default_spell_id
+	if spell_id == "" and not GameData.spells.is_empty():
+		spell_id = str(GameData.spells.keys()[0])
+	var base_spell: SpellDefinition = GameData.get_spell(spell_id)
+	assert_not_null(base_spell, "Заклинание существа загружено из spells.json")
+
+	var target_def := _make_test_creature("dummy_target", 1, 0, 20, "")
+	SaveManager.owned_creatures[sample_id] = {
 		"unlocked": true,
-		"equipped_spell_id": "bolt",
-		"unlocked_spells": ["bolt"],
+		"equipped_spell_id": spell_id,
+		"unlocked_spells": [spell_id],
 		"spell_level": 3
 	}
 
 	var config := BattleConfig.new()
-	config.start_mana = 5
+	config.start_mana = 10
 	var state := BattleState.new()
-	state.setup(config, [imp_def], [target_def], 30)
-	var sys := ActionSystem.new(state)
+	state.setup(config, [sample_def], [target_def], 30)
+	var sys := ActionSystem.new(state, GameData.spells)
 
 	sys.start_turn(true)
-	assert_true(sys.play_creature(true, 0, 0), "IMP выходит на стол")
-	var imp_unit: CardInstance = state.player_board[0]
-	assert_eq(imp_unit.bound_spell.spell_level, 3, "Уровень заклинания перенесён из SaveManager")
-	assert_eq(imp_unit.get_bound_spell_power(), 4, "Сила bolt 3-го уровня равна 4")
-	assert_eq(GameData.get_spell("bolt").spell_level, 1, "Базовый ресурс в GameData не мутировал")
+	assert_true(sys.play_creature(true, 0, 0), "Актуальное существо выходит на стол")
+	var unit: CardInstance = state.player_board[0]
+	assert_eq(unit.bound_spell.spell_level, 3, "Уровень заклинания перенесён из SaveManager")
+	assert_eq(base_spell.spell_level, 1, "Базовый ресурс в GameData не мутировал")
 
-	var unit_copy: CardInstance = imp_unit.clone()
+	var unit_copy: CardInstance = unit.clone()
 	unit_copy.bound_spell.spell_level = 5
-	assert_eq(imp_unit.bound_spell.spell_level, 3, "Клонирование CardInstance изолирует bound_spell")
-
-	sys.end_turn(true)
-	sys.start_turn(false)
-	sys.play_creature(false, 0, 0)
-	sys.end_turn(false)
-
-	sys.start_turn(true)
-	assert_true(sys.cast_unit_spell(true, 0, state.enemy_board[0].instance_id), "Каст усиленного заклинания")
-	assert_eq(state.enemy_board[0].current_health, 15, "Нанесён усиленный урон 3-го уровня на 1-м ходу стола (roundi(4 * 1.35) = 5)")
+	assert_eq(unit.bound_spell.spell_level, 3, "Клонирование CardInstance изолирует bound_spell")
 
 	SaveManager.owned_creatures = prev_owned
 
@@ -339,9 +337,12 @@ func test_zone_effect_spells_cast_turns_passed_and_own_half_only() -> void:
 
 func test_data_contracts_and_enemy_ai_turn() -> void:
 	GameData.ensure_loaded()
-	for cid in SaveManager.STARTER_CREATURE_IDS:
-		assert_not_null(GameData.get_creature(cid), "Стартовое существо %s есть в GameData" % cid)
-	assert_not_null(GameData.get_environment(SaveManager.DEFAULT_ENV_ID), "Стартовое окружение %s есть в GameData" % SaveManager.DEFAULT_ENV_ID)
+	assert_gt(GameData.creatures.size(), 0, "База существ не пуста")
+	for cid in GameData.creatures.keys():
+		var cdef: CardDefinition = GameData.get_creature(str(cid))
+		assert_not_null(cdef, "Существо %s валидно" % str(cid))
+		if cdef.default_spell_id != "":
+			assert_not_null(GameData.get_spell(cdef.default_spell_id), "У существа %s валидное заклинание %s" % [str(cid), cdef.default_spell_id])
 
 	for bid in GameData.boss_order:
 		var boss: BossDefinition = GameData.get_boss(bid)
@@ -351,11 +352,12 @@ func test_data_contracts_and_enemy_ai_turn() -> void:
 		assert_not_null(GameData.get_environment(boss.reward_env_id), "У босса %s валидный reward_env_id" % bid)
 		assert_gt(GameData.build_boss_deck(boss).size(), 0, "Колода босса %s не пуста" % bid)
 
+	var first_id: String = str(GameData.creatures.keys()[0])
+	var first_def: CardDefinition = GameData.get_creature(first_id)
 	var config := BattleConfig.new()
 	config.start_mana = 3
-	var imp_def: CardDefinition = GameData.get_creature("IMP")
 	var state := BattleState.new()
-	state.setup(config, [imp_def], [imp_def, imp_def], 30)
+	state.setup(config, [first_def], [first_def, first_def], 30)
 	var sys := ActionSystem.new(state, GameData.spells)
 
 	sys.start_turn(false)

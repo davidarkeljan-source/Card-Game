@@ -16,6 +16,48 @@ const SCHOOL_COLORS: Dictionary = {
 	CardDefinition.School.GLUTTONY: Color(0.18, 0.44, 0.26, 1.0)
 }
 
+const SHORT_TAG_KEYS: Dictionary = {
+	"divine_shield": "TAG_SHORT_SHIELD",
+	"taunt": "TAG_SHORT_TAUNT",
+	"deathrattle_draw": "TAG_SHORT_DEATHRATTLE",
+	"lifesteal": "TAG_SHORT_LIFESTEAL",
+	"poisonous": "TAG_SHORT_POISON",
+	"rush_attack": "TAG_SHORT_RUSH_ATK",
+	"rush_spell": "TAG_SHORT_RUSH_SPELL",
+	"quickcast": "TAG_SHORT_RUSH_SPELL",
+	"charge": "TAG_SHORT_CHARGE",
+	"stealth": "TAG_SHORT_STEALTH",
+	"cleave": "TAG_SHORT_CLEAVE",
+	"adjacent_buff": "TAG_SHORT_ADJ_BUFF",
+	"enrage_aura": "TAG_SHORT_ENRAGE",
+	"damage_grow": "TAG_SHORT_ENRAGE",
+	"frenzy": "TAG_SHORT_FRENZY",
+	"honorable_kill": "TAG_SHORT_HONORABLE",
+	"overkill": "TAG_SHORT_OVERKILL",
+	"overheal": "TAG_SHORT_OVERHEAL",
+	"stat_swap": "TAG_SHORT_STAT_SWAP",
+	"mirror_copy": "TAG_SHORT_MIRROR",
+	"sacrifice_buff": "TAG_SHORT_SACRIFICE",
+	"devour_weaker": "TAG_SHORT_DEVOUR",
+	"death_buff_board": "TAG_SHORT_DEATH_BUFF",
+	"gluttony_absorb": "TAG_SHORT_ABSORB",
+	"magnetic": "TAG_SHORT_ABSORB",
+	"dormant": "TAG_SHORT_DORMANT",
+	"lucifer_absorb": "TAG_SHORT_LUCIFER",
+	"phoenix_rebirth": "TAG_SHORT_PHOENIX",
+	"fire_mage_charge": "TAG_SHORT_FIRE_MAGE",
+	"combo": "TAG_SHORT_COMBO",
+	"finale": "TAG_SHORT_FINALE",
+	"overload": "TAG_SHORT_OVERLOAD",
+	"unlock_mana": "TAG_SHORT_UNLOCK_MANA",
+	"future_mana": "TAG_SHORT_INVEST",
+	"manathirst": "TAG_SHORT_MANATHIRST",
+	"abyssal_curse": "TAG_SHORT_CURSE",
+	"cast_when_drawn": "TAG_SHORT_TRAP",
+	"corrupt": "TAG_SHORT_CORRUPT",
+	"infuse": "TAG_SHORT_INFUSE"
+}
+
 var slot_index: int = 0
 var is_player_side: bool = true
 var unit: CardInstance = null
@@ -124,7 +166,7 @@ func _ensure_ui() -> void:
 	_traits_label = Label.new()
 	_traits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_traits_label.clip_text = true
-	_traits_label.add_theme_font_size_override("font_size", 11)
+	_traits_label.add_theme_font_size_override("font_size", 10)
 	_traits_label.modulate = Color(1.0, 0.92, 0.55, 1.0)
 	_traits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_vbox.add_child(_traits_label)
@@ -242,10 +284,11 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	_ensure_ui()
 	unit = p_unit
 	last_available_mana = available_mana
-	is_highlighted = false
-	is_valid_drop_target = false
 
 	if unit == null or unit.creature_def == null:
+		is_highlighted = false
+		is_valid_drop_target = false
+		modulate = Color.WHITE
 		_empty_label.visible = true
 		_empty_label.text = tr("UI_SLOT_EMPTY")
 		_content_vbox.visible = false
@@ -264,21 +307,28 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	_name_label.text = tr(unit.creature_def.name_key)
 	_turns_label.text = "%dt" % unit.turns_on_board
 
-	var status_key: String = "UI_STATUS_READY" if (unit.actions_left > 0 and not unit.is_stunned) else "UI_STATUS_WAIT"
-	if unit.is_stunned:
-		status_key = "UI_STATUS_STUNNED"
-	_status_label.text = tr(status_key)
-	_status_label.modulate = Color(1.0, 0.45, 0.45, 1.0) if unit.is_stunned else Color(0.92, 0.96, 1.0, 1.0)
+	var dormant_left: int = int(unit.get("dormant_turns_left"))
+	var is_stealthed: bool = _is_unit_stealthed(unit)
 
-	var badges: Array[String] = []
-	if unit.has_divine_shield:
-		badges.append(tr("TAG_SHORT_SHIELD"))
-	if unit.has_taunt():
-		badges.append(tr("TAG_SHORT_TAUNT"))
-	if unit.has_lifesteal():
-		badges.append(tr("TAG_SHORT_LIFESTEAL"))
-	if unit.has_deathrattle():
-		badges.append(tr("TAG_SHORT_DEATHRATTLE"))
+	if dormant_left > 0:
+		_status_label.text = tr("UI_STATUS_DORMANT") % dormant_left
+		_status_label.modulate = Color(0.55, 0.80, 1.0, 1.0)
+	elif unit.is_stunned:
+		_status_label.text = tr("UI_STATUS_STUNNED")
+		_status_label.modulate = Color(1.0, 0.45, 0.45, 1.0)
+	elif is_stealthed:
+		_status_label.text = tr("UI_STATUS_STEALTH")
+		_status_label.modulate = Color(0.84, 0.68, 1.0, 1.0)
+	elif unit.actions_left > 0:
+		_status_label.text = tr("UI_STATUS_READY")
+		_status_label.modulate = Color(0.65, 1.0, 0.72, 1.0)
+	else:
+		_status_label.text = tr("UI_STATUS_WAIT")
+		_status_label.modulate = Color(0.86, 0.90, 0.96, 1.0)
+
+	modulate.a = 0.68 if is_stealthed else 1.0
+
+	var badges: Array[String] = _format_short_badges(unit)
 	_traits_label.text = " ".join(badges)
 	_traits_label.visible = not badges.is_empty()
 
@@ -289,6 +339,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 		spell_btn.visible = true
 		var sp_name: String = tr(unit.bound_spell.name_key)
 		var pwr: int = unit.get_bound_spell_power()
+		var can_cast_now: bool = is_player_side and dormant_left <= 0 and _can_unit_cast_spell(unit, available_mana)
 		if unit.spell_cooldown_left > 0:
 			var turns_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", unit.spell_cooldown_left) % unit.spell_cooldown_left
 			spell_btn.text = tr("UI_SLOT_CD_BTN") % [unit.spell_cooldown_left, sp_name]
@@ -298,13 +349,89 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 		else:
 			spell_btn.text = tr("UI_SLOT_SPELL_BTN") % [unit.bound_spell.mana_cost, pwr, sp_name]
 			spell_btn.tooltip_text = tr("UI_SLOT_SPELL_TIP") % [sp_name, unit.bound_spell.mana_cost, pwr]
-			spell_btn.disabled = not (is_player_side and unit.can_cast_bound_spell(available_mana))
+			spell_btn.disabled = not can_cast_now
 			_cd_container.visible = false
 	else:
 		spell_btn.visible = false
 		_cd_container.visible = false
 
 	_apply_frame_style()
+
+
+func _can_unit_cast_spell(u: CardInstance, available_mana: int) -> bool:
+	if not u.can_cast_bound_spell(available_mana):
+		return false
+	if u.turns_on_board >= 1:
+		return true
+	var tags: Array[String] = collect_unit_tags(u)
+	return tags.has("rush_spell") or tags.has("quickcast")
+
+
+static func _is_unit_stealthed(u: CardInstance) -> bool:
+	if u == null:
+		return false
+	var st_prop: Variant = u.get("is_stealthed")
+	if st_prop != null:
+		return bool(st_prop)
+	return collect_unit_tags(u).has("stealth")
+
+
+static func collect_unit_tags(u: CardInstance) -> Array[String]:
+	var result: Array[String] = []
+	if u == null:
+		return result
+	var st_prop: Variant = u.get("is_stealthed")
+	var stealth_active: bool = bool(st_prop) if st_prop != null else true
+	var dormant_left: int = int(u.get("dormant_turns_left"))
+
+	if u.creature_def != null:
+		for raw in u.creature_def.tags:
+			_append_filtered_tag(result, str(raw), u.has_divine_shield, stealth_active, dormant_left)
+		for raw_a in u.creature_def.ability_ids:
+			_append_filtered_tag(result, str(raw_a), u.has_divine_shield, stealth_active, dormant_left)
+
+	var extra: Variant = u.get("active_tags")
+	if extra is Array:
+		for raw_e in extra:
+			_append_filtered_tag(result, str(raw_e), u.has_divine_shield, stealth_active, dormant_left)
+
+	if u.has_divine_shield and not result.has("divine_shield"):
+		result.append("divine_shield")
+	return result
+
+
+static func _append_filtered_tag(out: Array[String], tag_str: String, shield_ok: bool, stealth_ok: bool, dormant_left: int) -> void:
+	if tag_str == "":
+		return
+	var base: String = tag_str.get_slice(":", 0)
+	if base == "divine_shield" and not shield_ok:
+		return
+	if base == "stealth" and not stealth_ok:
+		return
+	if base == "dormant" and dormant_left <= 0:
+		return
+	if not out.has(tag_str):
+		out.append(tag_str)
+
+
+func _format_short_badges(u: CardInstance) -> Array[String]:
+	var badges: Array[String] = []
+	var tags: Array[String] = collect_unit_tags(u)
+	var dormant_left: int = int(u.get("dormant_turns_left"))
+	for raw in tags:
+		var base: String = raw.get_slice(":", 0)
+		var param: String = raw.get_slice(":", 1) if raw.contains(":") else ""
+		if base == "dormant" and dormant_left > 0:
+			param = str(dormant_left)
+		var key: String = SHORT_TAG_KEYS.get(base, "")
+		if key == "":
+			continue
+		var txt: String = tr(key)
+		if txt.contains("%s"):
+			txt = txt % param
+		if not badges.has(txt):
+			badges.append(txt)
+	return badges
 
 
 func _update_conic_cooldown(cd_left: int, max_cd: int) -> void:
@@ -346,9 +473,18 @@ func _apply_frame_style() -> void:
 		_panel_style.set_border_width_all(2)
 		return
 	if is_highlighted:
-		_panel_style.bg_color = Color(0.26, 0.18, 0.11, 0.98)
-		_panel_style.border_color = Color(1.0, 0.52, 0.18, 1.0)
-		_panel_style.set_border_width_all(4)
+		_panel_style.bg_color = Color(0.24, 0.21, 0.12, 0.98)
+		_panel_style.border_color = Color(1.0, 0.82, 0.25, 1.0)
+		_panel_style.set_border_width_all(3)
+		return
+
+	var tags: Array[String] = collect_unit_tags(unit)
+	var dormant_left: int = int(unit.get("dormant_turns_left"))
+
+	if dormant_left > 0:
+		_panel_style.bg_color = Color(0.11, 0.15, 0.22, 0.94)
+		_panel_style.border_color = Color(0.45, 0.68, 0.95, 1.0)
+		_panel_style.set_border_width_all(2)
 		return
 
 	_panel_style.bg_color = Color(0.14, 0.16, 0.20, 0.96)
@@ -357,6 +493,12 @@ func _apply_frame_style() -> void:
 		_panel_style.set_border_width_all(3)
 	elif unit.has_taunt():
 		_panel_style.border_color = Color(0.45, 0.78, 1.0, 1.0)
+		_panel_style.set_border_width_all(3)
+	elif _is_unit_stealthed(unit):
+		_panel_style.border_color = Color(0.72, 0.48, 0.95, 1.0)
+		_panel_style.set_border_width_all(3)
+	elif tags.has("poisonous"):
+		_panel_style.border_color = Color(0.42, 0.95, 0.36, 1.0)
 		_panel_style.set_border_width_all(3)
 	elif is_player_side and unit.actions_left > 0 and not unit.is_stunned:
 		_panel_style.border_color = Color(0.38, 0.92, 0.52, 1.0)
@@ -377,7 +519,7 @@ func _gui_input(event: InputEvent) -> void:
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not is_player_side or unit == null or unit.creature_def == null:
 		return null
-	if unit.actions_left <= 0 or unit.is_stunned:
+	if unit.actions_left <= 0 or unit.is_stunned or int(unit.get("dormant_turns_left")) > 0:
 		return null
 
 	var preview := Label.new()
@@ -394,7 +536,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 func _get_spell_drag_data(_at_position: Vector2) -> Variant:
 	if not is_player_side or unit == null or unit.bound_spell == null:
 		return null
-	if not unit.can_cast_bound_spell(last_available_mana):
+	if int(unit.get("dormant_turns_left")) > 0 or not _can_unit_cast_spell(unit, last_available_mana):
 		return null
 
 	var preview := Label.new()
@@ -414,11 +556,19 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	var d := data as Dictionary
 	var drag_type: String = str(d.get("type", ""))
 	if drag_type == "hand_card":
-		return is_player_side and unit == null
-	if drag_type == "board_attack":
-		return not is_player_side and unit != null
-	if drag_type == "unit_spell":
+		if not is_player_side:
+			return false
 		if unit == null:
+			return true
+		var dragged_card: Variant = d.get("card")
+		if dragged_card is CardInstance:
+			var d_tags: Array[String] = collect_unit_tags(dragged_card as CardInstance)
+			return d_tags.has("gluttony_absorb") or d_tags.has("magnetic")
+		return false
+	if drag_type == "board_attack":
+		return not is_player_side and unit != null and int(unit.get("dormant_turns_left")) <= 0
+	if drag_type == "unit_spell":
+		if unit == null or int(unit.get("dormant_turns_left")) > 0:
 			return false
 		var tt: int = int(d.get("target_type", -1))
 		match tt:

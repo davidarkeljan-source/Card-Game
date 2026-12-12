@@ -61,6 +61,7 @@ static func build_boss_deck(boss: BossDefinition) -> Array[CardDefinition]:
 		var count: int = maxi(1, int(entry.get("count", 1)))
 		var def: CardDefinition = get_creature(cid)
 		if def == null:
+			push_warning("GameData.build_boss_deck: неизвестный id существа '%s'" % cid)
 			continue
 		for i in range(count):
 			if deck.size() >= MAX_BOSS_DECK_SIZE:
