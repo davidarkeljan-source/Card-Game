@@ -24,7 +24,8 @@ Dialogic="*uid://ds2q0uclmolvu"
 [dialogic]
 
 directories/dch_directory={
-"Босс": "res://vn/Босс.dch"
+"boss": "res://vn/boss.dch",
+"character": "res://vn/character.dch"
 }
 directories/dtl_directory={
 "abyss_matron_env_react": "res://vn/abyss_matron_env_react.dtl",
