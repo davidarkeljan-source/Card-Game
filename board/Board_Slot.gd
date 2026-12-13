@@ -5,7 +5,7 @@ signal slot_clicked(slot: BoardSlot)
 signal spell_button_clicked(slot: BoardSlot)
 signal hand_card_dropped(hand_index: int, target_slot: int)
 signal unit_attack_dropped(attacker_slot: int, target_slot: int)
-signal unit_spell_dropped(caster_slot: int, target_slot: BoardSlot)
+signal unit_spell_dropped(caster_slot: int, target_slot: int)
 
 const SLOT_SIZE := Vector2(128, 174)
 
@@ -41,6 +41,7 @@ var _header_label: Label
 var _art_panel: PanelContainer
 var _traits_label: Label
 var _status_label: Label
+var _stats_row: HBoxContainer
 var _atk_label: Label
 var _hp_label: Label
 var _spell_row: HBoxContainer
@@ -127,26 +128,52 @@ func _ready() -> void:
 	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_vbox.add_child(_status_label)
 
-	var stats_row := HBoxContainer.new()
-	stats_row.add_theme_constant_override("separation", 4)
-	stats_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	_root_vbox.add_child(stats_row)
+	_stats_row = HBoxContainer.new()
+	_stats_row.add_theme_constant_override("separation", 4)
+	_stats_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stats_row.visible = false
+	_root_vbox.add_child(_stats_row)
+
+	var atk_badge := PanelContainer.new()
+	atk_badge.custom_minimum_size = Vector2(28, 22)
+	atk_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var atk_style := StyleBoxFlat.new()
+	atk_style.bg_color = Color(0.68, 0.46, 0.12, 1.0)
+	atk_style.border_color = Color(1.0, 0.82, 0.35, 1.0)
+	atk_style.set_border_width_all(1)
+	atk_style.set_corner_radius_all(6)
+	atk_badge.add_theme_stylebox_override("panel", atk_style)
+	_stats_row.add_child(atk_badge)
 
 	_atk_label = Label.new()
-	_atk_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_atk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_atk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_atk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_atk_label.add_theme_font_size_override("font_size", 13)
-	_atk_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42, 1.0))
 	_atk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stats_row.add_child(_atk_label)
+	atk_badge.add_child(_atk_label)
+
+	var stats_spacer := Control.new()
+	stats_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stats_row.add_child(stats_spacer)
+
+	var hp_badge := PanelContainer.new()
+	hp_badge.custom_minimum_size = Vector2(28, 22)
+	hp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hp_style := StyleBoxFlat.new()
+	hp_style.bg_color = Color(0.66, 0.16, 0.18, 1.0)
+	hp_style.border_color = Color(1.0, 0.55, 0.55, 1.0)
+	hp_style.set_border_width_all(1)
+	hp_style.set_corner_radius_all(6)
+	hp_badge.add_theme_stylebox_override("panel", hp_style)
+	_stats_row.add_child(hp_badge)
 
 	_hp_label = Label.new()
-	_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hp_label.add_theme_font_size_override("font_size", 13)
-	_hp_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.62, 1.0))
 	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stats_row.add_child(_hp_label)
+	hp_badge.add_child(_hp_label)
 
 	_spell_row = HBoxContainer.new()
 	_spell_row.add_theme_constant_override("separation", 3)
@@ -156,7 +183,7 @@ func _ready() -> void:
 
 	spell_btn = Button.new()
 	spell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spell_btn.custom_minimum_size = Vector2(0, 30)
+	spell_btn.custom_minimum_size = Vector2(0, 28)
 	spell_btn.clip_text = true
 	spell_btn.add_theme_font_size_override("font_size", 11)
 	spell_btn.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -213,6 +240,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 		_status_label.text = ""
 		_atk_label.text = ""
 		_hp_label.text = ""
+		_stats_row.visible = false
 		_spell_row.visible = false
 		_art_style.bg_color = Color(0.16, 0.17, 0.21, 0.65)
 		_apply_frame_style()
@@ -242,12 +270,13 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 		_status_label.text = tr("UI_STATUS_WAIT")
 		_status_label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.84, 1.0))
 
-	_atk_label.text = "⚔ %d" % unit.current_attack
-	_hp_label.text = "♥ %d" % unit.current_health
+	_stats_row.visible = true
+	_atk_label.text = str(unit.current_attack)
+	_hp_label.text = str(unit.current_health)
 	if unit.current_health < unit.max_health:
-		_hp_label.add_theme_color_override("font_color", Color(1.0, 0.56, 0.52, 1.0))
+		_hp_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.78, 1.0))
 	else:
-		_hp_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.62, 1.0))
+		_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 
 	if unit.bound_spell != null:
 		_spell_row.visible = true
@@ -327,7 +356,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		return null
 
 	var preview := Label.new()
-	preview.text = "%s (⚔ %d)" % [tr(unit.creature_def.name_key), unit.current_attack]
+	preview.text = "%s (%d)" % [tr(unit.creature_def.name_key), unit.current_attack]
 	set_drag_preview(preview)
 	return {
 		"type": "unit_attack",
@@ -411,7 +440,7 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	elif drag_type == "unit_spell":
 		var caster_slot: int = int(d.get("caster_slot", -1))
 		if caster_slot >= 0:
-			unit_spell_dropped.emit(caster_slot, self)
+			unit_spell_dropped.emit(caster_slot, slot_index)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -436,7 +465,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 
 	var school_name: String = tr(SCHOOL_KEYS.get(unit.creature_def.school, "SCHOOL_NONE"))
 	var title := Label.new()
-	title.text = "%s (%s) — ⚔ %d | ♥ %d/%d" % [
+	title.text = "%s (%s) — %d / %d (%d)" % [
 		tr(unit.creature_def.name_key),
 		school_name,
 		unit.current_attack,
@@ -473,10 +502,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 static func _is_unit_stealthed(u: CardInstance) -> bool:
 	if u == null:
 		return false
-	var broken: Variant = u.get("stealth_broken")
-	if typeof(broken) == TYPE_BOOL and broken:
-		return false
-	return _has_tag(u, "stealth")
+	return u.has_stealth
 
 
 static func _has_tag(u: CardInstance, tag_name: String) -> bool:
@@ -505,7 +531,7 @@ static func _collect_active_tags(u: CardInstance) -> Array[String]:
 		for t in u.creature_def.tags:
 			if t == "divine_shield" and not u.has_divine_shield:
 				continue
-			if t == "stealth" and not _is_unit_stealthed(u):
+			if t == "stealth" and not u.has_stealth:
 				continue
 			if not out.has(t):
 				out.append(t)
@@ -515,7 +541,7 @@ static func _collect_active_tags(u: CardInstance) -> Array[String]:
 			var t_str: String = str(raw_t)
 			if t_str == "divine_shield" and not u.has_divine_shield:
 				continue
-			if t_str == "stealth" and not _is_unit_stealthed(u):
+			if t_str == "stealth" and not u.has_stealth:
 				continue
 			if not out.has(t_str):
 				out.append(t_str)

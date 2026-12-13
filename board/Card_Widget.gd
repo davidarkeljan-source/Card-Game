@@ -32,6 +32,7 @@ var _mana_label: Label
 var _name_label: Label
 var _school_label: Label
 var _traits_label: Label
+var _spell_panel: PanelContainer
 var _spell_label: Label
 var _atk_label: Label
 var _hp_label: Label
@@ -58,8 +59,8 @@ func _ensure_ui() -> void:
 	_panel_style.border_color = Color(0.45, 0.48, 0.56, 1.0)
 	_panel_style.set_border_width_all(2)
 	_panel_style.set_corner_radius_all(8)
-	_panel_style.content_margin_left = 5
-	_panel_style.content_margin_right = 5
+	_panel_style.content_margin_left = 4
+	_panel_style.content_margin_right = 4
 	_panel_style.content_margin_top = 4
 	_panel_style.content_margin_bottom = 4
 	add_theme_stylebox_override("panel", _panel_style)
@@ -113,7 +114,6 @@ func _ensure_ui() -> void:
 	vbox.add_child(body_panel)
 
 	var body_vbox := VBoxContainer.new()
-	body_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	body_vbox.add_theme_constant_override("separation", 2)
 	body_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body_panel.add_child(body_vbox)
@@ -127,21 +127,38 @@ func _ensure_ui() -> void:
 	body_vbox.add_child(_school_label)
 
 	_traits_label = Label.new()
+	_traits_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_traits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_traits_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_traits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_traits_label.clip_text = true
 	_traits_label.add_theme_font_size_override("font_size", 10)
 	_traits_label.modulate = Color(1.0, 0.92, 0.55, 1.0)
 	_traits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body_vbox.add_child(_traits_label)
 
+	_spell_panel = PanelContainer.new()
+	_spell_panel.custom_minimum_size = Vector2(0, 22)
+	_spell_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spell_style := StyleBoxFlat.new()
+	spell_style.bg_color = Color(0.11, 0.20, 0.34, 0.98)
+	spell_style.border_color = Color(0.28, 0.52, 0.78, 0.90)
+	spell_style.set_border_width_all(1)
+	spell_style.set_corner_radius_all(6)
+	spell_style.content_margin_left = 3
+	spell_style.content_margin_right = 3
+	spell_style.content_margin_top = 1
+	spell_style.content_margin_bottom = 1
+	_spell_panel.add_theme_stylebox_override("panel", spell_style)
+	vbox.add_child(_spell_panel)
+
 	_spell_label = Label.new()
 	_spell_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spell_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_spell_label.clip_text = true
-	_spell_label.add_theme_font_size_override("font_size", 10)
-	_spell_label.modulate = Color(0.75, 0.95, 1.0, 1.0)
+	_spell_label.add_theme_font_size_override("font_size", 9)
+	_spell_label.modulate = Color(0.82, 0.96, 1.0, 1.0)
 	_spell_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body_vbox.add_child(_spell_label)
+	_spell_panel.add_child(_spell_label)
 
 	var bottom_hbox := HBoxContainer.new()
 	bottom_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -206,25 +223,30 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	_school_label.text = tr(SCHOOL_KEYS.get(school, "SCHOOL_NONE"))
 
 	var tags: Array[String] = _collect_card_tags(card)
-	var badges: Array[String] = _format_hand_badges(tags, card)
-	_traits_label.text = " ".join(badges)
-	_traits_label.visible = not badges.is_empty()
+	var trait_lines: Array[String] = TraitRegistry.format_card_trait_lines(card)
+	if trait_lines.is_empty():
+		_traits_label.text = ""
+		_traits_label.visible = false
+	else:
+		_traits_label.text = "\n".join(trait_lines)
+		_traits_label.visible = true
 
-	var spell_line: String = ""
+	var spell_tip_line: String = ""
 	if card.bound_spell != null:
 		var has_quick: bool = TraitRegistry.has_family(tags, "spell_rush") or TraitRegistry.has_family(tags, "rush_spell") or TraitRegistry.has_family(tags, "quickcast")
 		var spell_key: String = "UI_CARD_SPELL_LINE" if has_quick else "UI_CARD_SPELL_LOCKED"
 		var spell_fmt: String = tr(spell_key)
 		var spell_name: String = tr(card.bound_spell.name_key)
 		if spell_fmt.count("%") == 2:
-			spell_line = spell_fmt % [spell_name, card.bound_spell.mana_cost]
+			spell_tip_line = spell_fmt % [spell_name, card.bound_spell.mana_cost]
 		else:
-			spell_line = "%s (%d)" % [spell_name, card.bound_spell.mana_cost]
-		_spell_label.text = spell_line
-		_spell_label.visible = true
+			spell_tip_line = "%s (%d)" % [spell_name, card.bound_spell.mana_cost]
+
+		_spell_label.text = _format_compact_spell(spell_name, card.bound_spell.mana_cost)
+		_spell_panel.visible = true
 	else:
 		_spell_label.text = ""
-		_spell_label.visible = false
+		_spell_panel.visible = false
 
 	_atk_label.text = str(card.current_attack)
 	_hp_label.text = str(card.current_health)
@@ -233,11 +255,19 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	var full_descs: Array[String] = TraitRegistry.format_full_descriptions(tags)
 	for desc in full_descs:
 		tip_lines.append("• " + desc)
-	if spell_line != "":
-		tip_lines.append(spell_line)
+	if spell_tip_line != "":
+		tip_lines.append(spell_tip_line)
 	tooltip_text = "\n".join(tip_lines)
 
 	_apply_card_frame(tags)
+
+
+func _format_compact_spell(spell_name: String, mana_cost: int) -> String:
+	var base_fmt: String = tr("UI_CARD_SPELL_LINE")
+	var compact_fmt: String = base_fmt.get_slice(":", 1).strip_edges() if base_fmt.contains(":") else "%s (%d)"
+	if compact_fmt.count("%") == 2:
+		return "✦ " + (compact_fmt % [spell_name, mana_cost])
+	return "✦ %s (%d)" % [spell_name, mana_cost]
 
 
 func _collect_card_tags(inst: CardInstance) -> Array[String]:
@@ -256,35 +286,6 @@ func _collect_card_tags(inst: CardInstance) -> Array[String]:
 			if ts != "" and not result.has(ts):
 				result.append(ts)
 	return result
-
-
-func _format_hand_badges(tags: Array[String], inst: CardInstance) -> Array[String]:
-	var badges: Array[String] = []
-	var infuse_prog: int = _get_int_prop(inst, "infuse_progress", 0)
-	for raw in tags:
-		var base: String = raw.get_slice(":", 0)
-		var param_str: String = raw.get_slice(":", 1) if raw.contains(":") else ""
-		if param_str == "":
-			var num_param: int = TraitRegistry.get_trait_param(raw)
-			if num_param > 0:
-				param_str = str(num_param)
-		if (base == "infuse" or base.begins_with("infuse_")) and param_str != "":
-			param_str = "%d/%s" % [infuse_prog, param_str]
-
-		var key: String = TraitRegistry.get_short_key(raw)
-		if key == "":
-			continue
-		var txt: String = tr(key)
-		if txt == key:
-			var fallback_name_key: String = TraitRegistry.get_name_key(raw)
-			txt = tr(fallback_name_key) if fallback_name_key != "" else raw
-		if txt.contains("%s") and param_str != "":
-			txt = txt % param_str
-		elif txt.contains("%d") and param_str.is_valid_int():
-			txt = txt % int(param_str)
-		if not badges.has(txt):
-			badges.append(txt)
-	return badges
 
 
 func _apply_card_frame(tags: Array[String]) -> void:

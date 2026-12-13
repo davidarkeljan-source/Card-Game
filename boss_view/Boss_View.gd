@@ -144,16 +144,32 @@ func set_dialogue_mode(active: bool) -> void:
 	if back_btn != null:
 		back_btn.visible = not active
 
-
 func refresh_stats(state: BattleState) -> void:
 	if stats_label != null and state != null:
-		stats_label.text = tr("UI_BOSS_STATS") % [
-			state.enemy_hp,
-			state.enemy_max_hp,
-			state.enemy_mana,
-			state.enemy_max_mana,
-			state.enemy_hand.size()
-		]
+		var fmt: String = tr("UI_BOSS_STATS")
+		var placeholder_count: int = fmt.count("%")
+		if placeholder_count == 5:
+			stats_label.text = fmt % [
+				state.enemy_hp,
+				state.enemy_max_hp,
+				state.enemy_mana,
+				state.enemy_max_mana,
+				state.enemy_hand.size()
+			]
+		elif placeholder_count == 4:
+			stats_label.text = fmt % [
+				state.enemy_hp,
+				state.enemy_mana,
+				state.enemy_max_mana,
+				state.enemy_hand.size()
+			]
+		else:
+			stats_label.text = "%d | %d/%d | %d" % [
+				state.enemy_hp,
+				state.enemy_mana,
+				state.enemy_max_mana,
+				state.enemy_hand.size()
+			]
 
 
 func _on_mood_changed(mood_id: String, reason_key: String) -> void:

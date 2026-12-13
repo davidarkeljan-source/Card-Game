@@ -226,6 +226,13 @@ const TRAITS: Dictionary = {
 		"desc_key": "TAG_DESC_INVEST",
 		"param": 1
 	},
+	"future_mana": {
+		"short_key": "TAG_SHORT_INVEST",
+		"card_key": "TAG_CARD_INVEST",
+		"name_key": "TAG_MANATHIRST",
+		"desc_key": "TAG_DESC_INVEST",
+		"param": 1
+	},
 	"manathirst": {
 		"short_key": "TAG_SHORT_MANATHIRST",
 		"card_key": "TAG_CARD_MANATHIRST",
