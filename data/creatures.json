@@ -5,39 +5,34 @@
 		{ "id": "CARD_03", "name_key": "UNIT_CARD_03", "school": "DESTRUCTION", "mana_cost": 3, "attack": 3, "health": 3, "unlock_cost": 20, "tags": ["overkill"], "default_spell_id": "inferno", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_04", "name_key": "UNIT_CARD_04", "school": "DESTRUCTION", "mana_cost": 2, "attack": 3, "health": 3, "unlock_cost": 20, "tags": ["overload_1"], "default_spell_id": "bolt", "alt_spell_ids": ["inferno"] },
 		{ "id": "CARD_05", "name_key": "UNIT_CARD_05", "school": "DESTRUCTION", "mana_cost": 4, "attack": 3, "health": 4, "unlock_cost": 20, "tags": ["elusive"], "default_spell_id": "inferno", "alt_spell_ids": ["bolt"] },
-
 		{ "id": "CARD_06", "name_key": "UNIT_CARD_06", "school": "WRATH", "mana_cost": 2, "attack": 2, "health": 2, "unlock_cost": 20, "tags": ["rush"], "default_spell_id": "rage_buff", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_07", "name_key": "UNIT_CARD_07", "school": "WRATH", "mana_cost": 3, "attack": 3, "health": 2, "unlock_cost": 20, "tags": ["charge"], "default_spell_id": "bolt", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_08", "name_key": "UNIT_CARD_08", "school": "WRATH", "mana_cost": 3, "attack": 2, "health": 3, "unlock_cost": 20, "tags": ["windfury"], "default_spell_id": "rage_buff", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_09", "name_key": "UNIT_CARD_09", "school": "WRATH", "mana_cost": 4, "attack": 3, "health": 4, "unlock_cost": 20, "tags": ["cleave"], "default_spell_id": "rage_buff", "alt_spell_ids": ["inferno"] },
 		{ "id": "CARD_10", "name_key": "UNIT_CARD_10", "school": "WRATH", "mana_cost": 3, "attack": 2, "health": 5, "unlock_cost": 20, "tags": ["frenzy"], "default_spell_id": "rage_buff", "alt_spell_ids": ["inferno"] },
 		{ "id": "CARD_11", "name_key": "UNIT_CARD_11", "school": "WRATH", "mana_cost": 3, "attack": 3, "health": 2, "unlock_cost": 0, "tags": ["divine_shield"], "default_spell_id": "bolt", "alt_spell_ids": ["rage_buff"] },
-
 		{ "id": "CARD_12", "name_key": "UNIT_CARD_12", "school": "LUST", "mana_cost": 2, "attack": 2, "health": 4, "unlock_cost": 0, "tags": ["taunt"], "default_spell_id": "charm", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_13", "name_key": "UNIT_CARD_13", "school": "LUST", "mana_cost": 2, "attack": 3, "health": 2, "unlock_cost": 20, "tags": ["stealth"], "default_spell_id": "charm", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_14", "name_key": "UNIT_CARD_14", "school": "LUST", "mana_cost": 2, "attack": 1, "health": 3, "unlock_cost": 20, "tags": ["poisonous"], "default_spell_id": "charm", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_15", "name_key": "UNIT_CARD_15", "school": "LUST", "mana_cost": 2, "attack": 2, "health": 2, "unlock_cost": 20, "tags": ["combo"], "default_spell_id": "charm", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_16", "name_key": "UNIT_CARD_16", "school": "LUST", "mana_cost": 3, "attack": 3, "health": 3, "unlock_cost": 20, "tags": ["honorable_kill"], "default_spell_id": "bolt", "alt_spell_ids": ["charm"] },
-
 		{ "id": "CARD_17", "name_key": "UNIT_CARD_17", "school": "GREED", "mana_cost": 2, "attack": 2, "health": 1, "unlock_cost": 0, "tags": ["deathrattle_draw"], "default_spell_id": "greed", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_18", "name_key": "UNIT_CARD_18", "school": "GREED", "mana_cost": 2, "attack": 2, "health": 2, "unlock_cost": 20, "tags": ["finale"], "default_spell_id": "greed", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_19", "name_key": "UNIT_CARD_19", "school": "GREED", "mana_cost": 1, "attack": 1, "health": 2, "unlock_cost": 20, "tags": ["manathirst_4"], "default_spell_id": "greed", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_20", "name_key": "UNIT_CARD_20", "school": "GREED", "mana_cost": 3, "attack": 2, "health": 3, "unlock_cost": 20, "tags": ["magnetic"], "default_spell_id": "greed", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_21", "name_key": "UNIT_CARD_21", "school": "GREED", "mana_cost": 3, "attack": 2, "health": 3, "unlock_cost": 20, "tags": ["corrupt"], "default_spell_id": "charm", "alt_spell_ids": ["greed"] },
-
 		{ "id": "CARD_22", "name_key": "UNIT_CARD_22", "school": "GLUTTONY", "mana_cost": 3, "attack": 2, "health": 5, "unlock_cost": 0, "tags": ["lifesteal"], "default_spell_id": "drain", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_23", "name_key": "UNIT_CARD_23", "school": "GLUTTONY", "mana_cost": 3, "attack": 2, "health": 3, "unlock_cost": 20, "tags": ["spell_lifesteal"], "default_spell_id": "inferno", "alt_spell_ids": ["drain"] },
 		{ "id": "CARD_24", "name_key": "UNIT_CARD_24", "school": "GLUTTONY", "mana_cost": 3, "attack": 2, "health": 4, "unlock_cost": 20, "tags": ["overheal"], "default_spell_id": "drain", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_25", "name_key": "UNIT_CARD_25", "school": "GLUTTONY", "mana_cost": 3, "attack": 3, "health": 2, "unlock_cost": 20, "tags": ["reborn"], "default_spell_id": "drain", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_26", "name_key": "UNIT_CARD_26", "school": "GLUTTONY", "mana_cost": 3, "attack": 2, "health": 3, "unlock_cost": 20, "tags": ["infuse_2"], "default_spell_id": "drain", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_27", "name_key": "UNIT_CARD_27", "school": "GLUTTONY", "mana_cost": 2, "attack": 3, "health": 4, "unlock_cost": 20, "tags": ["dormant_2"], "default_spell_id": "inferno", "alt_spell_ids": ["drain"] },
-
 		{ "id": "CARD_28", "name_key": "UNIT_CARD_28", "school": "DESTRUCTION", "mana_cost": 1, "attack": 2, "health": 1, "unlock_cost": 20, "tags": [], "default_spell_id": "bolt", "alt_spell_ids": ["inferno"] },
-		{ "id": "CARD_29", "name_key": "UNIT_CARD_29", "school": "DESTRUCTION", "mana_cost": 4, "attack": 4, "health": 4, "unlock_cost": 20, "tags": [], "default_spell_id": "inferno", "alt_spell_ids": ["bolt"] },
+		{ "id": "CARD_29", "name_key": "UNIT_CARD_29", "school": "DESTRUCTION", "mana_cost": 4, "attack": 1, "health": 3, "unlock_cost": 20, "tags": ["fire_mage_charge"], "default_spell_id": "inferno", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_30", "name_key": "UNIT_CARD_30", "school": "WRATH", "mana_cost": 2, "attack": 3, "health": 2, "unlock_cost": 20, "tags": [], "default_spell_id": "rage_buff", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_31", "name_key": "UNIT_CARD_31", "school": "WRATH", "mana_cost": 5, "attack": 5, "health": 5, "unlock_cost": 20, "tags": [], "default_spell_id": "rage_buff", "alt_spell_ids": ["inferno"] },
 		{ "id": "CARD_32", "name_key": "UNIT_CARD_32", "school": "LUST", "mana_cost": 1, "attack": 1, "health": 3, "unlock_cost": 20, "tags": [], "default_spell_id": "charm", "alt_spell_ids": ["bolt"] },
-		{ "id": "CARD_33", "name_key": "UNIT_CARD_33", "school": "GREED", "mana_cost": 2, "attack": 2, "health": 3, "unlock_cost": 20, "tags": [], "default_spell_id": "greed", "alt_spell_ids": ["bolt"] },
+		{ "id": "CARD_33", "name_key": "UNIT_CARD_33", "school": "GREED", "mana_cost": 2, "attack": 2, "health": 3, "unlock_cost": 20, "tags": ["future_mana"], "default_spell_id": "greed", "alt_spell_ids": ["bolt"] },
 		{ "id": "CARD_34", "name_key": "UNIT_CARD_34", "school": "GLUTTONY", "mana_cost": 4, "attack": 3, "health": 6, "unlock_cost": 20, "tags": [], "default_spell_id": "drain", "alt_spell_ids": ["rage_buff"] },
 		{ "id": "CARD_35", "name_key": "UNIT_CARD_35", "school": "NONE", "mana_cost": 3, "attack": 3, "health": 3, "unlock_cost": 20, "tags": [], "default_spell_id": "bolt", "alt_spell_ids": ["rage_buff"] }
 	]

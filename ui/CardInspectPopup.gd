@@ -110,8 +110,8 @@ func show_card_instance(inst: CardInstance) -> void:
 	if inst == null or inst.creature_def == null:
 		return
 	var lvl: int = inst.bound_spell.spell_level if inst.bound_spell != null else 1
-	var unit_tags: Array[String] = BoardSlot.collect_unit_tags(inst)
-	_render_details(inst.creature_def, inst.current_mana_cost, inst.current_attack, inst.current_health, unit_tags, inst.bound_spell, lvl, inst)
+	var tags: Array[String] = TraitRegistry.collect_unit_tags(inst)
+	_render_details(inst.creature_def, inst.current_mana_cost, inst.current_attack, inst.current_health, inst.bound_spell, lvl, tags)
 
 
 static func collect_def_tags(def: CardDefinition) -> Array[String]:
@@ -146,10 +146,13 @@ static func format_tag_descriptions(tags: Array[String]) -> String:
 		readable_tags.append(desc_txt)
 	return ", ".join(readable_tags) if not readable_tags.is_empty() else str(TranslationServer.translate("UI_NONE"))
 
-func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, tags: Array[String], sp: SpellDefinition, spell_level: int, live_inst: CardInstance) -> void:
+func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, spell_level: int, tags: Array[String]) -> void:
 	close_btn.text = tr("UI_INSPECT_CLOSE")
 	var school_str: String = tr(SCHOOL_KEYS.get(def.school, "SCHOOL_NONE"))
-	var tags_str: String = format_tag_descriptions(tags)
+	var readable_tags: Array[String] = TraitRegistry.format_full_descriptions(tags)
+	var tags_str: String = "\n• ".join(readable_tags) if not readable_tags.is_empty() else tr("UI_NONE")
+	if not readable_tags.is_empty():
+		tags_str = "\n• " + tags_str
 
 	var text: String = tr("UI_INSPECT_CREATURE") % [
 		tr(def.name_key), cost, school_str, atk, hp, tags_str
@@ -158,27 +161,14 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, tags: Ar
 	if sp != null:
 		var sp_school: String = tr(SCHOOL_KEYS.get(sp.school, "SCHOOL_NONE"))
 		var cd_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", sp.cooldown_turns) % sp.cooldown_turns
-		var has_quick: bool = tags.has("rush_spell") or tags.has("quickcast")
-		if has_quick:
-			var p0: int = _calc_power(sp, 0, spell_level)
-			var p1: int = _calc_power(sp, 1, spell_level)
-			var p2: int = _calc_power(sp, 2, spell_level)
-			var p3: int = _calc_power(sp, 3, spell_level)
-			text += tr("UI_INSPECT_SPELL") % [
-				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3
-			]
-		else:
-			var p1: int = _calc_power(sp, 0, spell_level)
-			var p2: int = _calc_power(sp, 1, spell_level)
-			var p3: int = _calc_power(sp, 2, spell_level)
-			text += tr("UI_INSPECT_SPELL_DELAYED") % [
-				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p1, p2, p3
-			]
+		var p0: int = _calc_power(sp, 0, spell_level)
+		var p1: int = _calc_power(sp, 1, spell_level)
+		var p2: int = _calc_power(sp, 2, spell_level)
+		text += tr("UI_INSPECT_SPELL") % [
+			tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2
+		]
 	else:
 		text += tr("UI_INSPECT_NO_SPELL")
-
-	if live_inst != null:
-		text += _format_live_state(live_inst)
 
 	details_label.text = text
 	visible = true

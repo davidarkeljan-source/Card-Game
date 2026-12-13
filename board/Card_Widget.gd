@@ -14,11 +14,11 @@ const SCHOOL_KEYS: Dictionary = {
 
 const SCHOOL_COLORS: Dictionary = {
 	CardDefinition.School.NONE: Color(0.24, 0.26, 0.30, 1.0),
-	CardDefinition.School.DESTRUCTION: Color(0.58, 0.18, 0.15, 1.0),
-	CardDefinition.School.WRATH: Color(0.62, 0.28, 0.10, 1.0),
-	CardDefinition.School.LUST: Color(0.54, 0.18, 0.44, 1.0),
-	CardDefinition.School.GREED: Color(0.56, 0.44, 0.12, 1.0),
-	CardDefinition.School.GLUTTONY: Color(0.18, 0.44, 0.26, 1.0)
+	CardDefinition.School.DESTRUCTION: Color(0.56, 0.18, 0.15, 1.0),
+	CardDefinition.School.WRATH: Color(0.60, 0.28, 0.11, 1.0),
+	CardDefinition.School.LUST: Color(0.52, 0.18, 0.42, 1.0),
+	CardDefinition.School.GREED: Color(0.54, 0.42, 0.12, 1.0),
+	CardDefinition.School.GLUTTONY: Color(0.18, 0.42, 0.26, 1.0)
 }
 
 var hand_index: int = 0
@@ -32,13 +32,14 @@ var _mana_label: Label
 var _name_label: Label
 var _school_label: Label
 var _traits_label: Label
+var _spell_panel: PanelContainer
 var _spell_label: Label
 var _atk_label: Label
 var _hp_label: Label
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(132, 182)
+	custom_minimum_size = Vector2(142, 204)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_ensure_ui()
 
@@ -54,7 +55,7 @@ func _ensure_ui() -> void:
 		(legacy_label as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_panel_style = StyleBoxFlat.new()
-	_panel_style.bg_color = Color(0.14, 0.16, 0.20, 0.98)
+	_panel_style.bg_color = Color(0.13, 0.15, 0.19, 0.98)
 	_panel_style.border_color = Color(0.45, 0.48, 0.56, 1.0)
 	_panel_style.set_border_width_all(2)
 	_panel_style.set_corner_radius_all(8)
@@ -75,7 +76,7 @@ func _ensure_ui() -> void:
 	vbox.add_child(top_hbox)
 
 	var mana_badge := PanelContainer.new()
-	mana_badge.custom_minimum_size = Vector2(24, 22)
+	mana_badge.custom_minimum_size = Vector2(22, 22)
 	mana_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mana_style := StyleBoxFlat.new()
 	mana_style.bg_color = Color(0.14, 0.42, 0.78, 1.0)
@@ -94,8 +95,9 @@ func _ensure_ui() -> void:
 
 	_name_label = Label.new()
 	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label.clip_text = true
-	_name_label.add_theme_font_size_override("font_size", 12)
+	_name_label.add_theme_font_size_override("font_size", 11)
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_hbox.add_child(_name_label)
 
@@ -113,7 +115,6 @@ func _ensure_ui() -> void:
 	vbox.add_child(body_panel)
 
 	var body_vbox := VBoxContainer.new()
-	body_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	body_vbox.add_theme_constant_override("separation", 2)
 	body_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body_panel.add_child(body_vbox)
@@ -121,27 +122,48 @@ func _ensure_ui() -> void:
 	_school_label = Label.new()
 	_school_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_school_label.clip_text = true
-	_school_label.add_theme_font_size_override("font_size", 10)
-	_school_label.modulate = Color(0.86, 0.90, 0.98, 0.9)
+	_school_label.add_theme_font_size_override("font_size", 9)
+	_school_label.modulate = Color(0.86, 0.90, 0.98, 0.88)
 	_school_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body_vbox.add_child(_school_label)
 
 	_traits_label = Label.new()
+	_traits_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_traits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_traits_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_traits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_traits_label.clip_text = true
+	_traits_label.clip_text = false
 	_traits_label.add_theme_font_size_override("font_size", 10)
-	_traits_label.modulate = Color(1.0, 0.92, 0.55, 1.0)
+	_traits_label.add_theme_constant_override("line_spacing", -1)
+	_traits_label.modulate = Color(1.0, 0.94, 0.62, 1.0)
 	_traits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body_vbox.add_child(_traits_label)
 
+	_spell_panel = PanelContainer.new()
+	_spell_panel.custom_minimum_size = Vector2(0, 28)
+	_spell_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spell_style := StyleBoxFlat.new()
+	spell_style.bg_color = Color(0.10, 0.17, 0.26, 0.95)
+	spell_style.border_color = Color(0.30, 0.56, 0.82, 0.75)
+	spell_style.set_border_width_all(1)
+	spell_style.set_corner_radius_all(5)
+	spell_style.content_margin_left = 3
+	spell_style.content_margin_right = 3
+	spell_style.content_margin_top = 2
+	spell_style.content_margin_bottom = 2
+	_spell_panel.add_theme_stylebox_override("panel", spell_style)
+	vbox.add_child(_spell_panel)
+
 	_spell_label = Label.new()
 	_spell_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_spell_label.clip_text = true
+	_spell_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_spell_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_spell_label.clip_text = false
 	_spell_label.add_theme_font_size_override("font_size", 10)
-	_spell_label.modulate = Color(0.75, 0.95, 1.0, 1.0)
+	_spell_label.add_theme_constant_override("line_spacing", -1)
+	_spell_label.modulate = Color(0.76, 0.95, 1.0, 1.0)
 	_spell_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body_vbox.add_child(_spell_label)
+	_spell_panel.add_child(_spell_label)
 
 	var bottom_hbox := HBoxContainer.new()
 	bottom_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,43 +225,29 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	_name_label.text = tr(card.creature_def.name_key)
 	_school_label.text = tr(SCHOOL_KEYS.get(school, "SCHOOL_NONE"))
 
-	var tags: Array[String] = BoardSlot.collect_unit_tags(card)
-	var badges: Array[String] = _format_hand_badges(tags, card)
-	_traits_label.text = " ".join(badges)
-	_traits_label.visible = not badges.is_empty()
+	var tags: Array[String] = TraitRegistry.collect_unit_tags(card)
+	var trait_lines: Array[String] = TraitRegistry.format_card_trait_lines(tags, card)
+	if trait_lines.is_empty():
+		_traits_label.text = tr("UI_CARD_NO_TRAITS")
+		_traits_label.modulate = Color(0.78, 0.82, 0.88, 0.72)
+	else:
+		_traits_label.text = "\n".join(trait_lines)
+		_traits_label.modulate = Color(1.0, 0.94, 0.62, 1.0)
 
 	if card.bound_spell != null:
-		var has_quick: bool = tags.has("rush_spell") or tags.has("quickcast")
+		var has_quick: bool = tags.has("spell_rush") or tags.has("rush_spell") or tags.has("quickcast")
 		var spell_key: String = "UI_CARD_SPELL_LINE" if has_quick else "UI_CARD_SPELL_LOCKED"
 		_spell_label.text = tr(spell_key) % [tr(card.bound_spell.name_key), card.bound_spell.mana_cost]
-		_spell_label.visible = true
+		_spell_panel.visible = true
 	else:
 		_spell_label.text = ""
-		_spell_label.visible = false
+		_spell_panel.visible = false
 
 	_atk_label.text = str(card.current_attack)
 	_hp_label.text = str(card.current_health)
+	tooltip_text = "\n".join(TraitRegistry.format_full_descriptions(tags))
 
 	_apply_card_frame(tags)
-
-
-func _format_hand_badges(tags: Array[String], inst: CardInstance) -> Array[String]:
-	var badges: Array[String] = []
-	var infuse_prog: int = int(inst.get("infuse_progress"))
-	for raw in tags:
-		var base: String = raw.get_slice(":", 0)
-		var param: String = raw.get_slice(":", 1) if raw.contains(":") else ""
-		if base == "infuse" and param != "":
-			param = "%d/%s" % [infuse_prog, param]
-		var key: String = BoardSlot.SHORT_TAG_KEYS.get(base, "")
-		if key == "":
-			continue
-		var txt: String = tr(key)
-		if txt.contains("%s"):
-			txt = txt % param
-		if not badges.has(txt):
-			badges.append(txt)
-	return badges
 
 
 func _apply_card_frame(tags: Array[String]) -> void:
@@ -249,14 +257,12 @@ func _apply_card_frame(tags: Array[String]) -> void:
 		_panel_style.border_color = Color(1.0, 0.85, 0.25, 1.0)
 		_panel_style.set_border_width_all(3)
 		return
-	var raw_corrupt: Variant = card.get("corrupt_count") if card != null else null
-	var raw_infuse: Variant = card.get("infuse_progress") if card != null else null
-	var corrupt_val: int = int(raw_corrupt) if raw_corrupt != null else 0
-	var infuse_val: int = int(raw_infuse) if raw_infuse != null else 0
-	if tags.has("abyssal_curse"):
+	var corrupt_cnt: int = int(card.get("corrupt_count")) if (card != null and "corrupt_count" in card) else 0
+	var infuse_prog: int = int(card.get("infuse_progress")) if (card != null and "infuse_progress" in card) else 0
+	if tags.has("abyssal_curse") or tags.has("abyssal_curse_token"):
 		_panel_style.border_color = Color(0.88, 0.22, 0.48, 1.0)
 		_panel_style.set_border_width_all(3)
-	elif corrupt_val > 0 or infuse_val > 0:
+	elif corrupt_cnt > 0 or infuse_prog > 0:
 		_panel_style.border_color = Color(0.35, 0.95, 0.65, 1.0)
 		_panel_style.set_border_width_all(3)
 	else:
@@ -270,7 +276,7 @@ func set_selected(selected: bool) -> void:
 	offset_transform_visual_only = false
 	offset_transform_position = Vector2(0.0, -22.0) if selected else Vector2.ZERO
 	if card != null:
-		_apply_card_frame(BoardSlot.collect_unit_tags(card))
+		_apply_card_frame(TraitRegistry.collect_unit_tags(card))
 
 
 func _gui_input(event: InputEvent) -> void:
