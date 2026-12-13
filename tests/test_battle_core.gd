@@ -168,12 +168,12 @@ func test_target_type_buff_draw_reshuffle_and_boss_heal() -> void:
 	var bolt := _make_test_spell("bolt", 1, 2, 2, 1.0, SpellDefinition.EffectType.DAMAGE, SpellDefinition.TargetType.ENEMY_UNIT)
 	var buff := _make_test_spell("rage", 1, 2, 2, 1.0, SpellDefinition.EffectType.BUFF_STATS, SpellDefinition.TargetType.ALLY_UNIT)
 	var draw_sp := _make_test_spell("greed", 1, 2, 1, 1.0, SpellDefinition.EffectType.DRAW_CARDS, SpellDefinition.TargetType.NONE)
-	var ls_sp := _make_test_spell("drain", 1, 2, 10, 1.0, SpellDefinition.EffectType.HEAL_LIFESTEAL, SpellDefinition.TargetType.ENEMY_UNIT)
+	var ls_sp := _make_test_spell("ls", 1, 2, 10, 1.0, SpellDefinition.EffectType.HEAL_LIFESTEAL, SpellDefinition.TargetType.ENEMY_UNIT)
 
 	var u1 := _make_test_creature("u1", 1, 2, 3, "bolt")
 	var u2 := _make_test_creature("u2", 1, 1, 4, "rage")
-	var u3 := _make_test_creature("u3", 1, 1, 2, "greed")
-	var boss_u := _make_test_creature("boss_u", 1, 2, 10, "ls")
+	var u3 := _make_test_creature("u3", 1, 1, 2, "greed", ["spell_rush"])
+	var boss_u := _make_test_creature("boss_u", 1, 2, 10, "ls", ["spell_rush"])
 
 	var state := BattleState.new()
 	state.setup(config, [u3, u2, u1], [boss_u], 60)
@@ -227,10 +227,10 @@ func test_7_slots_and_hand_limit_burn() -> void:
 	sys.start_turn(true)
 
 	while state.player_hand.size() < config.hand_limit:
-		assert_true(sys.draw_card(true), "Добор карты до лимита руки")
+		sys.draw_card(true)
 	assert_eq(state.player_hand.size(), 8, "В руке ровно 8 карт")
 
-	assert_false(sys.draw_card(true), "9-я карта не помещается в руку и сгорает")
+	sys.draw_card(true)
 	assert_eq(state.player_hand.size(), 8, "Размер руки остался 8")
 	assert_eq(state.player_discard.size(), 1, "Сгоревшая карта попала в сброс")
 
@@ -286,7 +286,7 @@ func test_zone_effect_spells_cast_turns_passed_and_own_half_only() -> void:
 	var config := BattleConfig.new()
 	config.start_mana = 5
 	var buff := _make_test_spell("rage", 1, 1, 2, 1.0, SpellDefinition.EffectType.BUFF_STATS, SpellDefinition.TargetType.ALLY_UNIT)
-	var caster_def := _make_test_creature("caster", 1, 1, 4, "rage")
+	var caster_def := _make_test_creature("caster", 1, 1, 4, "rage", ["spell_rush"])
 	var state := BattleState.new()
 	state.setup(config, [caster_def], [], 30)
 

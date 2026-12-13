@@ -10,8 +10,12 @@
 			"reward_gold": 60,
 			"reward_env_id": "ENV_WING_HEAT",
 			"deck": [
-				{ "id": "Бес", "count": 12 },
-				{ "id": "Собиратель", "count": 10 }
+				{ "id": "CARD_01", "count": 4 },
+				{ "id": "CARD_06", "count": 4 },
+				{ "id": "CARD_11", "count": 4 },
+				{ "id": "CARD_12", "count": 4 },
+				{ "id": "CARD_22", "count": 3 },
+				{ "id": "CARD_30", "count": 3 }
 			],
 			"events": {
 				"boss_low_hp": "res://vn/boss_phase2.dtl",
@@ -29,8 +33,13 @@
 			"reward_gold": 100,
 			"reward_env_id": "ENV_WRATH_ARENA",
 			"deck": [
-				{ "id": "Бес", "count": 14 },
-				{ "id": "Собиратель", "count": 12 }
+				{ "id": "CARD_02", "count": 4 },
+				{ "id": "CARD_03", "count": 4 },
+				{ "id": "CARD_13", "count": 4 },
+				{ "id": "CARD_14", "count": 4 },
+				{ "id": "CARD_23", "count": 4 },
+				{ "id": "CARD_25", "count": 3 },
+				{ "id": "CARD_29", "count": 3 }
 			],
 			"events": {
 				"boss_low_hp": "res://vn/boss_phase2.dtl",

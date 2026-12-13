@@ -131,7 +131,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 		VisualCommand.Type.TRAP_TRIGGERED:
 			_sync_views(v_state)
 			if board_view != null:
-				var target_ctrl: Control = board_view.top_hud_label if cmd.is_player else board_view.enemy_hero_btn
+				var target_ctrl: Control = (board_view.top_hud_label as Control) if cmd.is_player else (board_view.enemy_hero_btn as Control)
 				await _shake_control(target_ctrl)
 			else:
 				await _wait_step(0.45)

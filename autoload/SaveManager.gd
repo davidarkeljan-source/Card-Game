@@ -4,10 +4,15 @@ const SAVE_PATH: String = "user://savegame.json"
 const TMP_PATH: String = "user://savegame.tmp"
 const BAK_PATH: String = "user://savegame.bak"
 const CURRENT_VERSION: int = 1
+const MIN_DECK_SIZE: int = 20
 const MAX_DECK_SIZE: int = 25
+const MAX_COPIES_PER_CREATURE: int = 2
 const DEFAULT_ENV_ID: String = "ENV_WRATH_ARENA"
+const SUPPORTED_LOCALES: Array[String] = ["ru", "en", "fr"]
+const STARTER_CREATURE_IDS: Array[String] = ["CARD_01", "CARD_11", "CARD_12", "CARD_17", "CARD_22"]
 
 var gold: int = 100
+var locale: String = "ru"
 var owned_creatures: Dictionary = {}
 var unlocked_env_ids: Array[String] = []
 var equipped_env_id: String = DEFAULT_ENV_ID
@@ -18,6 +23,14 @@ var story_flags: Dictionary = {}
 func _ready() -> void:
 	if not load_game():
 		reset_to_new_game()
+		save_game()
+	TranslationServer.set_locale(locale)
+
+
+func set_locale(new_locale: String) -> void:
+	if SUPPORTED_LOCALES.has(new_locale):
+		locale = new_locale
+		TranslationServer.set_locale(locale)
 		save_game()
 
 
@@ -57,8 +70,10 @@ func reset_to_new_game() -> void:
 		var unlocked_sp: Array[String] = []
 		if def != null and def.default_spell_id != "":
 			unlocked_sp.append(def.default_spell_id)
+		var is_starter: bool = starters.has(cid_str)
 		owned_creatures[cid_str] = {
-			"unlocked": starters.has(cid_str),
+			"unlocked": is_starter,
+			"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0,
 			"equipped_spell_id": def.default_spell_id if def != null else "",
 			"unlocked_spells": unlocked_sp,
 			"spell_level": 1
@@ -69,50 +84,88 @@ func reset_to_new_game() -> void:
 	story_flags.clear()
 
 
+func get_deck_copies(creature_id: String) -> int:
+	if not owned_creatures.has(creature_id):
+		return 0
+	var entry: Dictionary = owned_creatures[creature_id]
+	if not bool(entry.get("unlocked", false)):
+		return 0
+	return clampi(int(entry.get("deck_copies", MAX_COPIES_PER_CREATURE)), 0, MAX_COPIES_PER_CREATURE)
+
+
+func get_active_deck_size() -> int:
+	var total: int = 0
+	for cid in owned_creatures.keys():
+		total += get_deck_copies(str(cid))
+	return total
+
+
+func set_deck_copies(creature_id: String, copies: int) -> bool:
+	if not owned_creatures.has(creature_id):
+		return false
+	var entry: Dictionary = owned_creatures[creature_id]
+	if not bool(entry.get("unlocked", false)):
+		return false
+	var clamped: int = clampi(copies, 0, MAX_COPIES_PER_CREATURE)
+	entry["deck_copies"] = clamped
+	save_game()
+	return true
+
+
 func build_player_deck() -> Array[CardDefinition]:
 	GameData.ensure_loaded()
-	var unlocked_ids: Array[String] = []
+	var deck: Array[CardDefinition] = []
 	for cid in GameData.creatures.keys():
 		var cid_str: String = str(cid)
 		var entry: Dictionary = owned_creatures.get(cid_str, {})
-		if bool(entry.get("unlocked", false)):
-			unlocked_ids.append(cid_str)
-
-	if unlocked_ids.is_empty():
-		unlocked_ids = get_starter_creature_ids()
-
-	var copies_per_unit: int = 2 if unlocked_ids.size() <= 12 else 1
-	var deck: Array[CardDefinition] = []
-	for cid in unlocked_ids:
-		var entry: Dictionary = owned_creatures.get(cid, {})
-		var base_def: CardDefinition = GameData.get_creature(cid)
-		if base_def == null:
+		if not bool(entry.get("unlocked", false)):
 			continue
-		for copy_idx in range(copies_per_unit):
+		var copies: int = get_deck_copies(cid_str)
+		var base_def: CardDefinition = GameData.get_creature(cid_str)
+		if base_def == null or copies <= 0:
+			continue
+		for copy_idx in range(copies):
 			if deck.size() >= MAX_DECK_SIZE:
 				return deck
-			var custom_def := CardDefinition.new()
-			custom_def.id = base_def.id
-			custom_def.name_key = base_def.name_key
-			custom_def.desc_key = base_def.desc_key
-			custom_def.school = base_def.school
-			custom_def.mana_cost = base_def.mana_cost
-			custom_def.attack = base_def.attack
-			custom_def.health = base_def.health
-			custom_def.unlock_cost = base_def.unlock_cost
-			custom_def.tags = base_def.tags.duplicate()
-			custom_def.default_spell_id = str(entry.get("equipped_spell_id", base_def.default_spell_id))
-			custom_def.alt_spell_ids = base_def.alt_spell_ids.duplicate()
-			custom_def.ability_ids = base_def.ability_ids.duplicate()
-			custom_def.bound_spell_level = int(entry.get("spell_level", 1))
-			deck.append(custom_def)
+			deck.append(_make_custom_card_def(base_def, entry))
+
+	if deck.is_empty():
+		var starters: Array[String] = get_starter_creature_ids()
+		for cid in starters:
+			var base_def: CardDefinition = GameData.get_creature(cid)
+			if base_def == null:
+				continue
+			var entry: Dictionary = owned_creatures.get(cid, {})
+			for copy_idx in range(MAX_COPIES_PER_CREATURE):
+				if deck.size() >= MAX_DECK_SIZE:
+					return deck
+				deck.append(_make_custom_card_def(base_def, entry))
 	return deck
+
+
+func _make_custom_card_def(base_def: CardDefinition, entry: Dictionary) -> CardDefinition:
+	var custom_def := CardDefinition.new()
+	custom_def.id = base_def.id
+	custom_def.name_key = base_def.name_key
+	custom_def.desc_key = base_def.desc_key
+	custom_def.school = base_def.school
+	custom_def.mana_cost = base_def.mana_cost
+	custom_def.attack = base_def.attack
+	custom_def.health = base_def.health
+	custom_def.unlock_cost = base_def.unlock_cost
+	custom_def.tags = base_def.tags.duplicate()
+	custom_def.default_spell_id = str(entry.get("equipped_spell_id", base_def.default_spell_id))
+	custom_def.alt_spell_ids = base_def.alt_spell_ids.duplicate()
+	custom_def.ability_ids = base_def.ability_ids.duplicate()
+	custom_def.bound_spell_level = int(entry.get("spell_level", 1))
+	return custom_def
 
 
 func snapshot() -> Dictionary:
 	return {
 		"save_version": CURRENT_VERSION,
 		"gold": gold,
+		"locale": locale,
 		"owned_creatures": owned_creatures.duplicate(true),
 		"unlocked_env_ids": unlocked_env_ids.duplicate(),
 		"equipped_env_id": equipped_env_id,
@@ -131,6 +184,9 @@ func restore(data: Dictionary) -> bool:
 	var fallback_env: String = _resolve_default_env_id()
 
 	gold = int(data.get("gold", 100))
+	var saved_locale: String = str(data.get("locale", "ru"))
+	locale = saved_locale if SUPPORTED_LOCALES.has(saved_locale) else "ru"
+
 	equipped_env_id = str(data.get("equipped_env_id", fallback_env))
 	if not GameData.environments.has(equipped_env_id):
 		equipped_env_id = fallback_env
@@ -155,11 +211,13 @@ func restore(data: Dictionary) -> bool:
 		if not GameData.creatures.has(cid_str):
 			continue
 		var e: Dictionary = raw_creatures[cid]
+		var is_unl: bool = bool(e.get("unlocked", false))
 		var sp_list: Array[String] = []
 		for sid in e.get("unlocked_spells", []):
 			sp_list.append(str(sid))
 		owned_creatures[cid_str] = {
-			"unlocked": bool(e.get("unlocked", false)),
+			"unlocked": is_unl,
+			"deck_copies": clampi(int(e.get("deck_copies", MAX_COPIES_PER_CREATURE if is_unl else 0)), 0, MAX_COPIES_PER_CREATURE),
 			"equipped_spell_id": str(e.get("equipped_spell_id", "")),
 			"unlocked_spells": sp_list,
 			"spell_level": int(e.get("spell_level", 1))
@@ -172,8 +230,10 @@ func restore(data: Dictionary) -> bool:
 			var unlocked_sp: Array[String] = []
 			if def != null and def.default_spell_id != "":
 				unlocked_sp.append(def.default_spell_id)
+			var is_starter: bool = starters.has(cid_str)
 			owned_creatures[cid_str] = {
-				"unlocked": starters.has(cid_str),
+				"unlocked": is_starter,
+				"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0,
 				"equipped_spell_id": def.default_spell_id if def != null else "",
 				"unlocked_spells": unlocked_sp,
 				"spell_level": 1

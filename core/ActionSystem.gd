@@ -38,6 +38,7 @@ func _get_rt(unit: CardInstance) -> Dictionary:
 		var rt: Dictionary = {
 			"extra_props": [],
 			"frenzy_used": false,
+			"reborn_used": false,
 			"dormant_left": 0,
 			"is_stealthed": false,
 			"rebirth_stage": 0,
@@ -68,10 +69,12 @@ func _get_rt(unit: CardInstance) -> Dictionary:
 func _sync_rt_to_instance(unit: CardInstance, rt: Dictionary) -> void:
 	if unit == null:
 		return
+	var stealth_flag: bool = bool(rt.get("is_stealthed", false))
+	unit.has_stealth = stealth_flag
 	if "dormant_turns_left" in unit:
 		unit.set("dormant_turns_left", int(rt.get("dormant_left", 0)))
 	if "is_stealthed" in unit:
-		unit.set("is_stealthed", bool(rt.get("is_stealthed", false)))
+		unit.set("is_stealthed", stealth_flag)
 	if "frenzy_triggered" in unit:
 		unit.set("frenzy_triggered", bool(rt.get("frenzy_used", false)))
 	if "rebirth_stage" in unit:
@@ -92,22 +95,39 @@ func _collect_prop_tokens(def: CardDefinition) -> Array[String]:
 	return out
 
 
+func _matches_prop_token(token: String, prop_name: String) -> bool:
+	if token == prop_name:
+		return true
+	if token.begins_with(prop_name + ":"):
+		return true
+	if token.begins_with(prop_name + "_"):
+		var suffix: String = token.substr(prop_name.length() + 1)
+		return suffix.is_valid_int()
+	return false
+
+
+func _extract_prop_int(token: String, prop_name: String, default_val: int) -> int:
+	if token == prop_name:
+		return default_val
+	if token.begins_with(prop_name + ":") or token.begins_with(prop_name + "_"):
+		var suffix: String = token.substr(prop_name.length() + 1)
+		if suffix.is_valid_int():
+			return int(suffix)
+		return default_val
+	return 0
+
+
 func _raw_has_prop(def: CardDefinition, prop_name: String) -> bool:
 	for token in _collect_prop_tokens(def):
-		if token == prop_name or token.begins_with(prop_name + ":"):
+		if _matches_prop_token(token, prop_name):
 			return true
 	return false
 
 
 func _get_raw_prop_int(def: CardDefinition, prop_name: String, default_val: int = 1) -> int:
 	for token in _collect_prop_tokens(def):
-		if token == prop_name:
-			return default_val
-		if token.begins_with(prop_name + ":"):
-			var parts: PackedStringArray = token.split(":")
-			if parts.size() >= 2 and parts[1].is_valid_int():
-				return int(parts[1])
-			return default_val
+		if _matches_prop_token(token, prop_name):
+			return _extract_prop_int(token, prop_name, default_val)
 	return 0
 
 
@@ -119,8 +139,7 @@ func _has_prop(unit: CardInstance, prop_name: String) -> bool:
 	var rt: Dictionary = _get_rt(unit)
 	var extras: Array = rt.get("extra_props", [])
 	for token_var in extras:
-		var token: String = str(token_var)
-		if token == prop_name or token.begins_with(prop_name + ":"):
+		if _matches_prop_token(str(token_var), prop_name):
 			return true
 	return false
 
@@ -132,13 +151,8 @@ func _get_prop_value(unit: CardInstance, prop_name: String, default_val: int = 1
 	var extras: Array = rt.get("extra_props", [])
 	for token_var in extras:
 		var token: String = str(token_var)
-		if token == prop_name:
-			return default_val
-		if token.begins_with(prop_name + ":"):
-			var parts: PackedStringArray = token.split(":")
-			if parts.size() >= 2 and parts[1].is_valid_int():
-				return int(parts[1])
-			return default_val
+		if _matches_prop_token(token, prop_name):
+			return _extract_prop_int(token, prop_name, default_val)
 	if unit.creature_def != null:
 		return _get_raw_prop_int(unit.creature_def, prop_name, default_val)
 	return 0
@@ -158,9 +172,11 @@ func _grant_prop(unit: CardInstance, prop_token: String) -> bool:
 		unit.has_divine_shield = true
 	elif base_name == "stealth":
 		rt["is_stealthed"] = true
-	elif base_name == "rush_attack" or base_name == "charge":
+	elif base_name == "reborn":
+		unit.has_reborn = true
+	elif base_name == "rush" or base_name == "rush_attack" or base_name == "charge":
 		if unit.turns_on_board == 0 and unit.actions_left <= 0:
-			unit.actions_left = 1
+			unit.actions_left = unit.get_max_actions_per_turn()
 	_sync_rt_to_instance(unit, rt)
 	return true
 
@@ -189,8 +205,12 @@ func _break_stealth(unit: CardInstance, for_player: bool) -> void:
 		commands.append(VisualCommand.make(VisualCommand.Type.STEALTH_BROKEN, for_player, unit.instance_id))
 
 
+func _has_spell_rush_prop(unit: CardInstance) -> bool:
+	return _has_prop(unit, "spell_rush") or _has_prop(unit, "rush_spell") or _has_prop(unit, "quickcast")
+
+
 ## ============================================================================
-## НОВЫЕ ПРАВИЛА АКТИВАЦИИ И ЭСКАЛАЦИИ ЗАКЛИНАНИЙ
+## ПРАВИЛА АКТИВАЦИИ И ЭСКАЛАЦИИ ЗАКЛИНАНИЙ
 ## ============================================================================
 
 func can_unit_cast_spell(unit: CardInstance, available_mana: int) -> bool:
@@ -201,8 +221,7 @@ func can_unit_cast_spell(unit: CardInstance, available_mana: int) -> bool:
 	var rt: Dictionary = _get_rt(unit)
 	if bool(rt.get("fire_mage_spent", false)):
 		return false
-	var has_spell_rush: bool = _has_prop(unit, "rush_spell") or _has_prop(unit, "quickcast")
-	if unit.turns_on_board <= 0 and not has_spell_rush:
+	if unit.turns_on_board <= 0 and not _has_spell_rush_prop(unit):
 		return false
 	return unit.spell_cooldown_left <= 0 and unit.bound_spell.mana_cost <= available_mana
 
@@ -211,9 +230,7 @@ func get_effective_spell_power(unit: CardInstance) -> int:
 	if unit == null or unit.bound_spell == null:
 		return 0
 	var sp: SpellDefinition = unit.bound_spell
-	var has_spell_rush: bool = _has_prop(unit, "rush_spell") or _has_prop(unit, "quickcast")
-	## Бонус от ходов на столе начисляется только ПОСЛЕ того, как заклинание можно использовать
-	var unlock_turn: int = 0 if has_spell_rush else 1
+	var unlock_turn: int = 0 if _has_spell_rush_prop(unit) else 1
 	var active_turns: int = maxi(0, unit.turns_on_board - unlock_turn)
 	var effective_turns: int = clampi(active_turns, 0, sp.max_escalation_turns)
 	var level_bonus: int = maxi(0, sp.spell_level - 1)
@@ -294,7 +311,7 @@ func start_turn(for_player: bool) -> void:
 		if bool(rt.get("fire_mage_spent", false)):
 			unit.actions_left = 0
 		else:
-			unit.actions_left = 0 if unit.is_stunned else 1
+			unit.actions_left = 0 if unit.is_stunned else unit.get_max_actions_per_turn()
 
 		if unit.spell_cooldown_left > 0:
 			unit.spell_cooldown_left -= 1
@@ -400,22 +417,23 @@ func draw_card(for_player: bool) -> void:
 		discard.append(def)
 		commands.append(VisualCommand.make(VisualCommand.Type.CARD_BURNED, for_player, -1, -1, -1, 0, def.id))
 		return
-	var spell: SpellDefinition = spell_db.get(def.default_spell_id, null)
+	var spell: SpellDefinition = _resolve_unit_spell(def, for_player)
 	var inst := CardInstance.create_creature(state.allocate_id(), def, for_player, spell)
 	hand.append(inst)
 	commands.append(VisualCommand.make(VisualCommand.Type.CARD_DRAWN, for_player, inst.instance_id, -1, -1, 0, def.id))
+
 
 func _resolve_unit_spell(def: CardDefinition, for_player: bool) -> SpellDefinition:
 	if def == null:
 		return null
 	var chosen_id: String = def.default_spell_id
-	var level: int = 1
+	var level: int = maxi(1, def.bound_spell_level)
 	if for_player and SaveManager != null and SaveManager.owned_creatures.has(def.id):
 		var entry: Dictionary = SaveManager.owned_creatures[def.id]
 		var eq: String = str(entry.get("equipped_spell_id", chosen_id))
 		if not eq.is_empty():
 			chosen_id = eq
-		level = maxi(1, int(entry.get("spell_level", 1)))
+		level = maxi(1, int(entry.get("spell_level", level)))
 	if chosen_id.is_empty():
 		return null
 	var base_sp: SpellDefinition = spell_db.get(chosen_id, null)
@@ -431,7 +449,6 @@ func _resolve_unit_spell(def: CardDefinition, for_player: bool) -> SpellDefiniti
 func _give_curse_card_to_hand(target_is_player: bool, damage_per_turn: int = 2) -> void:
 	var hand: Array[CardInstance] = state.player_hand if target_is_player else state.enemy_hand
 	if hand.size() >= state.config.hand_limit:
-		## При переполнении руки проклятие сразу наносит урон, не сжигая карты игрока
 		_damage_hero(target_is_player, damage_per_turn)
 		run_death_reaper()
 		return
@@ -526,8 +543,8 @@ func play_creature(for_player: bool, hand_index: int, slot_index: int) -> bool:
 		if card.bound_spell == null and card.creature_def != null and card.creature_def.default_spell_id != "":
 			card.bound_spell = _resolve_unit_spell(card.creature_def, for_player)
 		card.spell_cooldown_left = 0
-		var has_rush_atk: bool = _has_prop(card, "rush_attack") or _has_prop(card, "charge")
-		card.actions_left = 1 if (has_rush_atk and not _is_unit_dormant(card)) else 0
+		var has_rush_atk: bool = _has_prop(card, "rush") or _has_prop(card, "rush_attack") or _has_prop(card, "charge")
+		card.actions_left = card.get_max_actions_per_turn() if (has_rush_atk and not _is_unit_dormant(card)) else 0
 		if _has_prop(card, "stealth"):
 			rt["is_stealthed"] = true
 			_sync_rt_to_instance(card, rt)
@@ -572,7 +589,7 @@ func _trigger_on_summon_abilities(unit: CardInstance, source_card: CardInstance,
 			state.set("enemy_locked_mana", int(_locked_mana[for_player]))
 		commands.append(VisualCommand.make(VisualCommand.Type.MANA_LOCKED_CHANGED, for_player, unit.instance_id, -1, slot_index, ov, "overload"))
 
-	## 2. Легендарка Жадности: снятие всех заблокированных кристаллов маны (unlock_mana)
+	## 2. Снятие всех заблокированных кристаллов маны (unlock_mana)
 	if _has_prop(source_card, "unlock_mana"):
 		var freed: int = int(_locked_mana.get(for_player, 0))
 		_locked_mana[for_player] = 0
@@ -588,7 +605,7 @@ func _trigger_on_summon_abilities(unit: CardInstance, source_card: CardInstance,
 			commands.append(VisualCommand.make(VisualCommand.Type.MANA_CHANGED, for_player, -1, -1, -1, state.player_mana if for_player else state.enemy_mana))
 		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, freed, "unlock_mana"))
 
-	## 3. Карта Бездомного: тратит 1 свободную ману сейчас ради +2 маны на следующем ходу (future_mana)
+	## 3. Инвестиция 1 свободной маны ради +2 маны на следующем ходу (future_mana)
 	if _has_prop(source_card, "future_mana"):
 		var cur_m: int = state.player_mana if for_player else state.enemy_mana
 		var invest: int = mini(1, cur_m)
@@ -603,7 +620,7 @@ func _trigger_on_summon_abilities(unit: CardInstance, source_card: CardInstance,
 
 	## 4. Жажда маны (Manathirst: X)
 	if _has_prop(source_card, "manathirst"):
-		var req_mana: int = maxi(1, _get_prop_value(source_card, "manathirst", 6))
+		var req_mana: int = maxi(1, _get_prop_value(source_card, "manathirst", 4))
 		var max_m: int = state.player_max_mana if for_player else state.enemy_max_mana
 		if max_m >= req_mana:
 			unit.current_attack += 2
@@ -691,7 +708,7 @@ func _trigger_on_summon_abilities(unit: CardInstance, source_card: CardInstance,
 			mirror.current_health = 2
 			mirror.max_health = 2
 			mirror.turns_on_board = 0
-			mirror.actions_left = 1 if (_has_prop(mirror, "rush_attack") or _has_prop(mirror, "charge")) else 0
+			mirror.actions_left = 1 if (_has_prop(mirror, "rush") or _has_prop(mirror, "rush_attack") or _has_prop(mirror, "charge")) else 0
 			board[free_slot] = mirror
 			commands.append(VisualCommand.make(VisualCommand.Type.CREATURE_SUMMONED, for_player, mirror.instance_id, target_enemy.instance_id, free_slot, 2, "mirror_copy"))
 
@@ -750,13 +767,13 @@ func cast_unit_spell(for_player: bool, caster_slot: int, target_id: int = -1) ->
 	var remaining_mana: int = state.player_mana if for_player else state.enemy_mana
 	commands.append(VisualCommand.make(VisualCommand.Type.MANA_CHANGED, for_player, -1, -1, -1, remaining_mana))
 
-	## Применение заклинания снимает маскировку с кастера
 	_break_stealth(caster, for_player)
 
 	caster.spell_cooldown_left = maxi(1, sp.cooldown_turns)
 	commands.append(VisualCommand.make(VisualCommand.Type.SPELL_CAST, for_player, caster.instance_id, target_id, caster_slot, power, sp.id))
 
-	var spell_poisonous: bool = _has_prop(caster, "poisonous")
+	var spell_poisonous: bool = _has_prop(caster, "poisonous") or _has_prop(caster, "spell_poisonous")
+	var spell_lifesteal: bool = caster.has_spell_lifesteal() or _has_prop(caster, "spell_lifesteal")
 
 	match sp.effect_type:
 		SpellDefinition.EffectType.DAMAGE:
@@ -766,11 +783,11 @@ func cast_unit_spell(for_player: bool, caster_slot: int, target_id: int = -1) ->
 				for opp_u in opp_board:
 					if opp_u != null and not _is_unit_dormant(opp_u):
 						total_dealt += _deal_damage_to_unit(caster, opp_u, power, for_player, true, spell_poisonous)
-				if total_dealt > 0 and caster.has_lifesteal():
+				if total_dealt > 0 and spell_lifesteal:
 					_heal_hero(for_player, total_dealt)
 			else:
 				var dealt: int = _apply_damage_to_target(caster, for_player, target_id, power, spell_poisonous)
-				if dealt > 0 and caster.has_lifesteal():
+				if dealt > 0 and spell_lifesteal:
 					_heal_hero(for_player, dealt)
 		SpellDefinition.EffectType.HEAL_LIFESTEAL:
 			var dealt_ls: int = _apply_damage_to_target(caster, for_player, target_id, power, spell_poisonous)
@@ -790,7 +807,6 @@ func cast_unit_spell(for_player: bool, caster_slot: int, target_id: int = -1) ->
 				ally.current_health += power
 				ally.max_health += power
 
-	## Особые заклинания школы Жадности и Зависти (по id заклинания)
 	if sp.id == "homeless_invest" or _has_prop(caster, "future_mana"):
 		_next_turn_bonus_mana[for_player] = int(_next_turn_bonus_mana.get(for_player, 0)) + maxi(1, power)
 		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, caster.instance_id, -1, caster_slot, power, "future_mana"))
@@ -817,7 +833,6 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 	if attacker == null or attacker.actions_left <= 0 or attacker.is_stunned or _is_unit_dormant(attacker) or attacker.current_attack <= 0:
 		return false
 
-	## Учитываются только активные неспящие провокаторы без маскировки
 	var has_taunt: bool = false
 	for u in opp_board:
 		if u != null and u.has_taunt() and not _is_unit_dormant(u) and not _is_unit_stealthed(u):
@@ -826,6 +841,9 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 
 	if target_slot < 0:
 		if has_taunt:
+			return false
+		## Натиск (rush) на 0-м ходу атакует только существ, Рывок (charge) — и героя
+		if attacker.turns_on_board == 0 and _has_prop(attacker, "rush") and not _has_prop(attacker, "charge") and not _has_prop(attacker, "rush_attack"):
 			return false
 		attacker.actions_left -= 1
 		_break_stealth(attacker, for_player)
@@ -868,7 +886,6 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 					if cleave_dealt > 0 and attacker.has_lifesteal():
 						_heal_hero(for_player, cleave_dealt)
 
-	## Ответный удар защитника (если у атакующего нет первого удара или защитник жив/обменивается ударом)
 	if dmg_to_attacker > 0:
 		var actual_to_atk: int = _deal_damage_to_unit(defender, attacker, dmg_to_attacker, not for_player, false, def_poison)
 		if actual_to_atk > 0 and defender.has_lifesteal():
@@ -895,12 +912,10 @@ func _deal_damage_to_unit(source: CardInstance, target: CardInstance, amount: in
 	if target_is_player != source_is_player:
 		_on_damage_to_enemy_units(source_is_player, actual)
 
-	## Яд (Poisonous): мгновенно добивает существо, получившее >= 1 фактического урона
 	if is_poisonous and target.current_health > 0:
 		target.current_health = 0
 		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, source_is_player, source.instance_id if source != null else -1, target.instance_id, -1, 0, "poisonous"))
 
-	## Проверка Почётной победы (Honorable Kill: ровно 0 HP) и Сверхурона (Overkill: < 0 HP)
 	if is_active_turn_action and source != null:
 		if target.current_health == 0 and _has_prop(source, "honorable_kill"):
 			source.spell_cooldown_left = 0
@@ -915,7 +930,6 @@ func _deal_damage_to_unit(source: CardInstance, target: CardInstance, amount: in
 			_damage_hero(not source_is_player, excess)
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, source_is_player, source.instance_id, -1, -1, excess, "overkill"))
 
-	## Триггеры выжившей цели: Бешенство (Frenzy), Усиление от ран (damage_grow) и Люцифер (lucifer_absorb)
 	if target.current_health > 0:
 		var t_rt: Dictionary = _get_rt(target)
 		if _has_prop(target, "frenzy") and not bool(t_rt.get("frenzy_used", false)):
@@ -974,7 +988,7 @@ func _on_dormant_awaken(unit: CardInstance, for_player: bool, slot_idx: int) -> 
 	unit.current_attack += 2
 	unit.current_health += 2
 	unit.max_health += 2
-	unit.actions_left = 1
+	unit.actions_left = unit.get_max_actions_per_turn()
 	commands.append(VisualCommand.make(VisualCommand.Type.UNIT_REBORN, for_player, unit.instance_id, -1, slot_idx, 2, "dormant_awaken"))
 	var opp_board: Array[CardInstance] = state.enemy_board if for_player else state.player_board
 	for opp_u in opp_board:
@@ -1058,7 +1072,7 @@ func _can_side_accumulate_env(for_player: bool) -> bool:
 
 
 ## ============================================================================
-## СМЕРТЬ СУЩЕСТВ, ВОЗРОЖДЕНИЕ ФЕНИКСА, ПРЕДСМЕРТНЫЕ ХРИПЫ И НАСЫЩЕНИЕ (INFUSE)
+## СМЕРТЬ СУЩЕСТВ, ПЕРЕРОЖДЕНИЕ, ПРЕДСМЕРТНЫЕ ХРИПЫ И НАСЫЩЕНИЕ (INFUSE)
 ## ============================================================================
 
 func run_death_reaper() -> void:
@@ -1073,7 +1087,6 @@ func run_death_reaper() -> void:
 				if u != null and u.current_health <= 0:
 					any_died = true
 
-					## Проверка легендарки возрождения Феникса (3/9 -> 5/5 -> 9/3)
 					if _has_prop(u, "phoenix_rebirth"):
 						var rt: Dictionary = _get_rt(u)
 						var stage: int = int(rt.get("rebirth_stage", 0))
@@ -1093,6 +1106,17 @@ func run_death_reaper() -> void:
 							commands.append(VisualCommand.make(VisualCommand.Type.UNIT_REBORN, side, u.instance_id, -1, i, stage, "phoenix_rebirth"))
 							continue
 
+					var u_rt: Dictionary = _get_rt(u)
+					if (u.has_reborn or _has_prop(u, "reborn")) and not bool(u_rt.get("reborn_used", false)):
+						u_rt["reborn_used"] = true
+						u.has_reborn = false
+						u.has_divine_shield = false
+						u.current_health = 1
+						u.actions_left = 0
+						_sync_rt_to_instance(u, u_rt)
+						commands.append(VisualCommand.make(VisualCommand.Type.UNIT_REBORN, side, u.instance_id, -1, i, 1, "reborn"))
+						continue
+
 					discard.append(u.creature_def)
 					board[i] = null
 					_unit_runtime.erase(u.instance_id)
@@ -1109,13 +1133,12 @@ func run_death_reaper() -> void:
 
 func _on_friendly_unit_died(owner_is_player: bool, dead_unit: CardInstance) -> void:
 	_friendly_deaths_total[owner_is_player] = int(_friendly_deaths_total.get(owner_is_player, 0)) + 1
-	## Насыщение (Infuse: X) для карт в руке владельца
 	var hand: Array[CardInstance] = state.player_hand if owner_is_player else state.enemy_hand
 	for card in hand:
 		if card == null:
 			continue
 		if _has_prop(card, "infuse"):
-			var req: int = maxi(1, _get_prop_value(card, "infuse", 3))
+			var req: int = maxi(1, _get_prop_value(card, "infuse", 2))
 			var rt: Dictionary = _get_rt(card)
 			var prog: int = int(rt.get("infuse_progress", 0))
 			if prog < req:
@@ -1136,12 +1159,10 @@ func _trigger_deathrattle(unit: CardInstance, owner_is_player: bool, slot_idx: i
 		return
 	var board: Array[CardInstance] = state.player_board if owner_is_player else state.enemy_board
 
-	## 1. Предсмертный хрип: добор карты (deathrattle_draw)
 	if _has_prop(unit, "deathrattle_draw"):
 		commands.append(VisualCommand.make(VisualCommand.Type.DEATHRATTLE_TRIGGERED, owner_is_player, unit.instance_id, -1, slot_idx, 1, "deathrattle_draw"))
 		draw_card(owner_is_player)
 
-	## 2. Жертвенный обряд (sacrifice_buff): передаёт свои статы союзнику при гибели
 	if _has_prop(unit, "sacrifice_buff"):
 		var bonus_atk: int = maxi(2, unit.current_attack)
 		var bonus_hp: int = maxi(2, unit.max_health)
@@ -1153,7 +1174,6 @@ func _trigger_deathrattle(unit: CardInstance, owner_is_player: bool, slot_idx: i
 				commands.append(VisualCommand.make(VisualCommand.Type.DEATHRATTLE_TRIGGERED, owner_is_player, unit.instance_id, ally.instance_id, slot_idx, bonus_atk, "sacrifice_buff"))
 				break
 
-	## 3. Усиление всего стола при смерти (death_buff_board)
 	if _has_prop(unit, "death_buff_board"):
 		var buff_val: int = maxi(1, _get_prop_value(unit, "death_buff_board", 1))
 		var buffed_any: bool = false
@@ -1215,17 +1235,21 @@ func _is_valid_spell_target(for_player: bool, sp: SpellDefinition, target_id: in
 			var enemy_unit: CardInstance = state.find_unit_by_id(target_id)
 			if enemy_unit == null or enemy_unit.owner_is_player == for_player:
 				return false
+			if _has_prop(enemy_unit, "elusive"):
+				return false
 			return not _is_unit_dormant(enemy_unit) and not _is_unit_stealthed(enemy_unit)
 		SpellDefinition.TargetType.ALLY_UNIT:
 			if target_id < 0:
 				return false
 			var ally_unit: CardInstance = state.find_unit_by_id(target_id)
-			return ally_unit != null and ally_unit.owner_is_player == for_player and not _is_unit_dormant(ally_unit)
+			if ally_unit == null or ally_unit.owner_is_player != for_player or _is_unit_dormant(ally_unit):
+				return false
+			return not _has_prop(ally_unit, "elusive")
 		SpellDefinition.TargetType.ANY_UNIT:
 			if target_id < 0:
 				return false
 			var any_unit: CardInstance = state.find_unit_by_id(target_id)
-			if any_unit == null or _is_unit_dormant(any_unit):
+			if any_unit == null or _is_unit_dormant(any_unit) or _has_prop(any_unit, "elusive"):
 				return false
 			if any_unit.owner_is_player != for_player and _is_unit_stealthed(any_unit):
 				return false
