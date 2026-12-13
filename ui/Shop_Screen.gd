@@ -112,18 +112,7 @@ func _format_def_short_tags(def: CardDefinition) -> String:
 	var tags: Array[String] = CardInspectPopup.collect_def_tags(def)
 	if tags.is_empty():
 		return tr("UI_NONE")
-	var badges: Array[String] = []
-	for raw in tags:
-		var base: String = raw.get_slice(":", 0)
-		var param: String = raw.get_slice(":", 1) if raw.contains(":") else ""
-		var key: String = BoardSlot.SHORT_TAG_KEYS.get(base, "")
-		if key == "":
-			continue
-		var txt: String = tr(key)
-		if txt.contains("%s"):
-			txt = txt % param
-		if not badges.has(txt):
-			badges.append(txt)
+	var badges: Array[String] = TraitRegistry.format_short_badges(tags)
 	return " ".join(badges) if not badges.is_empty() else tr("UI_NONE")
 
 

@@ -37,11 +37,18 @@ const TRAITS: Dictionary = {
 		"desc_key": "TAG_DESC_DEATHRATTLE_DRAW",
 		"param": 1
 	},
+	"death_buff": {
+		"short_key": "TAG_SHORT_DEATH_BUFF",
+		"card_key": "TAG_CARD_DEATH_BUFF",
+		"name_key": "TAG_DEATHRATTLE_DRAW",
+		"desc_key": "TAG_DESC_DEATH_BUFF",
+		"param": 1
+	},
 	"poisonous": {
-		"short_key": "TAG_SHORT_POISONOUS",
-		"card_key": "TAG_CARD_POISONOUS",
+		"short_key": "TAG_SHORT_POISON",
+		"card_key": "TAG_CARD_POISON",
 		"name_key": "TAG_POISONOUS",
-		"desc_key": "TAG_DESC_POISONOUS",
+		"desc_key": "TAG_DESC_POISON",
 		"param": 0
 	},
 	"spell_poisonous": {
@@ -52,17 +59,17 @@ const TRAITS: Dictionary = {
 		"param": 0
 	},
 	"rush": {
-		"short_key": "TAG_SHORT_RUSH",
-		"card_key": "TAG_CARD_RUSH",
+		"short_key": "TAG_SHORT_RUSH_ATK",
+		"card_key": "TAG_CARD_RUSH_ATK",
 		"name_key": "TAG_RUSH",
-		"desc_key": "TAG_DESC_RUSH",
+		"desc_key": "TAG_DESC_RUSH_ATK",
 		"param": 0
 	},
 	"rush_attack": {
-		"short_key": "TAG_SHORT_RUSH",
-		"card_key": "TAG_CARD_RUSH",
+		"short_key": "TAG_SHORT_RUSH_ATK",
+		"card_key": "TAG_CARD_RUSH_ATK",
 		"name_key": "TAG_RUSH",
-		"desc_key": "TAG_DESC_RUSH",
+		"desc_key": "TAG_DESC_RUSH_ATK",
 		"param": 0
 	},
 	"charge": {
@@ -73,24 +80,24 @@ const TRAITS: Dictionary = {
 		"param": 0
 	},
 	"spell_rush": {
-		"short_key": "TAG_SHORT_SPELL_RUSH",
-		"card_key": "TAG_CARD_SPELL_RUSH",
+		"short_key": "TAG_SHORT_RUSH_SPELL",
+		"card_key": "TAG_CARD_RUSH_SPELL",
 		"name_key": "TAG_SPELL_RUSH",
-		"desc_key": "TAG_DESC_SPELL_RUSH",
+		"desc_key": "TAG_DESC_RUSH_SPELL",
 		"param": 0
 	},
 	"rush_spell": {
-		"short_key": "TAG_SHORT_SPELL_RUSH",
-		"card_key": "TAG_CARD_SPELL_RUSH",
+		"short_key": "TAG_SHORT_RUSH_SPELL",
+		"card_key": "TAG_CARD_RUSH_SPELL",
 		"name_key": "TAG_SPELL_RUSH",
-		"desc_key": "TAG_DESC_SPELL_RUSH",
+		"desc_key": "TAG_DESC_RUSH_SPELL",
 		"param": 0
 	},
 	"quickcast": {
-		"short_key": "TAG_SHORT_SPELL_RUSH",
-		"card_key": "TAG_CARD_SPELL_RUSH",
+		"short_key": "TAG_SHORT_RUSH_SPELL",
+		"card_key": "TAG_CARD_RUSH_SPELL",
 		"name_key": "TAG_SPELL_RUSH",
-		"desc_key": "TAG_DESC_SPELL_RUSH",
+		"desc_key": "TAG_DESC_RUSH_SPELL",
 		"param": 0
 	},
 	"windfury": {
@@ -115,10 +122,10 @@ const TRAITS: Dictionary = {
 		"param": 0
 	},
 	"phoenix_rebirth": {
-		"short_key": "TAG_SHORT_REBORN",
-		"card_key": "TAG_CARD_REBORN",
+		"short_key": "TAG_SHORT_PHOENIX",
+		"card_key": "TAG_CARD_PHOENIX",
 		"name_key": "TAG_REBORN",
-		"desc_key": "TAG_DESC_REBORN",
+		"desc_key": "TAG_DESC_PHOENIX",
 		"param": 0
 	},
 	"elusive": {
@@ -134,6 +141,20 @@ const TRAITS: Dictionary = {
 		"name_key": "TAG_CLEAVE",
 		"desc_key": "TAG_DESC_CLEAVE",
 		"param": 0
+	},
+	"adj_buff": {
+		"short_key": "TAG_SHORT_ADJ_BUFF",
+		"card_key": "TAG_CARD_ADJ_BUFF",
+		"name_key": "TAG_CLEAVE",
+		"desc_key": "TAG_DESC_ADJ_BUFF",
+		"param": 1
+	},
+	"enrage": {
+		"short_key": "TAG_SHORT_ENRAGE",
+		"card_key": "TAG_CARD_ENRAGE",
+		"name_key": "TAG_FRENZY",
+		"desc_key": "TAG_DESC_ENRAGE",
+		"param": 1
 	},
 	"frenzy": {
 		"short_key": "TAG_SHORT_FRENZY",
@@ -157,13 +178,13 @@ const TRAITS: Dictionary = {
 		"param": 0
 	},
 	"honorable_kill": {
-		"short_key": "TAG_SHORT_HONORABLE_KILL",
-		"card_key": "TAG_CARD_HONORABLE_KILL",
+		"short_key": "TAG_SHORT_HONORABLE",
+		"card_key": "TAG_CARD_HONORABLE",
 		"name_key": "TAG_HONORABLE_KILL",
-		"desc_key": "TAG_DESC_HONORABLE_KILL",
+		"desc_key": "TAG_DESC_HONORABLE",
 		"param": 1
 	},
-	"dormant_2": {
+	"dormant": {
 		"short_key": "TAG_SHORT_DORMANT",
 		"card_key": "TAG_CARD_DORMANT",
 		"name_key": "TAG_DORMANT",
@@ -184,21 +205,35 @@ const TRAITS: Dictionary = {
 		"desc_key": "TAG_DESC_FINALE",
 		"param": 1
 	},
-	"overload_1": {
+	"overload": {
 		"short_key": "TAG_SHORT_OVERLOAD",
 		"card_key": "TAG_CARD_OVERLOAD",
 		"name_key": "TAG_OVERLOAD",
 		"desc_key": "TAG_DESC_OVERLOAD",
 		"param": 1
 	},
-	"manathirst_4": {
+	"unlock_mana": {
+		"short_key": "TAG_SHORT_UNLOCK_MANA",
+		"card_key": "TAG_CARD_UNLOCK_MANA",
+		"name_key": "TAG_OVERLOAD",
+		"desc_key": "TAG_DESC_UNLOCK_MANA",
+		"param": 0
+	},
+	"invest": {
+		"short_key": "TAG_SHORT_INVEST",
+		"card_key": "TAG_CARD_INVEST",
+		"name_key": "TAG_MANATHIRST",
+		"desc_key": "TAG_DESC_INVEST",
+		"param": 1
+	},
+	"manathirst": {
 		"short_key": "TAG_SHORT_MANATHIRST",
 		"card_key": "TAG_CARD_MANATHIRST",
 		"name_key": "TAG_MANATHIRST",
 		"desc_key": "TAG_DESC_MANATHIRST",
 		"param": 4
 	},
-	"infuse_2": {
+	"infuse": {
 		"short_key": "TAG_SHORT_INFUSE",
 		"card_key": "TAG_CARD_INFUSE",
 		"name_key": "TAG_INFUSE",
@@ -213,48 +248,83 @@ const TRAITS: Dictionary = {
 		"param": 1
 	},
 	"magnetic": {
-		"short_key": "TAG_SHORT_MAGNETIC",
-		"card_key": "TAG_CARD_MAGNETIC",
+		"short_key": "TAG_SHORT_ABSORB",
+		"card_key": "TAG_CARD_ABSORB",
 		"name_key": "TAG_MAGNETIC",
 		"desc_key": "TAG_DESC_ABSORB",
 		"param": 1
 	},
-	"gluttony_absorb": {
-		"short_key": "TAG_SHORT_MAGNETIC",
-		"card_key": "TAG_CARD_MAGNETIC",
+	"absorb": {
+		"short_key": "TAG_SHORT_ABSORB",
+		"card_key": "TAG_CARD_ABSORB",
 		"name_key": "TAG_MAGNETIC",
 		"desc_key": "TAG_DESC_ABSORB",
 		"param": 1
 	},
-	"lucifer_absorb": {
-		"short_key": "TAG_SHORT_MAGNETIC",
-		"card_key": "TAG_CARD_MAGNETIC",
+	"stat_swap": {
+		"short_key": "TAG_SHORT_STAT_SWAP",
+		"card_key": "TAG_CARD_STAT_SWAP",
 		"name_key": "TAG_MAGNETIC",
-		"desc_key": "TAG_DESC_ABSORB",
-		"param": 1
+		"desc_key": "TAG_DESC_STAT_SWAP",
+		"param": 0
+	},
+	"mirror": {
+		"short_key": "TAG_SHORT_MIRROR",
+		"card_key": "TAG_CARD_MIRROR",
+		"name_key": "TAG_MAGNETIC",
+		"desc_key": "TAG_DESC_MIRROR",
+		"param": 0
+	},
+	"sacrifice": {
+		"short_key": "TAG_SHORT_SACRIFICE",
+		"card_key": "TAG_CARD_SACRIFICE",
+		"name_key": "TAG_INFUSE",
+		"desc_key": "TAG_DESC_SACRIFICE",
+		"param": 0
+	},
+	"devour": {
+		"short_key": "TAG_SHORT_DEVOUR",
+		"card_key": "TAG_CARD_DEVOUR",
+		"name_key": "TAG_INFUSE",
+		"desc_key": "TAG_DESC_DEVOUR",
+		"param": 0
+	},
+	"lucifer_pride": {
+		"short_key": "TAG_SHORT_LUCIFER",
+		"card_key": "TAG_CARD_LUCIFER",
+		"name_key": "TAG_CORRUPT",
+		"desc_key": "TAG_DESC_LUCIFER",
+		"param": 0
+	},
+	"fire_mage_charge": {
+		"short_key": "TAG_SHORT_FIRE_MAGE",
+		"card_key": "TAG_CARD_FIRE_MAGE",
+		"name_key": "TAG_SPELL_RUSH",
+		"desc_key": "TAG_DESC_FIRE_MAGE",
+		"param": 0
 	},
 	"abyssal_curse": {
 		"short_key": "TAG_SHORT_CURSE",
 		"card_key": "TAG_CARD_CURSE",
-		"name_key": "TAG_CURSE",
+		"name_key": "TAG_CORRUPT",
 		"desc_key": "TAG_DESC_CURSE",
 		"param": 2
 	},
-	"abyssal_curse_token": {
-		"short_key": "TAG_SHORT_CURSE",
-		"card_key": "TAG_CARD_CURSE",
-		"name_key": "TAG_CURSE",
-		"desc_key": "TAG_DESC_CURSE",
-		"param": 2
+	"cast_when_drawn": {
+		"short_key": "TAG_SHORT_TRAP",
+		"card_key": "TAG_CARD_TRAP",
+		"name_key": "TAG_DEATHRATTLE_DRAW",
+		"desc_key": "TAG_DESC_TRAP",
+		"param": 0
 	}
 }
 
 
 static func get_trait_info(trait_id: String) -> Dictionary:
-	var clean_id: String = trait_id.replace(":", "_")
-	if TRAITS.has(clean_id):
-		return TRAITS[clean_id]
-	var base_prefix: String = _extract_prefix(clean_id)
+	var normalized: String = _normalize_id(trait_id)
+	if TRAITS.has(normalized):
+		return TRAITS[normalized]
+	var base_prefix: String = _extract_prefix(normalized)
 	if TRAITS.has(base_prefix):
 		return TRAITS[base_prefix]
 	for key in TRAITS.keys():
@@ -285,17 +355,20 @@ static func get_desc_key(trait_id: String) -> String:
 
 
 static func get_trait_param(trait_id: String) -> int:
-	var normalized: String = trait_id.replace(":", "_")
-	var parts: PackedStringArray = normalized.split("_")
+	if trait_id.contains(":"):
+		var colon_val: String = trait_id.get_slice(":", 1)
+		if colon_val.is_valid_int():
+			return int(colon_val)
+	var parts: PackedStringArray = trait_id.split("_")
 	if parts.size() >= 2 and parts[parts.size() - 1].is_valid_int():
 		return int(parts[parts.size() - 1])
-	var info: Dictionary = get_trait_info(normalized)
+	var info: Dictionary = get_trait_info(trait_id)
 	return int(info.get("param", 0))
 
 
 static func has_family(tags: Array[String], family_prefix: String) -> bool:
 	for t in tags:
-		var norm: String = t.replace(":", "_")
+		var norm: String = _normalize_id(t)
 		if norm == family_prefix or norm.begins_with(family_prefix + "_"):
 			return true
 	return false
@@ -303,140 +376,112 @@ static func has_family(tags: Array[String], family_prefix: String) -> bool:
 
 static func get_family_param(tags: Array[String], family_prefix: String) -> int:
 	for t in tags:
-		var norm: String = t.replace(":", "_")
+		var norm: String = _normalize_id(t)
 		if norm == family_prefix or norm.begins_with(family_prefix + "_"):
-			return get_trait_param(norm)
+			return get_trait_param(t)
 	return 0
+
+
+static func collect_def_tags(def: CardDefinition) -> Array[String]:
+	var result: Array[String] = []
+	if def == null:
+		return result
+	for raw in def.tags:
+		var t: String = str(raw).strip_edges()
+		if t != "" and not result.has(t):
+			result.append(t)
+	return result
 
 
 static func collect_unit_tags(inst: CardInstance) -> Array[String]:
 	var result: Array[String] = []
 	if inst == null:
 		return result
-
 	if inst.creature_def != null:
-		for raw_t in inst.creature_def.tags:
-			var t: String = str(raw_t)
-			if t == "divine_shield" and not inst.has_divine_shield:
-				continue
-			if t == "stealth" and "has_stealth" in inst and not bool(inst.get("has_stealth")):
-				continue
-			if not result.has(t):
+		for raw in inst.creature_def.tags:
+			var t: String = str(raw).strip_edges()
+			if t != "" and not result.has(t):
 				result.append(t)
-
-	if "active_tags" in inst:
-		var dyn_tags: Variant = inst.get("active_tags")
-		if dyn_tags is Array:
-			for raw_d in dyn_tags:
-				var dt: String = str(raw_d)
-				if dt == "divine_shield" and not inst.has_divine_shield:
-					continue
-				if dt == "stealth" and "has_stealth" in inst and not bool(inst.get("has_stealth")):
-					continue
-				if not result.has(dt):
-					result.append(dt)
-
 	if inst.has_divine_shield and not result.has("divine_shield"):
 		result.append("divine_shield")
-
-	if "has_stealth" in inst and bool(inst.get("has_stealth")) and not result.has("stealth"):
+	if inst.has_taunt and not result.has("taunt"):
+		result.append("taunt")
+	if inst.has_lifesteal and not result.has("lifesteal"):
+		result.append("lifesteal")
+	if inst.has_stealth and not result.has("stealth"):
 		result.append("stealth")
-
-	if "runtime_meta" in inst:
-		var meta: Variant = inst.get("runtime_meta")
-		if meta is Dictionary and bool((meta as Dictionary).get("is_curse", false)):
-			if not result.has("abyssal_curse"):
-				result.append("abyssal_curse")
-
+	var dormant_left: int = int(inst.get("dormant_turns_left"))
+	if dormant_left > 0 and not has_family(result, "dormant"):
+		result.append("dormant_%d" % dormant_left)
 	return result
 
 
-static func format_card_trait_lines(tags: Array[String], inst: CardInstance = null) -> Array[String]:
-	var lines: Array[String] = []
-	var infuse_prog: int = int(inst.get("infuse_progress")) if (inst != null and "infuse_progress" in inst) else 0
-	var dormant_left: int = int(inst.get("dormant_turns_left")) if (inst != null and "dormant_turns_left" in inst) else 0
-
-	for t in tags:
-		var ck: String = get_card_key(t)
-		var param: int = get_trait_param(t)
-		var base: String = _extract_prefix(t.replace(":", "_"))
-		var param_str: String = str(param)
-		if base == "infuse" and param > 0:
-			param_str = "%d/%d" % [infuse_prog, param]
-		elif base == "dormant" and dormant_left > 0:
-			param_str = str(dormant_left)
-
-		var line: String = ""
-		if ck != "":
-			var translated: String = TranslationServer.translate(ck)
-			if translated != ck:
-				line = _apply_param_placeholders(translated, param_str)
-		if line == "":
-			var dk: String = get_desc_key(t)
-			if dk != "":
-				var desc_tr: String = TranslationServer.translate(dk)
-				if desc_tr != dk:
-					line = _apply_param_placeholders(desc_tr, param_str)
-		if line == "":
-			line = t
-		if not lines.has(line):
-			lines.append(line)
-	return lines
-
-
-static func format_slot_badges(tags: Array[String], inst: CardInstance = null) -> Array[String]:
-	var badges: Array[String] = []
-	var infuse_prog: int = int(inst.get("infuse_progress")) if (inst != null and "infuse_progress" in inst) else 0
-	var dormant_left: int = int(inst.get("dormant_turns_left")) if (inst != null and "dormant_turns_left" in inst) else 0
-
+static func format_short_badges(tags: Array[String], inst: CardInstance = null) -> Array[String]:
+	var result: Array[String] = []
 	for t in tags:
 		var sk: String = get_short_key(t)
-		var param: int = get_trait_param(t)
-		var base: String = _extract_prefix(t.replace(":", "_"))
-		var param_str: String = str(param)
-		if base == "infuse" and param > 0:
-			param_str = "%d/%d" % [infuse_prog, param]
-		elif base == "dormant" and dormant_left > 0:
-			param_str = str(dormant_left)
-
-		var badge: String = ""
-		if sk != "":
-			var translated: String = TranslationServer.translate(sk)
-			if translated != sk:
-				badge = _apply_param_placeholders(translated, param_str)
-		if badge == "":
-			badge = t
-		if not badges.has(badge):
-			badges.append(badge)
-	return badges
+		var txt: String = _translate_with_param(sk, t, inst)
+		if txt == "":
+			txt = _translate_with_param(get_name_key(t), t, inst)
+		if txt != "" and not result.has(txt):
+			result.append(txt)
+	return result
 
 
-static func format_short_badges(tags: Array[String]) -> Array[String]:
-	return format_slot_badges(tags, null)
+static func format_card_trait_lines(inst: CardInstance) -> Array[String]:
+	var result: Array[String] = []
+	if inst == null:
+		return result
+	var tags: Array[String] = collect_unit_tags(inst)
+	for t in tags:
+		var ck: String = get_card_key(t)
+		var txt: String = _translate_with_param(ck, t, inst)
+		if txt == "":
+			txt = _translate_with_param(get_name_key(t), t, inst)
+		if txt != "" and not result.has(txt):
+			result.append(txt)
+	return result
 
 
 static func format_full_descriptions(tags: Array[String]) -> Array[String]:
 	var result: Array[String] = []
 	for t in tags:
 		var dk: String = get_desc_key(t)
-		var param_str: String = str(get_trait_param(t))
-		if dk != "":
-			var translated: String = TranslationServer.translate(dk)
-			if translated != dk:
-				result.append(_apply_param_placeholders(translated, param_str))
-			else:
-				result.append(t)
-		else:
-			result.append(t)
+		var txt: String = _translate_with_param(dk, t, null)
+		if txt == "":
+			txt = _translate_with_param(get_card_key(t), t, null)
+		if txt == "":
+			txt = _translate_with_param(get_name_key(t), t, null)
+		if txt != "" and not result.has(txt):
+			result.append(txt)
 	return result
 
 
-static func _apply_param_placeholders(template: String, param_str: String) -> String:
-	var out: String = template
-	while out.contains("%s"):
-		var pos: int = out.find("%s")
-		out = out.substr(0, pos) + param_str + out.substr(pos + 2)
-	return out
+static func _translate_with_param(key: String, trait_id: String, inst: CardInstance) -> String:
+	if key == "":
+		return ""
+	var translated: String = TranslationServer.translate(key)
+	if translated == "" or translated == key:
+		return ""
+	if translated.contains("%s"):
+		var param_val: int = get_trait_param(trait_id)
+		var param_str: String = str(param_val)
+		var base: String = _extract_prefix(_normalize_id(trait_id))
+		if inst != null and base == "infuse" and param_val > 0:
+			var prog: int = int(inst.get("infuse_progress"))
+			param_str = "%d/%d" % [prog, param_val]
+		elif inst != null and base == "dormant":
+			var rem: int = int(inst.get("dormant_turns_left"))
+			if rem > 0:
+				param_str = str(rem)
+		return translated % param_str
+	return translated
+
+
+static func _normalize_id(trait_id: String) -> String:
+	if trait_id.contains(":"):
+		return trait_id.get_slice(":", 0).strip_edges()
+	return trait_id.strip_edges()
 
 
 static func _extract_prefix(trait_id: String) -> String:

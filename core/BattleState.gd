@@ -53,21 +53,28 @@ func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy
 	player_max_hp = config.player_start_hp
 	player_mana = 0
 	player_max_mana = 0
-	player_locked_mana = 0
-	player_next_turn_locked_mana = 0
 
 	enemy_hp = p_enemy_hp
 	enemy_max_hp = p_enemy_hp
 	enemy_mana = 0
 	enemy_max_mana = 0
-	enemy_locked_mana = 0
-	enemy_next_turn_locked_mana = 0
-
-	cards_played_this_turn = 0
-	spells_cast_this_turn = 0
 
 	player_deck = p_player_deck.duplicate()
 	enemy_deck = p_enemy_deck.duplicate()
+
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in range(player_deck.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: CardDefinition = player_deck[i]
+		player_deck[i] = player_deck[j]
+		player_deck[j] = tmp
+	for i in range(enemy_deck.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: CardDefinition = enemy_deck[i]
+		enemy_deck[i] = enemy_deck[j]
+		enemy_deck[j] = tmp
+
 	player_discard.clear()
 	enemy_discard.clear()
 	player_hand.clear()
