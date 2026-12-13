@@ -368,3 +368,6 @@ PLURAL_KILLS,PLURAL_KILLS,"%d убийство","%d kill","%d élimination"
 PLURAL_DAMAGE,PLURAL_DAMAGE,"%d урона","%d damage","%d dégâts"
 ,,"%d урона","%d damage","%d dégâts"
 ,,"%d урона",,
+UI_BOSS_VIEW_HEADER,,Босс: %s,Boss: %s,Boss : %s
+UI_PILE_PLAYER_PAIR,,Твоя колода: %d | Сброс: %d,Your Deck: %d | Discard: %d,Votre deck : %d | Défausse : %d
+UI_PILE_BOSS_PAIR,,Колода Босса: %d | Сброс: %d,Boss Deck: %d | Discard: %d,Deck du Boss : %d | Défausse : %d

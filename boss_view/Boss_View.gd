@@ -129,7 +129,11 @@ func set_boss(boss: BossDefinition) -> void:
 	if title_label == null:
 		return
 	if current_boss != null and current_boss.name_key != "":
-		title_label.text = tr("UI_BOSS_VIEW_HEADER") % tr(current_boss.name_key)
+		var hdr_fmt: String = tr("UI_BOSS_VIEW_HEADER")
+		if hdr_fmt.contains("%s"):
+			title_label.text = hdr_fmt % tr(current_boss.name_key)
+		else:
+			title_label.text = "%s — %s" % [tr("UI_BOSS_TITLE"), tr(current_boss.name_key)]
 	else:
 		title_label.text = tr("UI_BOSS_TITLE")
 

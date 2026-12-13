@@ -200,32 +200,27 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	var school: CardDefinition.School = card.creature_def.school
 	_body_style.bg_color = SCHOOL_COLORS.get(school, SCHOOL_COLORS[CardDefinition.School.NONE])
 
+	var unit_name: String = tr(card.creature_def.name_key)
 	_mana_label.text = str(card.current_mana_cost)
-	_name_label.text = tr(card.creature_def.name_key)
+	_name_label.text = unit_name
 	_school_label.text = tr(SCHOOL_KEYS.get(school, "SCHOOL_NONE"))
 
-	var tags: Array[String] = TraitRegistry.collect_unit_tags(card)
-	var trait_lines: Array[String] = TraitRegistry.format_card_trait_lines(card)
-	if trait_lines.is_empty():
-		_traits_label.text = tr("UI_CARD_NO_TRAITS")
-		_traits_label.modulate = Color(0.70, 0.82, 0.88, 0.72)
-	else:
-		_traits_label.text = "\n".join(trait_lines)
-		_traits_label.modulate = Color(1.0, 0.92, 0.55, 1.0)
-	_traits_label.visible = true
+	var tags: Array[String] = _collect_card_tags(card)
+	var badges: Array[String] = _format_hand_badges(tags, card)
+	_traits_label.text = " ".join(badges)
+	_traits_label.visible = not badges.is_empty()
 
-	var full_descs: Array[String] = TraitRegistry.format_full_descriptions(tags)
-	tooltip_text = "\n".join(full_descs)
-
+	var spell_line: String = ""
 	if card.bound_spell != null:
 		var has_quick: bool = TraitRegistry.has_family(tags, "spell_rush") or TraitRegistry.has_family(tags, "rush_spell") or TraitRegistry.has_family(tags, "quickcast")
 		var spell_key: String = "UI_CARD_SPELL_LINE" if has_quick else "UI_CARD_SPELL_LOCKED"
-		var spell_tmpl: String = tr(spell_key)
-		var sp_name: String = tr(card.bound_spell.name_key)
-		if spell_tmpl.count("%") >= 2:
-			_spell_label.text = spell_tmpl % [sp_name, card.bound_spell.mana_cost]
+		var spell_fmt: String = tr(spell_key)
+		var spell_name: String = tr(card.bound_spell.name_key)
+		if spell_fmt.count("%") == 2:
+			spell_line = spell_fmt % [spell_name, card.bound_spell.mana_cost]
 		else:
-			_spell_label.text = "+ %s (%d)" % [sp_name, card.bound_spell.mana_cost]
+			spell_line = "%s (%d)" % [spell_name, card.bound_spell.mana_cost]
+		_spell_label.text = spell_line
 		_spell_label.visible = true
 	else:
 		_spell_label.text = ""
@@ -234,7 +229,62 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	_atk_label.text = str(card.current_attack)
 	_hp_label.text = str(card.current_health)
 
+	var tip_lines: Array[String] = [unit_name]
+	var full_descs: Array[String] = TraitRegistry.format_full_descriptions(tags)
+	for desc in full_descs:
+		tip_lines.append("• " + desc)
+	if spell_line != "":
+		tip_lines.append(spell_line)
+	tooltip_text = "\n".join(tip_lines)
+
 	_apply_card_frame(tags)
+
+
+func _collect_card_tags(inst: CardInstance) -> Array[String]:
+	var result: Array[String] = []
+	if inst == null:
+		return result
+	if inst.creature_def != null:
+		for t in inst.creature_def.tags:
+			var ts: String = str(t)
+			if ts != "" and not result.has(ts):
+				result.append(ts)
+	var raw_active: Variant = inst.get("active_tags")
+	if raw_active is Array:
+		for t in raw_active:
+			var ts: String = str(t)
+			if ts != "" and not result.has(ts):
+				result.append(ts)
+	return result
+
+
+func _format_hand_badges(tags: Array[String], inst: CardInstance) -> Array[String]:
+	var badges: Array[String] = []
+	var infuse_prog: int = _get_int_prop(inst, "infuse_progress", 0)
+	for raw in tags:
+		var base: String = raw.get_slice(":", 0)
+		var param_str: String = raw.get_slice(":", 1) if raw.contains(":") else ""
+		if param_str == "":
+			var num_param: int = TraitRegistry.get_trait_param(raw)
+			if num_param > 0:
+				param_str = str(num_param)
+		if (base == "infuse" or base.begins_with("infuse_")) and param_str != "":
+			param_str = "%d/%s" % [infuse_prog, param_str]
+
+		var key: String = TraitRegistry.get_short_key(raw)
+		if key == "":
+			continue
+		var txt: String = tr(key)
+		if txt == key:
+			var fallback_name_key: String = TraitRegistry.get_name_key(raw)
+			txt = tr(fallback_name_key) if fallback_name_key != "" else raw
+		if txt.contains("%s") and param_str != "":
+			txt = txt % param_str
+		elif txt.contains("%d") and param_str.is_valid_int():
+			txt = txt % int(param_str)
+		if not badges.has(txt):
+			badges.append(txt)
+	return badges
 
 
 func _apply_card_frame(tags: Array[String]) -> void:
@@ -244,10 +294,12 @@ func _apply_card_frame(tags: Array[String]) -> void:
 		_panel_style.border_color = Color(1.0, 0.85, 0.25, 1.0)
 		_panel_style.set_border_width_all(3)
 		return
+	var corrupt_val: int = _get_int_prop(card, "corrupt_count", 0)
+	var infuse_val: int = _get_int_prop(card, "infuse_progress", 0)
 	if TraitRegistry.has_family(tags, "abyssal_curse"):
 		_panel_style.border_color = Color(0.88, 0.22, 0.48, 1.0)
 		_panel_style.set_border_width_all(3)
-	elif int(card.get("corrupt_count")) > 0 or int(card.get("infuse_progress")) > 0:
+	elif corrupt_val > 0 or infuse_val > 0:
 		_panel_style.border_color = Color(0.35, 0.95, 0.65, 1.0)
 		_panel_style.set_border_width_all(3)
 	else:
@@ -261,7 +313,7 @@ func set_selected(selected: bool) -> void:
 	offset_transform_visual_only = false
 	offset_transform_position = Vector2(0.0, -22.0) if selected else Vector2.ZERO
 	if card != null:
-		_apply_card_frame(TraitRegistry.collect_unit_tags(card))
+		_apply_card_frame(_collect_card_tags(card))
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -285,3 +337,12 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		"hand_index": hand_index,
 		"card": card
 	}
+
+
+func _get_int_prop(obj: Object, prop_name: String, default_val: int = 0) -> int:
+	if obj == null:
+		return default_val
+	var raw: Variant = obj.get(prop_name)
+	if raw == null:
+		return default_val
+	return int(raw)

@@ -341,10 +341,11 @@ func refresh_all() -> void:
 	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % st.enemy_hp
 	hand_count_label.text = tr("UI_BATTLE_HAND") % [st.player_hand.size(), st.config.hand_limit]
 
-	_deck_info_label.text = "%s\n%s" % [
-		tr("UI_PILE_PLAYER_PAIR") % [st.player_deck.size(), st.player_discard.size()],
-		tr("UI_PILE_BOSS_PAIR") % [st.enemy_deck.size(), st.enemy_discard.size()]
-	]
+	var player_pile_fmt: String = tr("UI_PILE_PLAYER_PAIR")
+	var player_pile_str: String = (player_pile_fmt % [st.player_deck.size(), st.player_discard.size()]) if player_pile_fmt.count("%") == 2 else ("%s: %d | %d" % [tr("UI_PILE_PLAYER_DECK"), st.player_deck.size(), st.player_discard.size()])
+	var boss_pile_fmt: String = tr("UI_PILE_BOSS_PAIR")
+	var boss_pile_str: String = (boss_pile_fmt % [st.enemy_deck.size(), st.enemy_discard.size()]) if boss_pile_fmt.count("%") == 2 else ("%s: %d | %d" % [tr("UI_PILE_ENEMY_DECK"), st.enemy_deck.size(), st.enemy_discard.size()])
+	_deck_info_label.text = "%s\n%s" % [player_pile_str, boss_pile_str]
 
 	_refresh_altar(st)
 
