@@ -222,7 +222,7 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	_name_label.text = unit_name
 	_school_label.text = tr(SCHOOL_KEYS.get(school, "SCHOOL_NONE"))
 
-	var tags: Array[String] = _collect_card_tags(card)
+	var tags: Array[String] = TraitRegistry.collect_unit_tags(card)
 	var trait_lines: Array[String] = TraitRegistry.format_card_trait_lines(card)
 	if trait_lines.is_empty():
 		_traits_label.text = ""
@@ -252,9 +252,9 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	_hp_label.text = str(card.current_health)
 
 	var tip_lines: Array[String] = [unit_name]
-	var full_descs: Array[String] = TraitRegistry.format_full_descriptions(tags)
-	for desc in full_descs:
-		tip_lines.append("• " + desc)
+	var tooltip_traits: Array[String] = TraitRegistry.format_tooltip_lines(tags, card)
+	for line in tooltip_traits:
+		tip_lines.append("• " + line)
 	if spell_tip_line != "":
 		tip_lines.append(spell_tip_line)
 	tooltip_text = "\n".join(tip_lines)
@@ -268,24 +268,6 @@ func _format_compact_spell(spell_name: String, mana_cost: int) -> String:
 	if compact_fmt.count("%") == 2:
 		return "✦ " + (compact_fmt % [spell_name, mana_cost])
 	return "✦ %s (%d)" % [spell_name, mana_cost]
-
-
-func _collect_card_tags(inst: CardInstance) -> Array[String]:
-	var result: Array[String] = []
-	if inst == null:
-		return result
-	if inst.creature_def != null:
-		for t in inst.creature_def.tags:
-			var ts: String = str(t)
-			if ts != "" and not result.has(ts):
-				result.append(ts)
-	var raw_active: Variant = inst.get("active_tags")
-	if raw_active is Array:
-		for t in raw_active:
-			var ts: String = str(t)
-			if ts != "" and not result.has(ts):
-				result.append(ts)
-	return result
 
 
 func _apply_card_frame(tags: Array[String]) -> void:
@@ -314,7 +296,7 @@ func set_selected(selected: bool) -> void:
 	offset_transform_visual_only = false
 	offset_transform_position = Vector2(0.0, -22.0) if selected else Vector2.ZERO
 	if card != null:
-		_apply_card_frame(_collect_card_tags(card))
+		_apply_card_frame(TraitRegistry.collect_unit_tags(card))
 
 
 func _gui_input(event: InputEvent) -> void:

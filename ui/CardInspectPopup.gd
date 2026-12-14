@@ -10,40 +10,6 @@ const SCHOOL_KEYS: Dictionary = {
 	CardDefinition.School.GLUTTONY: "SCHOOL_GLUTTONY"
 }
 
-const TAG_DESC_KEYS: Dictionary = {
-	"taunt": "TAG_DESC_TAUNT",
-	"divine_shield": "TAG_DESC_DIVINE_SHIELD",
-	"lifesteal": "TAG_DESC_LIFESTEAL",
-	"spell_lifesteal": "TAG_DESC_SPELL_LIFESTEAL",
-	"deathrattle_draw": "TAG_DESC_DEATHRATTLE_DRAW",
-	"poisonous": "TAG_DESC_POISONOUS",
-	"spell_poisonous": "TAG_DESC_SPELL_POISONOUS",
-	"rush": "TAG_DESC_RUSH",
-	"rush_attack": "TAG_DESC_RUSH",
-	"charge": "TAG_DESC_CHARGE",
-	"rush_spell": "TAG_DESC_SPELL_RUSH",
-	"spell_rush": "TAG_DESC_SPELL_RUSH",
-	"quickcast": "TAG_DESC_SPELL_RUSH",
-	"windfury": "TAG_DESC_WINDFURY",
-	"stealth": "TAG_DESC_STEALTH",
-	"reborn": "TAG_DESC_REBORN",
-	"elusive": "TAG_DESC_ELUSIVE",
-	"cleave": "TAG_DESC_CLEAVE",
-	"frenzy": "TAG_DESC_FRENZY",
-	"overheal": "TAG_DESC_OVERHEAL",
-	"overkill": "TAG_DESC_OVERKILL",
-	"honorable_kill": "TAG_DESC_HONORABLE_KILL",
-	"dormant": "TAG_DESC_DORMANT",
-	"combo": "TAG_DESC_COMBO",
-	"finale": "TAG_DESC_FINALE",
-	"overload": "TAG_DESC_OVERLOAD",
-	"manathirst": "TAG_DESC_MANATHIRST",
-	"infuse": "TAG_DESC_INFUSE",
-	"corrupt": "TAG_DESC_CORRUPT",
-	"magnetic": "TAG_DESC_MAGNETIC",
-	"gluttony_absorb": "TAG_DESC_ABSORB"
-}
-
 var details_label: Label
 var close_btn: Button
 
@@ -123,64 +89,22 @@ func show_card_instance(inst: CardInstance) -> void:
 
 
 static func collect_def_tags(def: CardDefinition) -> Array[String]:
-	var result: Array[String] = []
-	if def == null:
-		return result
-	for raw in def.tags:
-		var tag_str: String = str(raw)
-		if tag_str != "" and not result.has(tag_str):
-			result.append(tag_str)
-	return result
+	return TraitRegistry.collect_def_tags(def)
 
 
 static func collect_instance_tags(inst: CardInstance) -> Array[String]:
-	var result: Array[String] = []
-	if inst == null:
-		return result
-	if inst.creature_def != null:
-		result = collect_def_tags(inst.creature_def)
-	for prop_name in ["active_tags", "absorbed_tags"]:
-		var extra: Variant = inst.get(prop_name)
-		if extra is Array:
-			for raw in extra:
-				var tag_str: String = str(raw)
-				if tag_str != "" and not result.has(tag_str):
-					result.append(tag_str)
-	return result
+	return TraitRegistry.collect_unit_tags(inst)
 
 
-static func format_tag_descriptions(tags: Array[String]) -> String:
-	var readable_tags: Array[String] = []
-	for raw in tags:
-		var base: String = raw.get_slice(":", 0)
-		var param: String = raw.get_slice(":", 1) if raw.contains(":") else ""
-		if param == "":
-			var sep_idx: int = base.rfind("_")
-			if sep_idx > 0 and base.substr(sep_idx + 1).is_valid_int():
-				param = base.substr(sep_idx + 1)
-				base = base.substr(0, sep_idx)
-		var desc_key: String = TAG_DESC_KEYS.get(base, "")
-		if desc_key == "":
-			desc_key = TraitRegistry.get_desc_key(raw)
-		if desc_key == "":
-			readable_tags.append(raw)
-			continue
-		var desc_txt: String = str(TranslationServer.translate(desc_key))
-		var str_placeholders: int = desc_txt.count("%s")
-		if str_placeholders == 1:
-			desc_txt = desc_txt % param
-		elif str_placeholders >= 2:
-			desc_txt = desc_txt % [param, param]
-		elif desc_txt.count("%d") == 1 and param.is_valid_int():
-			desc_txt = desc_txt % int(param)
-		readable_tags.append(desc_txt)
+static func format_tag_descriptions(tags: Array[String], live_inst: CardInstance = null) -> String:
+	var readable_tags: Array[String] = TraitRegistry.format_full_descriptions(tags, live_inst)
 	return ", ".join(readable_tags) if not readable_tags.is_empty() else str(TranslationServer.translate("UI_NONE"))
 
 
 func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, spell_level: int, tags: Array[String], live_inst: CardInstance = null) -> void:
 	close_btn.text = tr("UI_INSPECT_CLOSE")
 	var school_str: String = tr(SCHOOL_KEYS.get(def.school, "SCHOOL_NONE"))
-	var tags_str: String = format_tag_descriptions(tags)
+	var tags_str: String = format_tag_descriptions(tags, live_inst)
 
 	var text: String = tr("UI_INSPECT_CREATURE") % [
 		tr(def.name_key), cost, school_str, atk, hp, tags_str
@@ -193,7 +117,7 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 		var p1: int = _calc_power(sp, 1, spell_level)
 		var p2: int = _calc_power(sp, 2, spell_level)
 		var p3: int = _calc_power(sp, 3, spell_level)
-		var has_quick_spell: bool = tags.has("rush_spell") or tags.has("quickcast") or tags.has("spell_rush")
+		var has_quick_spell: bool = TraitRegistry.has_family(tags, "spell_rush") or TraitRegistry.has_family(tags, "rush_spell") or TraitRegistry.has_family(tags, "quickcast")
 		if has_quick_spell:
 			text += tr("UI_INSPECT_SPELL") % [
 				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3

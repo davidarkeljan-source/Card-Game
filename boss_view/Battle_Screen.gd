@@ -45,10 +45,14 @@ func _notification(what: int) -> void:
 
 func _build_board_edge_overlay() -> void:
 	board_edge_btn = Button.new()
-	board_edge_btn.text = tr("UI_BOSS_BOARD_EDGE_HINT")
+	var hint_txt: String = tr("UI_BOSS_BOARD_EDGE_HINT")
+	if hint_txt == "UI_BOSS_BOARD_EDGE_HINT":
+		hint_txt = tr("UI_BOSS_BACK")
+	board_edge_btn.text = hint_txt
+	board_edge_btn.add_theme_font_size_override("font_size", 15)
 	board_edge_btn.visible = false
 	board_edge_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	board_edge_btn.modulate = Color(1.0, 1.0, 1.0, 0.88)
+	board_edge_btn.modulate = Color(1.0, 1.0, 1.0, 0.92)
 	board_edge_btn.pressed.connect(func() -> void:
 		if Dialogic.current_timeline == null and not is_timeline_playing:
 			EventBus.toggle_boss_view_requested.emit(false)

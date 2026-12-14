@@ -252,8 +252,8 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	var school: CardDefinition.School = unit.creature_def.school if unit.creature_def != null else CardDefinition.School.NONE
 	_art_style.bg_color = SCHOOL_COLORS.get(school, SCHOOL_COLORS[CardDefinition.School.NONE])
 
-	var active_tags: Array[String] = _collect_active_tags(unit)
-	var short_badges: Array[String] = TraitRegistry.format_short_badges(active_tags)
+	var active_tags: Array[String] = TraitRegistry.collect_unit_tags(unit)
+	var short_badges: Array[String] = TraitRegistry.format_short_badges(active_tags, unit)
 	_traits_label.text = " ".join(short_badges)
 
 	var dormant_left: int = _get_dormant_turns(unit)
@@ -394,9 +394,9 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 		if unit == null:
 			return true
 		var card_inst: CardInstance = d.get("card", null) as CardInstance
-		if card_inst != null and card_inst.creature_def != null:
-			var tags: Array[String] = card_inst.creature_def.tags
-			return TraitRegistry.has_family(tags, "gluttony_absorb") or TraitRegistry.has_family(tags, "magnetic")
+		if card_inst != null:
+			var tags: Array[String] = TraitRegistry.collect_unit_tags(card_inst)
+			return TraitRegistry.has_family(tags, "gluttony_absorb") or TraitRegistry.has_family(tags, "absorb") or TraitRegistry.has_family(tags, "magnetic")
 		return false
 
 	if drag_type == "unit_attack":
@@ -475,11 +475,11 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(title)
 
-	var active_tags: Array[String] = _collect_active_tags(unit)
-	var descs: Array[String] = TraitRegistry.format_full_descriptions(active_tags)
-	for desc in descs:
+	var active_tags: Array[String] = TraitRegistry.collect_unit_tags(unit)
+	var tip_lines: Array[String] = TraitRegistry.format_tooltip_lines(active_tags, unit)
+	for line in tip_lines:
 		var lbl := Label.new()
-		lbl.text = "• " + desc
+		lbl.text = "• " + line
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.custom_minimum_size = Vector2(260, 0)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -508,12 +508,7 @@ static func _is_unit_stealthed(u: CardInstance) -> bool:
 static func _has_tag(u: CardInstance, tag_name: String) -> bool:
 	if u == null:
 		return false
-	if u.creature_def != null and u.creature_def.tags.has(tag_name):
-		return true
-	var dyn_tags: Variant = u.get("active_tags")
-	if typeof(dyn_tags) == TYPE_ARRAY:
-		return (dyn_tags as Array).has(tag_name)
-	return false
+	return u.has_tag(tag_name)
 
 
 static func _get_dormant_turns(u: CardInstance) -> int:
@@ -521,33 +516,6 @@ static func _get_dormant_turns(u: CardInstance) -> int:
 		return 0
 	var val: Variant = u.get("dormant_turns_left")
 	return int(val) if typeof(val) == TYPE_INT else 0
-
-
-static func _collect_active_tags(u: CardInstance) -> Array[String]:
-	var out: Array[String] = []
-	if u == null:
-		return out
-	if u.creature_def != null:
-		for t in u.creature_def.tags:
-			if t == "divine_shield" and not u.has_divine_shield:
-				continue
-			if t == "stealth" and not u.has_stealth:
-				continue
-			if not out.has(t):
-				out.append(t)
-	var dyn_tags: Variant = u.get("active_tags")
-	if typeof(dyn_tags) == TYPE_ARRAY:
-		for raw_t in (dyn_tags as Array):
-			var t_str: String = str(raw_t)
-			if t_str == "divine_shield" and not u.has_divine_shield:
-				continue
-			if t_str == "stealth" and not u.has_stealth:
-				continue
-			if not out.has(t_str):
-				out.append(t_str)
-	if u.has_divine_shield and not out.has("divine_shield"):
-		out.append("divine_shield")
-	return out
 
 
 func _safe_fmt(key: String, args: Array, fallback: String, use_plural: bool = false) -> String:
