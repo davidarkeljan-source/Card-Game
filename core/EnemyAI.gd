@@ -1,6 +1,7 @@
 class_name EnemyAI
 extends RefCounted
 
+
 static func execute_turn(sys: ActionSystem) -> Array[String]:
 	var logs: Array[String] = []
 	var state: BattleState = sys.state
@@ -49,8 +50,7 @@ static func _handle_hand_curses(sys: ActionSystem, logs: Array[String]) -> void:
 		var card: CardInstance = state.enemy_hand[i]
 		if card == null:
 			continue
-		var rt: Dictionary = sys._get_rt(card)
-		if bool(rt.get("is_curse", false)) or sys._has_prop(card, "abyssal_curse_token"):
+		if card.is_curse or sys._has_prop(card, "abyssal_curse_token") or sys._has_prop(card, "abyssal_curse"):
 			var should_cleanse: bool = state.enemy_hp <= 12 or state.enemy_mana >= card.current_mana_cost + 2
 			if should_cleanse and card.current_mana_cost <= state.enemy_mana:
 				if sys.play_creature(false, i, 0):
@@ -67,8 +67,7 @@ static func _play_creatures_on_curve(sys: ActionSystem, logs: Array[String]) -> 
 			var card: CardInstance = state.enemy_hand[i]
 			if card == null or card.current_mana_cost > state.enemy_mana:
 				continue
-			var rt: Dictionary = sys._get_rt(card)
-			if bool(rt.get("is_curse", false)) or sys._has_prop(card, "abyssal_curse_token"):
+			if card.is_curse or sys._has_prop(card, "abyssal_curse_token") or sys._has_prop(card, "abyssal_curse"):
 				continue
 
 			var target_slot: int = _choose_summon_slot(sys, card)

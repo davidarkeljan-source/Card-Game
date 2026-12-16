@@ -30,6 +30,7 @@ func _ready() -> void:
 	visual_queue.boss_view = boss_view
 	add_child(visual_queue)
 
+	visual_queue.queue_finished.connect(_on_visual_queue_finished)
 	EventBus.toggle_boss_view_requested.connect(_on_toggle_boss_view)
 	EventBus.battle_event_triggered.connect(_on_battle_event)
 	board_view.end_turn_pressed.connect(_on_player_end_turn)
@@ -196,6 +197,12 @@ func _on_player_end_turn() -> void:
 	var cmds: Array[VisualCommand] = sys.pop_commands()
 	await visual_queue.play_commands(cmds, pre_state, sys.state)
 	_check_battle_completion()
+
+
+func _on_visual_queue_finished() -> void:
+	if sys == null or sys.state == null:
+		return
+	_check_battle_completion()
 	if not sys.state.game_over:
 		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
 		if sys.state.enemy_hp <= low_hp_threshold:
@@ -213,7 +220,7 @@ func _is_player_env_active(st: BattleState) -> bool:
 
 
 func _check_battle_completion() -> void:
-	if not sys.state.game_over or battle_result_processed:
+	if sys == null or sys.state == null or not sys.state.game_over or battle_result_processed:
 		return
 	battle_result_processed = true
 
@@ -222,7 +229,10 @@ func _check_battle_completion() -> void:
 		board_view.set_victory_reward(reward)
 		if current_boss != null and current_boss.post_victory_dtl != "" and ResourceLoader.exists(current_boss.post_victory_dtl):
 			_enqueue_timeline(current_boss.post_victory_dtl)
+
 	board_view.refresh_all()
+	if not is_timeline_playing and pending_timelines.is_empty() and is_boss_view_active:
+		_pan_camera_to_boss(false)
 
 
 func _on_toggle_boss_view(show_boss: bool) -> void:

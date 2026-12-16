@@ -424,10 +424,11 @@ func _refresh_context_controls(st: BattleState) -> void:
 	if st.game_over:
 		return_hub_btn.visible = true
 		if st.player_won:
-			if _last_victory_env_id != "":
-				hint_label.text = tr("UI_BATTLE_WIN_ENV") % [_last_victory_gold, tr(GameData.get_environment(_last_victory_env_id).name_key)]
+			var win_env: ZoneEffect = GameData.get_environment(_last_victory_env_id) if _last_victory_env_id != "" else null
+			if win_env != null:
+				hint_label.text = tr("UI_BATTLE_WIN_ENV") % [_last_victory_gold, tr(win_env.name_key)]
 			else:
-				hint_label.text = tr("UI_BATTLE_WIN_GOLD") % maxi(50, _last_victory_gold)
+				hint_label.text = tr("UI_BATTLE_WIN_GOLD") % _last_victory_gold
 		else:
 			hint_label.text = tr("UI_BATTLE_LOSE")
 	elif selected_hand_index != -1:

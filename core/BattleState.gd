@@ -107,13 +107,15 @@ func allocate_id() -> int:
 	return allocate_instance_id()
 
 
-func can_accumulate_env_progress() -> bool:
-	if player_prepared_env == null:
+func can_accumulate_env_progress(for_player: bool = true) -> bool:
+	var prep: ZoneEffect = player_prepared_env if for_player else enemy_prepared_env
+	if prep == null:
 		return false
 	if player_half_env == null and enemy_half_env == null:
 		return true
-	if player_prepared_env.replace_mode == ZoneEffect.ReplaceMode.OWN_HALF_ONLY:
-		return player_half_env == null
+	if prep.replace_mode == ZoneEffect.ReplaceMode.OWN_HALF_ONLY:
+		var own_half: ZoneEffect = player_half_env if for_player else enemy_half_env
+		return own_half == null
 	return player_half_env == null or enemy_half_env == null
 
 
