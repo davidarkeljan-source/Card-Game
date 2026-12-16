@@ -176,12 +176,14 @@ func test_target_type_buff_draw_reshuffle_and_boss_heal() -> void:
 	var boss_u := _make_test_creature("boss_u", 1, 2, 10, "ls", ["spell_rush"])
 
 	var state := BattleState.new()
-	state.setup(config, [u3, u2, u1], [boss_u], 60)
+	state.setup(config, [], [boss_u], 60)
 	state.enemy_hp = 52
 	var sys := ActionSystem.new(state, {"bolt": bolt, "rage": buff, "greed": draw_sp, "ls": ls_sp})
 
 	sys.start_turn(true)
-	sys.draw_card(true)
+	state.player_hand.clear()
+	state.player_hand.append(CardInstance.create_creature(state.allocate_id(), u1, true, bolt))
+	state.player_hand.append(CardInstance.create_creature(state.allocate_id(), u2, true, buff))
 	sys.play_creature(true, 0, 0)
 	sys.play_creature(true, 0, 1)
 	sys.end_turn(true)
@@ -255,18 +257,24 @@ func test_bound_spell_level_and_clone_isolation() -> void:
 	var base_spell: SpellDefinition = GameData.get_spell(spell_id)
 	assert_not_null(base_spell, "Заклинание существа загружено из spells.json")
 
+	for cid in SaveManager.owned_creatures.keys():
+		var entry: Dictionary = SaveManager.owned_creatures[cid]
+		entry["deck_copies"] = 0
+
 	var target_def := _make_test_creature("dummy_target", 1, 0, 20, "")
 	SaveManager.owned_creatures[sample_id] = {
 		"unlocked": true,
+		"deck_copies": 1,
 		"equipped_spell_id": spell_id,
 		"unlocked_spells": [spell_id],
 		"spell_level": 3
 	}
 
+	var player_deck: Array[CardDefinition] = SaveManager.build_player_deck()
 	var config := BattleConfig.new()
 	config.start_mana = 10
 	var state := BattleState.new()
-	state.setup(config, [sample_def], [target_def], 30)
+	state.setup(config, player_deck, [target_def], 30)
 	var sys := ActionSystem.new(state, GameData.spells)
 
 	sys.start_turn(true)

@@ -2,29 +2,37 @@ class_name BoardSlot
 extends PanelContainer
 
 signal slot_clicked(slot: BoardSlot)
+signal slot_double_clicked(slot: BoardSlot)
 signal spell_button_clicked(slot: BoardSlot)
-signal hand_card_dropped(hand_index: int, target_slot: int)
-signal unit_attack_dropped(attacker_slot: int, target_slot: int)
-signal unit_spell_dropped(caster_slot: int, target_slot: int)
+signal hand_card_dropped(hand_index: int, target_slot: BoardSlot)
+signal unit_attack_dropped(attacker_slot: int, target_slot: BoardSlot)
+signal unit_spell_dropped(caster_slot: int, target_slot: BoardSlot)
 
-const SLOT_SIZE := Vector2(128, 174)
+const DOUBLE_CLICK_MS: int = 340
 
-const SCHOOL_COLORS: Dictionary = {
-	CardDefinition.School.NONE: Color(0.22, 0.23, 0.27, 0.92),
-	CardDefinition.School.DESTRUCTION: Color(0.42, 0.16, 0.16, 0.92),
-	CardDefinition.School.WRATH: Color(0.45, 0.24, 0.12, 0.92),
-	CardDefinition.School.LUST: Color(0.38, 0.16, 0.36, 0.92),
-	CardDefinition.School.GREED: Color(0.40, 0.33, 0.12, 0.92),
-	CardDefinition.School.GLUTTONY: Color(0.16, 0.36, 0.22, 0.92)
+const SHORT_TAG_KEYS: Dictionary = {
+	"divine_shield": "TAG_SHORT_SHIELD",
+	"taunt": "TAG_SHORT_TAUNT",
+	"lifesteal": "TAG_SHORT_LIFESTEAL",
+	"deathrattle_draw": "TAG_SHORT_DEATHRATTLE"
 }
 
-const SCHOOL_KEYS: Dictionary = {
-	CardDefinition.School.NONE: "SCHOOL_NONE",
-	CardDefinition.School.DESTRUCTION: "SCHOOL_DESTRUCTION",
-	CardDefinition.School.WRATH: "SCHOOL_WRATH",
-	CardDefinition.School.LUST: "SCHOOL_LUST",
-	CardDefinition.School.GREED: "SCHOOL_GREED",
-	CardDefinition.School.GLUTTONY: "SCHOOL_GLUTTONY"
+const SCHOOL_COLORS: Dictionary = {
+	CardDefinition.School.NONE: Color(0.24, 0.26, 0.30, 1.0),
+	CardDefinition.School.DESTRUCTION: Color(0.50, 0.18, 0.15, 1.0),
+	CardDefinition.School.WRATH: Color(0.54, 0.26, 0.11, 1.0),
+	CardDefinition.School.LUST: Color(0.46, 0.18, 0.38, 1.0),
+	CardDefinition.School.GREED: Color(0.48, 0.38, 0.12, 1.0),
+	CardDefinition.School.GLUTTONY: Color(0.17, 0.38, 0.24, 1.0)
+}
+
+const SCHOOL_ART_TINTS: Dictionary = {
+	CardDefinition.School.NONE: Color(0.32, 0.34, 0.38, 1.0),
+	CardDefinition.School.DESTRUCTION: Color(0.58, 0.28, 0.24, 1.0),
+	CardDefinition.School.WRATH: Color(0.62, 0.36, 0.22, 1.0),
+	CardDefinition.School.LUST: Color(0.56, 0.28, 0.48, 1.0),
+	CardDefinition.School.GREED: Color(0.60, 0.50, 0.24, 1.0),
+	CardDefinition.School.GLUTTONY: Color(0.26, 0.50, 0.34, 1.0)
 }
 
 var slot_index: int = 0
@@ -34,281 +42,352 @@ var last_available_mana: int = 0
 var is_highlighted: bool = false
 var is_valid_drop_target: bool = false
 
-@onready var info_label: Label = $Label
-
-var _root_vbox: VBoxContainer
+var _ui_built: bool = false
+var _last_click_msec: int = 0
+var _panel_style: StyleBoxFlat
 var _header_label: Label
 var _art_panel: PanelContainer
-var _traits_label: Label
+var _art_placeholder: ColorRect
+var _art_texture: TextureRect
 var _status_label: Label
-var _stats_row: HBoxContainer
+var _badges_panel: PanelContainer
+var _badges_label: Label
+var _atk_badge: PanelContainer
 var _atk_label: Label
+var _hp_badge: PanelContainer
 var _hp_label: Label
 var _spell_row: HBoxContainer
-var spell_btn: Button
+var _spell_btn: Button
+var _cd_wheel_wrap: Control
 var _cd_wheel_rect: TextureRect
 var _cd_wheel_tex: GradientTexture2D
-var _cd_num_label: Label
-var _frame_style: StyleBoxFlat
-var _art_style: StyleBoxFlat
+var _cd_label: Label
 
 
 func _ready() -> void:
-	custom_minimum_size = SLOT_SIZE
-	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	custom_minimum_size = Vector2(160.0, 200.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_ensure_ui()
 
-	if info_label != null:
-		info_label.visible = false
-		info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_frame_style = StyleBoxFlat.new()
-	_frame_style.bg_color = Color(0.13, 0.14, 0.18, 0.94)
-	_frame_style.border_width_left = 2
-	_frame_style.border_width_top = 2
-	_frame_style.border_width_right = 2
-	_frame_style.border_width_bottom = 2
-	_frame_style.border_color = Color(0.34, 0.37, 0.44, 0.85)
-	_frame_style.corner_radius_top_left = 8
-	_frame_style.corner_radius_top_right = 8
-	_frame_style.corner_radius_bottom_left = 8
-	_frame_style.corner_radius_bottom_right = 8
-	_frame_style.content_margin_left = 5
-	_frame_style.content_margin_top = 4
-	_frame_style.content_margin_right = 5
-	_frame_style.content_margin_bottom = 4
-	add_theme_stylebox_override("panel", _frame_style)
+func _ensure_ui() -> void:
+	if _ui_built:
+		return
+	_ui_built = true
 
-	_root_vbox = VBoxContainer.new()
-	_root_vbox.add_theme_constant_override("separation", 3)
-	_root_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_root_vbox)
+	var legacy_label: Node = get_node_or_null("Label")
+	if legacy_label is Control:
+		(legacy_label as Control).visible = false
+		(legacy_label as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_panel_style = StyleBoxFlat.new()
+	_panel_style.bg_color = Color(0.16, 0.19, 0.20, 0.72)
+	_panel_style.border_color = Color(0.38, 0.42, 0.45, 0.85)
+	_panel_style.set_border_width_all(2)
+	_panel_style.set_corner_radius_all(8)
+	_panel_style.content_margin_left = 4
+	_panel_style.content_margin_right = 4
+	_panel_style.content_margin_top = 4
+	_panel_style.content_margin_bottom = 4
+	add_theme_stylebox_override("panel", _panel_style)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 3)
+	vbox.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(vbox)
 
 	_header_label = Label.new()
+	_header_label.custom_minimum_size = Vector2(0.0, 22.0)
 	_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_header_label.clip_text = true
-	_header_label.add_theme_font_size_override("font_size", 12)
+	_header_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_header_label.max_lines_visible = 2
+	_header_label.clip_text = false
+	_header_label.add_theme_font_size_override("font_size", 10)
 	_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root_vbox.add_child(_header_label)
-
-	_art_style = StyleBoxFlat.new()
-	_art_style.bg_color = SCHOOL_COLORS[CardDefinition.School.NONE]
-	_art_style.corner_radius_top_left = 5
-	_art_style.corner_radius_top_right = 5
-	_art_style.corner_radius_bottom_left = 5
-	_art_style.corner_radius_bottom_right = 5
-	_art_style.content_margin_left = 4
-	_art_style.content_margin_top = 3
-	_art_style.content_margin_right = 4
-	_art_style.content_margin_bottom = 3
+	vbox.add_child(_header_label)
 
 	_art_panel = PanelContainer.new()
 	_art_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_art_panel.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_art_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_art_panel.add_theme_stylebox_override("panel", _art_style)
-	_root_vbox.add_child(_art_panel)
+	var art_style := StyleBoxFlat.new()
+	art_style.bg_color = Color(0.12, 0.14, 0.16, 0.65)
+	art_style.border_color = Color(0.45, 0.48, 0.52, 0.55)
+	art_style.set_border_width_all(1)
+	art_style.set_corner_radius_all(5)
+	_art_panel.add_theme_stylebox_override("panel", art_style)
+	vbox.add_child(_art_panel)
 
-	var art_vbox := VBoxContainer.new()
-	art_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	art_vbox.add_theme_constant_override("separation", 2)
-	art_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_art_panel.add_child(art_vbox)
+	var art_layer := Control.new()
+	art_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art_panel.add_child(art_layer)
 
-	_traits_label = Label.new()
-	_traits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_traits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_traits_label.add_theme_font_size_override("font_size", 11)
-	_traits_label.add_theme_color_override("font_color", Color(0.96, 0.92, 0.72, 1.0))
-	_traits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_vbox.add_child(_traits_label)
+	_art_placeholder = ColorRect.new()
+	_art_placeholder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_art_placeholder.color = SCHOOL_ART_TINTS[CardDefinition.School.NONE]
+	_art_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_layer.add_child(_art_placeholder)
+
+	_art_texture = TextureRect.new()
+	_art_texture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_art_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_art_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_art_texture.visible = false
+	_art_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_layer.add_child(_art_texture)
+
+	var status_pill := PanelContainer.new()
+	status_pill.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	status_pill.offset_left = -64.0
+	status_pill.offset_top = 2.0
+	status_pill.offset_right = -2.0
+	status_pill.offset_bottom = 18.0
+	status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var status_style := StyleBoxFlat.new()
+	status_style.bg_color = Color(0.06, 0.08, 0.10, 0.72)
+	status_style.set_corner_radius_all(3)
+	status_style.content_margin_left = 3
+	status_style.content_margin_right = 3
+	status_pill.add_theme_stylebox_override("panel", status_style)
+	art_layer.add_child(status_pill)
 
 	_status_label = Label.new()
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 11)
+	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status_label.add_theme_font_size_override("font_size", 8)
 	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_vbox.add_child(_status_label)
+	status_pill.add_child(_status_label)
 
-	_stats_row = HBoxContainer.new()
-	_stats_row.add_theme_constant_override("separation", 4)
-	_stats_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stats_row.visible = false
-	_root_vbox.add_child(_stats_row)
+	_badges_panel = PanelContainer.new()
+	_badges_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_badges_panel.offset_left = 2.0
+	_badges_panel.offset_right = -2.0
+	_badges_panel.offset_top = -18.0
+	_badges_panel.offset_bottom = -2.0
+	_badges_panel.visible = false
+	_badges_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var badge_style := StyleBoxFlat.new()
+	badge_style.bg_color = Color(0.06, 0.08, 0.10, 0.78)
+	badge_style.set_corner_radius_all(3)
+	badge_style.content_margin_left = 2
+	badge_style.content_margin_right = 2
+	_badges_panel.add_theme_stylebox_override("panel", badge_style)
+	art_layer.add_child(_badges_panel)
 
-	var atk_badge := PanelContainer.new()
-	atk_badge.custom_minimum_size = Vector2(28, 22)
-	atk_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badges_label = Label.new()
+	_badges_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_badges_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_badges_label.clip_text = true
+	_badges_label.add_theme_font_size_override("font_size", 8)
+	_badges_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56, 1.0))
+	_badges_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badges_panel.add_child(_badges_label)
+
+	var bottom_hbox := HBoxContainer.new()
+	bottom_hbox.custom_minimum_size = Vector2(0.0, 32.0)
+	bottom_hbox.add_theme_constant_override("separation", 3)
+	bottom_hbox.mouse_filter = Control.MOUSE_FILTER_PASS
+	vbox.add_child(bottom_hbox)
+
+	_atk_badge = PanelContainer.new()
+	_atk_badge.custom_minimum_size = Vector2(26.0, 28.0)
+	_atk_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_atk_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var atk_style := StyleBoxFlat.new()
-	atk_style.bg_color = Color(0.68, 0.46, 0.12, 1.0)
-	atk_style.border_color = Color(1.0, 0.82, 0.35, 1.0)
+	atk_style.bg_color = Color(0.84, 0.58, 0.12, 1.0)
+	atk_style.border_color = Color(1.0, 0.85, 0.42, 1.0)
 	atk_style.set_border_width_all(1)
-	atk_style.set_corner_radius_all(6)
-	atk_badge.add_theme_stylebox_override("panel", atk_style)
-	_stats_row.add_child(atk_badge)
+	atk_style.set_corner_radius_all(5)
+	_atk_badge.add_theme_stylebox_override("panel", atk_style)
+	bottom_hbox.add_child(_atk_badge)
 
 	_atk_label = Label.new()
 	_atk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_atk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_atk_label.add_theme_font_size_override("font_size", 13)
+	_atk_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_atk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	atk_badge.add_child(_atk_label)
+	_atk_badge.add_child(_atk_label)
 
-	var stats_spacer := Control.new()
-	stats_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stats_row.add_child(stats_spacer)
+	_spell_row = HBoxContainer.new()
+	_spell_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spell_row.add_theme_constant_override("separation", 2)
+	_spell_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	bottom_hbox.add_child(_spell_row)
 
-	var hp_badge := PanelContainer.new()
-	hp_badge.custom_minimum_size = Vector2(28, 22)
-	hp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spell_btn = Button.new()
+	_spell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spell_btn.custom_minimum_size = Vector2(0.0, 30.0)
+	_spell_btn.clip_text = true
+	_spell_btn.add_theme_font_size_override("font_size", 9)
+	_spell_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_spell_btn.pressed.connect(func() -> void:
+		spell_button_clicked.emit(self)
+	)
+	_spell_row.add_child(_spell_btn)
+
+	_cd_wheel_wrap = Control.new()
+	_cd_wheel_wrap.custom_minimum_size = Vector2(24.0, 24.0)
+	_cd_wheel_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_cd_wheel_wrap.visible = false
+	_cd_wheel_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spell_row.add_child(_cd_wheel_wrap)
+
+	_cd_wheel_tex = GradientTexture2D.new()
+	_cd_wheel_tex.width = 32
+	_cd_wheel_tex.height = 32
+	_cd_wheel_tex.fill = GradientTexture2D.FILL_CONIC
+	_cd_wheel_tex.fill_from = Vector2(0.5, 0.5)
+	_cd_wheel_tex.fill_to = Vector2(0.5, 0.0)
+	_cd_wheel_tex.gradient = Gradient.new()
+
+	_cd_wheel_rect = TextureRect.new()
+	_cd_wheel_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cd_wheel_rect.texture = _cd_wheel_tex
+	_cd_wheel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cd_wheel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cd_wheel_wrap.add_child(_cd_wheel_rect)
+
+	_cd_label = Label.new()
+	_cd_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cd_label.add_theme_font_size_override("font_size", 10)
+	_cd_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_cd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cd_wheel_wrap.add_child(_cd_label)
+
+	_hp_badge = PanelContainer.new()
+	_hp_badge.custom_minimum_size = Vector2(26.0, 28.0)
+	_hp_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hp_style := StyleBoxFlat.new()
-	hp_style.bg_color = Color(0.66, 0.16, 0.18, 1.0)
-	hp_style.border_color = Color(1.0, 0.55, 0.55, 1.0)
+	hp_style.bg_color = Color(0.76, 0.17, 0.17, 1.0)
+	hp_style.border_color = Color(1.0, 0.56, 0.54, 1.0)
 	hp_style.set_border_width_all(1)
-	hp_style.set_corner_radius_all(6)
-	hp_badge.add_theme_stylebox_override("panel", hp_style)
-	_stats_row.add_child(hp_badge)
+	hp_style.set_corner_radius_all(5)
+	_hp_badge.add_theme_stylebox_override("panel", hp_style)
+	bottom_hbox.add_child(_hp_badge)
 
 	_hp_label = Label.new()
 	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hp_label.add_theme_font_size_override("font_size", 13)
+	_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_badge.add_child(_hp_label)
-
-	_spell_row = HBoxContainer.new()
-	_spell_row.add_theme_constant_override("separation", 3)
-	_spell_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	_spell_row.visible = false
-	_root_vbox.add_child(_spell_row)
-
-	spell_btn = Button.new()
-	spell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spell_btn.custom_minimum_size = Vector2(0, 28)
-	spell_btn.clip_text = true
-	spell_btn.add_theme_font_size_override("font_size", 11)
-	spell_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	spell_btn.pressed.connect(func() -> void:
-		spell_button_clicked.emit(self)
-	)
-	spell_btn.set_drag_forwarding(_get_spell_drag_data, _can_drop_data, _drop_data)
-	_spell_row.add_child(spell_btn)
-
-	_cd_wheel_tex = GradientTexture2D.new()
-	_cd_wheel_tex.width = 28
-	_cd_wheel_tex.height = 28
-	_cd_wheel_tex.fill = GradientTexture2D.FILL_CONIC
-	_cd_wheel_tex.fill_from = Vector2(0.5, 0.5)
-	_cd_wheel_tex.fill_to = Vector2(0.5, 0.0)
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.25, 0.75, 1.0, 0.95))
-	grad.set_color(1, Color(0.12, 0.14, 0.20, 0.90))
-	_cd_wheel_tex.gradient = grad
-
-	_cd_wheel_rect = TextureRect.new()
-	_cd_wheel_rect.custom_minimum_size = Vector2(28, 28)
-	_cd_wheel_rect.texture = _cd_wheel_tex
-	_cd_wheel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_cd_wheel_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_cd_wheel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cd_wheel_rect.visible = false
-	_spell_row.add_child(_cd_wheel_rect)
-
-	_cd_num_label = Label.new()
-	_cd_num_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_cd_num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cd_num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_cd_num_label.add_theme_font_size_override("font_size", 12)
-	_cd_num_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cd_wheel_rect.add_child(_cd_num_label)
-
-	tooltip_text = " "
-	set_unit(unit, last_available_mana)
+	_hp_badge.add_child(_hp_label)
 
 
 func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
+	_ensure_ui()
+	is_highlighted = false
+	is_valid_drop_target = false
 	unit = p_unit
 	last_available_mana = available_mana
 
-	if not is_node_ready():
-		return
-
-	if unit == null:
-		is_highlighted = false
-		is_valid_drop_target = false
+	if unit == null or unit.creature_def == null:
 		_header_label.text = tr("UI_SLOT_EMPTY")
-		_traits_label.text = ""
+		_art_placeholder.color = Color(0.16, 0.18, 0.20, 0.50)
+		_art_placeholder.visible = true
+		_art_texture.texture = null
+		_art_texture.visible = false
 		_status_label.text = ""
-		_atk_label.text = ""
-		_hp_label.text = ""
-		_stats_row.visible = false
-		_spell_row.visible = false
-		_art_style.bg_color = Color(0.16, 0.17, 0.21, 0.65)
+		_status_label.get_parent().visible = false
+		_badges_panel.visible = false
+		_atk_badge.visible = false
+		_hp_badge.visible = false
+		_spell_btn.visible = false
+		_cd_wheel_wrap.visible = false
+		tooltip_text = ""
 		_apply_frame_style()
 		return
 
-	var unit_name: String = tr(unit.creature_def.name_key) if unit.creature_def != null else "?"
-	_header_label.text = "%s (%d)" % [unit_name, unit.turns_on_board]
+	var school: CardDefinition.School = unit.creature_def.school
+	var unit_name: String = tr(unit.creature_def.name_key)
+	_header_label.text = unit_name
+	_header_label.add_theme_font_size_override("font_size", 9 if unit_name.length() > 14 else 10)
+	_art_placeholder.color = SCHOOL_ART_TINTS.get(school, SCHOOL_ART_TINTS[CardDefinition.School.NONE])
 
-	var school: CardDefinition.School = unit.creature_def.school if unit.creature_def != null else CardDefinition.School.NONE
-	_art_style.bg_color = SCHOOL_COLORS.get(school, SCHOOL_COLORS[CardDefinition.School.NONE])
-
-	var active_tags: Array[String] = TraitRegistry.collect_unit_tags(unit)
-	var short_badges: Array[String] = TraitRegistry.format_short_badges(active_tags, unit)
-	_traits_label.text = " ".join(short_badges)
-
-	var dormant_left: int = _get_dormant_turns(unit)
-	if dormant_left > 0:
-		_status_label.text = _safe_fmt("UI_STATUS_DORMANT", [dormant_left], "ZZZ (%d)" % dormant_left)
-		_status_label.add_theme_color_override("font_color", Color(0.68, 0.76, 1.0, 1.0))
-	elif unit.is_stunned:
-		_status_label.text = tr("UI_STATUS_STUNNED")
-		_status_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.52, 1.0))
-	elif unit.actions_left > 0:
-		_status_label.text = tr("UI_STATUS_READY")
-		_status_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.62, 1.0))
+	var tex: Texture2D = CardWidget._resolve_card_texture(unit.creature_def)
+	if tex != null:
+		_art_texture.texture = tex
+		_art_texture.visible = true
+		_art_placeholder.visible = false
 	else:
-		_status_label.text = tr("UI_STATUS_WAIT")
-		_status_label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.84, 1.0))
+		_art_texture.texture = null
+		_art_texture.visible = false
+		_art_placeholder.visible = true
 
-	_stats_row.visible = true
+	var status_key: String = "UI_STATUS_READY" if (unit.actions_left > 0 and not unit.is_stunned) else "UI_STATUS_WAIT"
+	if unit.is_stunned:
+		status_key = "UI_STATUS_STUNNED"
+	_status_label.get_parent().visible = true
+	_status_label.text = "%d • %s" % [unit.turns_on_board, tr(status_key)]
+
+	var badges: Array[String] = _collect_short_badges(unit)
+	if not badges.is_empty():
+		_badges_label.text = " ".join(badges)
+		_badges_panel.visible = true
+	else:
+		_badges_label.text = ""
+		_badges_panel.visible = false
+
+	_atk_badge.visible = true
+	_hp_badge.visible = true
 	_atk_label.text = str(unit.current_attack)
 	_hp_label.text = str(unit.current_health)
-	if unit.current_health < unit.max_health:
-		_hp_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.78, 1.0))
-	else:
-		_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 
 	if unit.bound_spell != null:
-		_spell_row.visible = true
+		_spell_btn.visible = true
 		var sp_name: String = tr(unit.bound_spell.name_key)
 		var pwr: int = unit.get_bound_spell_power()
 		if unit.spell_cooldown_left > 0:
-			var turns_str: String = _safe_fmt(
-				"PLURAL_TURNS",
-				[unit.spell_cooldown_left],
-				"%d" % unit.spell_cooldown_left,
-				true
-			)
-			spell_btn.text = _safe_fmt("UI_SLOT_CD_BTN", [unit.spell_cooldown_left, sp_name], "[%d] %s" % [unit.spell_cooldown_left, sp_name])
-			spell_btn.tooltip_text = _safe_fmt("UI_SLOT_CD_TIP", [sp_name, turns_str], "%s (%s)" % [sp_name, turns_str])
-			spell_btn.disabled = true
-
-			_cd_wheel_rect.visible = true
-			_cd_num_label.text = str(unit.spell_cooldown_left)
-			var max_cd: float = float(maxi(1, unit.bound_spell.cooldown_turns))
-			var ratio: float = clampf(float(unit.spell_cooldown_left) / max_cd, 0.0, 1.0)
-			var angle: float = ratio * TAU
-			_cd_wheel_tex.fill_to = Vector2(0.5 + 0.5 * sin(angle), 0.5 - 0.5 * cos(angle))
+			var turns_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", unit.spell_cooldown_left) % unit.spell_cooldown_left
+			_spell_btn.text = "%d | %s" % [unit.spell_cooldown_left, sp_name]
+			_spell_btn.tooltip_text = tr("UI_SLOT_CD_TIP") % [sp_name, turns_str]
+			_spell_btn.disabled = true
+			_update_cd_wheel(unit.spell_cooldown_left, unit.bound_spell.cooldown_turns)
+			_cd_wheel_wrap.visible = true
 		else:
-			_cd_wheel_rect.visible = false
-			spell_btn.text = _safe_fmt("UI_SLOT_SPELL_BTN", [unit.bound_spell.mana_cost, pwr, sp_name], "%d|%d %s" % [unit.bound_spell.mana_cost, pwr, sp_name])
-			spell_btn.tooltip_text = _safe_fmt("UI_SLOT_SPELL_TIP", [sp_name, unit.bound_spell.mana_cost, pwr], "%s (%d / %d)" % [sp_name, unit.bound_spell.mana_cost, pwr])
-			spell_btn.disabled = not (is_player_side and unit.can_cast_bound_spell(available_mana))
+			_spell_btn.text = "%d|%d %s" % [unit.bound_spell.mana_cost, pwr, sp_name]
+			_spell_btn.tooltip_text = tr("UI_SLOT_SPELL_TIP") % [sp_name, unit.bound_spell.mana_cost, pwr]
+			_spell_btn.disabled = not (is_player_side and unit.can_cast_bound_spell(available_mana))
+			_cd_wheel_wrap.visible = false
 	else:
-		_spell_row.visible = false
-		_cd_wheel_rect.visible = false
+		_spell_btn.visible = false
+		_cd_wheel_wrap.visible = false
 
+	tooltip_text = unit_name
 	_apply_frame_style()
+
+
+func _collect_short_badges(inst: CardInstance) -> Array[String]:
+	var result: Array[String] = []
+	if inst.has_divine_shield:
+		result.append(tr("TAG_SHORT_SHIELD"))
+	if inst.has_taunt():
+		result.append(tr("TAG_SHORT_TAUNT"))
+	if inst.has_lifesteal():
+		result.append(tr("TAG_SHORT_LIFESTEAL"))
+	if inst.has_deathrattle():
+		result.append(tr("TAG_SHORT_DEATHRATTLE"))
+	return result
+
+
+func _update_cd_wheel(cd_left: int, cd_max: int) -> void:
+	var ratio: float = clampf(float(cd_left) / float(maxi(1, cd_max)), 0.0, 1.0)
+	var grad := Gradient.new()
+	var cut: float = clampf(ratio, 0.002, 0.998)
+	grad.offsets = PackedFloat32Array([0.0, cut, minf(0.999, cut + 0.001), 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.24, 0.56, 0.96, 0.95),
+		Color(0.24, 0.56, 0.96, 0.95),
+		Color(0.14, 0.16, 0.20, 0.85),
+		Color(0.14, 0.16, 0.20, 0.85)
+	])
+	_cd_wheel_tex.gradient = grad
+	_cd_label.text = str(cd_left)
 
 
 func set_highlighted(active: bool) -> void:
@@ -316,69 +395,60 @@ func set_highlighted(active: bool) -> void:
 	_apply_frame_style()
 
 
-func set_drop_target_highlight(active: bool) -> void:
-	is_valid_drop_target = active
-	_apply_frame_style()
-
-
 func _apply_frame_style() -> void:
-	if _frame_style == null:
+	if _panel_style == null:
+		return
+	if unit == null or unit.creature_def == null:
+		_panel_style.bg_color = Color(0.14, 0.17, 0.18, 0.62)
+		_panel_style.border_color = Color(0.38, 0.92, 0.64, 1.0) if is_valid_drop_target else Color(0.34, 0.38, 0.42, 0.72)
+		_panel_style.set_border_width_all(3 if is_valid_drop_target else 2)
 		return
 
-	if unit == null:
-		if is_valid_drop_target:
-			_frame_style.border_color = Color(0.32, 0.92, 0.88, 1.0)
-			_frame_style.bg_color = Color(0.14, 0.24, 0.26, 0.94)
-		else:
-			_frame_style.border_color = Color(0.34, 0.37, 0.44, 0.72)
-			_frame_style.bg_color = Color(0.12, 0.13, 0.17, 0.78)
-		return
+	_panel_style.bg_color = SCHOOL_COLORS.get(unit.creature_def.school, SCHOOL_COLORS[CardDefinition.School.NONE])
 
-	_frame_style.bg_color = Color(0.14, 0.15, 0.20, 0.95)
 	if is_highlighted:
-		_frame_style.border_color = Color(1.0, 0.78, 0.28, 1.0)
+		_panel_style.border_color = Color(1.0, 0.52, 0.18, 1.0)
+		_panel_style.set_border_width_all(4)
 	elif is_valid_drop_target:
-		_frame_style.border_color = Color(0.28, 0.95, 0.88, 1.0)
+		_panel_style.border_color = Color(0.32, 0.96, 0.88, 1.0)
+		_panel_style.set_border_width_all(3)
 	elif unit.has_divine_shield:
-		_frame_style.border_color = Color(1.0, 0.88, 0.35, 1.0)
+		_panel_style.border_color = Color(1.0, 0.88, 0.30, 1.0)
+		_panel_style.set_border_width_all(3)
 	elif unit.has_taunt():
-		_frame_style.border_color = Color(0.45, 0.80, 1.0, 1.0)
-	elif is_player_side and unit.actions_left > 0 and not unit.is_stunned and _get_dormant_turns(unit) <= 0:
-		_frame_style.border_color = Color(0.42, 0.94, 0.54, 1.0)
+		_panel_style.border_color = Color(0.45, 0.78, 1.0, 1.0)
+		_panel_style.set_border_width_all(3)
+	elif is_player_side and unit.actions_left > 0 and not unit.is_stunned:
+		_panel_style.border_color = Color(0.44, 0.95, 0.56, 1.0)
+		_panel_style.set_border_width_all(3)
 	else:
-		_frame_style.border_color = Color(0.38, 0.41, 0.48, 0.90)
+		_panel_style.border_color = Color(0.54, 0.56, 0.60, 0.92)
+		_panel_style.set_border_width_all(2)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var now_ms: int = Time.get_ticks_msec()
+			if mb.double_click or (now_ms - _last_click_msec <= DOUBLE_CLICK_MS):
+				_last_click_msec = 0
+				slot_double_clicked.emit(self)
+			else:
+				_last_click_msec = now_ms
+				slot_clicked.emit(self)
+			accept_event()
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if not is_player_side or unit == null:
+	if not is_player_side or unit == null or unit.actions_left <= 0 or unit.is_stunned:
 		return null
-	if unit.actions_left <= 0 or unit.is_stunned or unit.current_attack <= 0 or _get_dormant_turns(unit) > 0:
-		return null
-
 	var preview := Label.new()
-	preview.text = "%s (%d)" % [tr(unit.creature_def.name_key), unit.current_attack]
+	preview.text = tr(unit.creature_def.name_key)
 	set_drag_preview(preview)
 	return {
-		"type": "unit_attack",
-		"attacker_slot": slot_index,
-		"unit": unit
-	}
-
-
-func _get_spell_drag_data(_at_position: Vector2) -> Variant:
-	if not is_player_side or unit == null or unit.bound_spell == null:
-		return null
-	if not unit.can_cast_bound_spell(last_available_mana):
-		return null
-
-	var preview := Label.new()
-	preview.text = tr(unit.bound_spell.name_key)
-	set_drag_preview(preview)
-	return {
-		"type": "unit_spell",
-		"caster_slot": slot_index,
-		"spell": unit.bound_spell,
-		"caster": unit
+		"type": "board_attack",
+		"attacker_slot": slot_index
 	}
 
 
@@ -386,140 +456,44 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
 	var d: Dictionary = data
-	var drag_type: String = str(d.get("type", ""))
-
-	if drag_type == "hand_card" or drag_type == "card":
-		if not is_player_side:
-			return false
-		if unit == null:
-			return true
-		var card_inst: CardInstance = d.get("card", null) as CardInstance
-		if card_inst != null:
-			var tags: Array[String] = TraitRegistry.collect_unit_tags(card_inst)
-			return TraitRegistry.has_family(tags, "gluttony_absorb") or TraitRegistry.has_family(tags, "absorb") or TraitRegistry.has_family(tags, "magnetic")
-		return false
-
-	if drag_type == "unit_attack":
-		return (not is_player_side) and unit != null and not _is_unit_stealthed(unit)
-
-	if drag_type == "unit_spell":
-		if unit == null:
-			return false
-		var sp: SpellDefinition = d.get("spell", null) as SpellDefinition
-		if sp == null:
-			return false
-		if not is_player_side and (_is_unit_stealthed(unit) or _has_tag(unit, "elusive")):
-			return false
-		match sp.target_type:
-			SpellDefinition.TargetType.ENEMY_UNIT:
-				return not is_player_side
-			SpellDefinition.TargetType.ALLY_UNIT:
-				return is_player_side
-			SpellDefinition.TargetType.ANY_UNIT:
-				return true
-			_:
+	var kind: String = str(d.get("type", ""))
+	match kind:
+		"hand_card":
+			if not is_player_side:
 				return false
-
-	return false
+			if unit == null:
+				return true
+			var dropped_card: CardInstance = d.get("card", null) as CardInstance
+			if dropped_card != null and dropped_card.creature_def != null:
+				var tags: Array[String] = TraitRegistry.collect_unit_tags(dropped_card)
+				return TraitRegistry.has_family(tags, "magnetic") or TraitRegistry.has_family(tags, "gluttony_absorb")
+			return false
+		"board_attack":
+			return (not is_player_side) and unit != null
+		"board_spell":
+			return unit != null
+		_:
+			return false
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	var d: Dictionary = data
-	var drag_type: String = str(d.get("type", ""))
-
-	if drag_type == "hand_card" or drag_type == "card":
-		var hand_idx: int = int(d.get("hand_index", -1))
-		if hand_idx >= 0:
-			hand_card_dropped.emit(hand_idx, slot_index)
-	elif drag_type == "unit_attack":
-		var atk_slot: int = int(d.get("attacker_slot", -1))
-		if atk_slot >= 0:
-			unit_attack_dropped.emit(atk_slot, slot_index)
-	elif drag_type == "unit_spell":
-		var caster_slot: int = int(d.get("caster_slot", -1))
-		if caster_slot >= 0:
-			unit_spell_dropped.emit(caster_slot, slot_index)
+	match str(d.get("type", "")):
+		"hand_card":
+			hand_card_dropped.emit(int(d.get("hand_index", -1)), self)
+		"board_attack":
+			unit_attack_dropped.emit(int(d.get("attacker_slot", -1)), self)
+		"board_spell":
+			unit_spell_dropped.emit(int(d.get("caster_slot", -1)), self)
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			slot_clicked.emit(self)
-			accept_event()
-
-
-func _make_custom_tooltip(_for_text: String) -> Object:
-	if unit == null or unit.creature_def == null:
-		return null
-
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(vbox)
-
-	var school_name: String = tr(SCHOOL_KEYS.get(unit.creature_def.school, "SCHOOL_NONE"))
-	var title := Label.new()
-	title.text = "%s (%s) — %d / %d (%d)" % [
-		tr(unit.creature_def.name_key),
-		school_name,
-		unit.current_attack,
-		unit.current_health,
-		unit.max_health
-	]
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(title)
-
-	var active_tags: Array[String] = TraitRegistry.collect_unit_tags(unit)
-	var tip_lines: Array[String] = TraitRegistry.format_tooltip_lines(active_tags, unit)
-	for line in tip_lines:
-		var lbl := Label.new()
-		lbl.text = "• " + line
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.custom_minimum_size = Vector2(260, 0)
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(lbl)
-
-	if unit.bound_spell != null:
-		var sp_lbl := Label.new()
-		sp_lbl.text = "%s (%d | %d)" % [
-			tr(unit.bound_spell.name_key),
-			unit.bound_spell.mana_cost,
-			unit.get_bound_spell_power()
-		]
-		sp_lbl.add_theme_color_override("font_color", Color(0.65, 0.88, 1.0, 1.0))
-		sp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(sp_lbl)
-
-	return panel
-
-
-static func _is_unit_stealthed(u: CardInstance) -> bool:
-	if u == null:
+static func _is_unit_stealthed(inst: CardInstance) -> bool:
+	if inst == null:
 		return false
-	return u.has_stealth
-
-
-static func _has_tag(u: CardInstance, tag_name: String) -> bool:
-	if u == null:
-		return false
-	return u.has_tag(tag_name)
-
-
-static func _get_dormant_turns(u: CardInstance) -> int:
-	if u == null:
-		return 0
-	var val: Variant = u.get("dormant_turns_left")
-	return int(val) if typeof(val) == TYPE_INT else 0
-
-
-func _safe_fmt(key: String, args: Array, fallback: String, use_plural: bool = false) -> String:
-	var tmpl: String = tr_n(key, key, int(args[0])) if (use_plural and not args.is_empty()) else tr(key)
-	if tmpl == key or not tmpl.contains("%"):
-		return fallback
-	return tmpl % args
+	var stealthed_prop: Variant = inst.get("is_stealthed")
+	if stealthed_prop != null and bool(stealthed_prop):
+		return true
+	var tags: Array[String] = TraitRegistry.collect_unit_tags(inst)
+	return TraitRegistry.has_family(tags, "stealth") and inst.turns_on_board == 0

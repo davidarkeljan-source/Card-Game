@@ -5,43 +5,61 @@ signal end_turn_pressed
 
 const SLOT_SCENE: PackedScene = preload("res://board/board_slot.tscn")
 const CARD_SCENE: PackedScene = preload("res://board/card_widget.tscn")
+const ENV_ART_DIR: String = "res://assets/environments/"
+const ENV_ART_EXTENSIONS: Array[String] = ["png", "webp", "jpg"]
+const MAX_LOG_ENTRIES: int = 35
+const ALTAR_SQUARE_SIZE: float = 132.0
+const ALTAR_MARGIN: float = 10.0
+const HAND_CARD_WIDTH: float = 148.0
+
+static var _env_art_cache: Dictionary = {}
 
 var sys: ActionSystem
 var visual_queue: VisualQueue = null
 var display_state: BattleState = null
-
 var selected_hand_index: int = -1
 var selected_player_slot: int = -1
 var selected_spell_caster_slot: int = -1
-var victory_reward_claimed: bool = false
-var _last_victory_gold: int = 0
-var _last_victory_env_id: String = ""
+var last_inspected_card: CardInstance = null
+var victory_reward: Dictionary = {}
+var log_history: Array[String] = []
+var is_log_expanded: bool = false
 
 var top_hud_label: Label
 var hint_label: Label
 var hand_count_label: Label
-var altar_label: Label
-var altar_activate_btn: Button
 var enemy_hero_btn: Button
 var return_hub_btn: Button
-var ctx_spell_btn: Button
-var ctx_cancel_btn: Button
-var inspect_btn: Button
+var context_spell_btn: Button
+var log_last_label: Label
 var log_toggle_btn: Button
-var log_panel: PanelContainer
-var log_text_label: RichTextLabel
-var _deck_info_label: Label
-var _inspect_popup: CardInspectPopup
-
+var log_drawer_panel: PanelContainer
+var log_history_label: Label
 var enemy_row: HBoxContainer
 var player_row: HBoxContainer
 var hand_row: HBoxContainer
+var inspect_popup: CardInspectPopup
+
+var altar_square: PanelContainer
+var _altar_style: StyleBoxFlat
+var _altar_bg_rect: ColorRect
+var _altar_image: TextureRect
+var _altar_fill_rect: ColorRect
+var _altar_name_panel: PanelContainer
+var _altar_name_label: Label
+var _altar_charge_panel: PanelContainer
+var _altar_charge_label: Label
+
+var enemy_env_indicator: PanelContainer
+var _enemy_env_style: StyleBoxFlat
+var _enemy_env_label: Label
+var player_env_indicator: PanelContainer
+var _player_env_style: StyleBoxFlat
+var _player_env_label: Label
 
 var enemy_slots: Array[BoardSlot] = []
 var player_slots: Array[BoardSlot] = []
 var hand_widgets: Array[CardWidget] = []
-var _log_lines: Array[String] = []
-var _log_expanded: bool = false
 
 
 func setup_view(p_sys: ActionSystem) -> void:
@@ -53,20 +71,12 @@ func setup_view(p_sys: ActionSystem) -> void:
 
 
 func set_victory_reward(reward: Dictionary) -> void:
-	victory_reward_claimed = true
-	_last_victory_gold = int(reward.get("gold", 0))
-	_last_victory_env_id = str(reward.get("env_id", ""))
+	victory_reward = reward.duplicate(true)
 
 
 func _build_ui() -> void:
-	for child in get_children():
-		child.queue_free()
-	enemy_slots.clear()
-	player_slots.clear()
-	hand_widgets.clear()
-
 	var bg := ColorRect.new()
-	bg.color = Color(0.10, 0.13, 0.13, 1.0)
+	bg.color = Color(0.11, 0.14, 0.13, 1.0)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -75,13 +85,13 @@ func _build_ui() -> void:
 	root_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_vbox.offset_left = 8.0
 	root_vbox.offset_right = -8.0
-	root_vbox.offset_top = 6.0
-	root_vbox.offset_bottom = -6.0
-	root_vbox.add_theme_constant_override("separation", 6)
+	root_vbox.offset_top = 4.0
+	root_vbox.offset_bottom = -4.0
+	root_vbox.add_theme_constant_override("separation", 4)
 	root_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root_vbox)
 
-	# Верхняя панель HUD
+	# 1. Верхняя полоса
 	var top_bar := HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 8)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -89,107 +99,107 @@ func _build_ui() -> void:
 
 	top_hud_label = Label.new()
 	top_hud_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_hud_label.clip_text = true
-	top_hud_label.add_theme_font_size_override("font_size", 13)
 	top_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(top_hud_label)
 
 	return_hub_btn = Button.new()
 	return_hub_btn.text = tr("UI_BATTLE_RETURN_HUB")
-	return_hub_btn.custom_minimum_size = Vector2(156, 38)
+	return_hub_btn.custom_minimum_size = Vector2(150.0, 36.0)
 	return_hub_btn.visible = false
 	return_hub_btn.pressed.connect(func() -> void:
-		if not _is_input_blocked():
+		if not _is_interaction_blocked():
 			GameDirector.go_to_hub()
 	)
 	top_bar.add_child(return_hub_btn)
 
 	enemy_hero_btn = Button.new()
-	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % 30
-	enemy_hero_btn.custom_minimum_size = Vector2(174, 38)
+	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % sys.state.enemy_hp
+	enemy_hero_btn.custom_minimum_size = Vector2(175.0, 36.0)
 	enemy_hero_btn.pressed.connect(_on_enemy_hero_clicked)
 	top_bar.add_child(enemy_hero_btn)
 
 	var boss_view_btn := Button.new()
 	boss_view_btn.text = tr("UI_BATTLE_BOSS_VIEW")
-	boss_view_btn.custom_minimum_size = Vector2(124, 38)
+	boss_view_btn.custom_minimum_size = Vector2(125.0, 36.0)
 	boss_view_btn.pressed.connect(func() -> void:
-		if not _is_input_blocked():
+		if not _is_interaction_blocked():
 			EventBus.toggle_boss_view_requested.emit(true)
 	)
 	top_bar.add_child(boss_view_btn)
 
 	var end_btn := Button.new()
 	end_btn.text = tr("UI_BATTLE_END_TURN")
-	end_btn.custom_minimum_size = Vector2(122, 38)
+	end_btn.custom_minimum_size = Vector2(125.0, 36.0)
 	end_btn.pressed.connect(func() -> void:
-		if _is_input_blocked():
+		if _is_interaction_blocked():
 			return
 		_clear_selection()
 		end_turn_pressed.emit()
 	)
 	top_bar.add_child(end_btn)
 
-	# Центральная зона: Алтарь (174) + 7x2 слотов (912) + Правая панель (158) = 1256 px <= 1264 px
-	var mid_hbox := HBoxContainer.new()
-	mid_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid_hbox.add_theme_constant_override("separation", 6)
-	mid_hbox.mouse_filter = Control.MOUSE_FILTER_PASS
-	root_vbox.add_child(mid_hbox)
-
-	# Левая колонка: Алтарь окружения
-	var altar_panel := PanelContainer.new()
-	altar_panel.custom_minimum_size = Vector2(174, 0)
-	altar_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	mid_hbox.add_child(altar_panel)
-
-	var altar_vbox := VBoxContainer.new()
-	altar_vbox.add_theme_constant_override("separation", 6)
-	altar_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
-	altar_panel.add_child(altar_vbox)
-
-	altar_label = Label.new()
-	altar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	altar_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	altar_label.add_theme_font_size_override("font_size", 11)
-	altar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	altar_vbox.add_child(altar_label)
-
-	altar_activate_btn = Button.new()
-	altar_activate_btn.text = tr("UI_BATTLE_ALTAR_ACTIVATE")
-	altar_activate_btn.custom_minimum_size = Vector2(0, 38)
-	altar_activate_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	altar_activate_btn.add_theme_font_size_override("font_size", 11)
-	altar_activate_btn.pressed.connect(_on_activate_altar_pressed)
-	altar_vbox.add_child(altar_activate_btn)
-
-	# Центр: 7 слотов врага + 7 слотов игрока
+	# 2. Расширенный стол на всю ширину с маленькими индикаторами окружения у рядов
 	var lanes_vbox := VBoxContainer.new()
 	lanes_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lanes_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lanes_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	lanes_vbox.add_theme_constant_override("separation", 8)
 	lanes_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
-	mid_hbox.add_child(lanes_vbox)
+	root_vbox.add_child(lanes_vbox)
+
+	var enemy_lane := HBoxContainer.new()
+	enemy_lane.alignment = BoxContainer.ALIGNMENT_CENTER
+	enemy_lane.add_theme_constant_override("separation", 6)
+	enemy_lane.mouse_filter = Control.MOUSE_FILTER_PASS
+	lanes_vbox.add_child(enemy_lane)
+
+	var e_ind: Dictionary = _build_env_indicator()
+	enemy_env_indicator = e_ind["panel"] as PanelContainer
+	_enemy_env_style = e_ind["style"] as StyleBoxFlat
+	_enemy_env_label = e_ind["label"] as Label
+	enemy_lane.add_child(enemy_env_indicator)
 
 	enemy_row = HBoxContainer.new()
 	enemy_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	enemy_row.add_theme_constant_override("separation", 5)
+	enemy_row.add_theme_constant_override("separation", 6)
 	enemy_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	lanes_vbox.add_child(enemy_row)
+	enemy_lane.add_child(enemy_row)
+
+	var enemy_right_spacer := Control.new()
+	enemy_right_spacer.custom_minimum_size = Vector2(30.0, 0.0)
+	enemy_right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	enemy_lane.add_child(enemy_right_spacer)
+
+	var player_lane := HBoxContainer.new()
+	player_lane.alignment = BoxContainer.ALIGNMENT_CENTER
+	player_lane.add_theme_constant_override("separation", 6)
+	player_lane.mouse_filter = Control.MOUSE_FILTER_PASS
+	lanes_vbox.add_child(player_lane)
+
+	var p_ind: Dictionary = _build_env_indicator()
+	player_env_indicator = p_ind["panel"] as PanelContainer
+	_player_env_style = p_ind["style"] as StyleBoxFlat
+	_player_env_label = p_ind["label"] as Label
+	player_lane.add_child(player_env_indicator)
 
 	player_row = HBoxContainer.new()
 	player_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	player_row.add_theme_constant_override("separation", 5)
+	player_row.add_theme_constant_override("separation", 6)
 	player_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	lanes_vbox.add_child(player_row)
+	player_lane.add_child(player_row)
+
+	var player_right_spacer := Control.new()
+	player_right_spacer.custom_minimum_size = Vector2(30.0, 0.0)
+	player_right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_lane.add_child(player_right_spacer)
 
 	for i in range(sys.state.config.board_slots_per_side):
 		var e_slot: BoardSlot = SLOT_SCENE.instantiate()
 		e_slot.slot_index = i
 		e_slot.is_player_side = false
 		e_slot.slot_clicked.connect(_on_slot_clicked)
-		e_slot.unit_attack_dropped.connect(_on_unit_attack_dropped)
-		e_slot.unit_spell_dropped.connect(_on_unit_spell_dropped)
+		e_slot.slot_double_clicked.connect(_on_slot_double_clicked)
+		_connect_optional_drag_signals(e_slot)
 		enemy_row.add_child(e_slot)
 		enemy_slots.append(e_slot)
 
@@ -197,129 +207,241 @@ func _build_ui() -> void:
 		p_slot.slot_index = i
 		p_slot.is_player_side = true
 		p_slot.slot_clicked.connect(_on_slot_clicked)
+		p_slot.slot_double_clicked.connect(_on_slot_double_clicked)
 		p_slot.spell_button_clicked.connect(_on_slot_spell_clicked)
-		p_slot.hand_card_dropped.connect(_on_hand_card_dropped)
-		p_slot.unit_spell_dropped.connect(_on_unit_spell_dropped)
+		_connect_optional_drag_signals(p_slot)
 		player_row.add_child(p_slot)
 		player_slots.append(p_slot)
 
-	# Правая колонка: Колода / Сброс, История и Осмотр
-	var right_panel := PanelContainer.new()
-	right_panel.custom_minimum_size = Vector2(158, 0)
-	right_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	mid_hbox.add_child(right_panel)
-
-	var right_vbox := VBoxContainer.new()
-	right_vbox.add_theme_constant_override("separation", 6)
-	right_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
-	right_panel.add_child(right_vbox)
-
-	_deck_info_label = Label.new()
-	_deck_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_deck_info_label.clip_text = false
-	_deck_info_label.add_theme_font_size_override("font_size", 11)
-	_deck_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right_vbox.add_child(_deck_info_label)
-
-	var right_spacer := Control.new()
-	right_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right_vbox.add_child(right_spacer)
-
-	log_toggle_btn = Button.new()
-	log_toggle_btn.text = tr("UI_BATTLE_LOG_EXPAND")
-	log_toggle_btn.custom_minimum_size = Vector2(0, 34)
-	log_toggle_btn.add_theme_font_size_override("font_size", 11)
-	log_toggle_btn.pressed.connect(func() -> void:
-		_log_expanded = not _log_expanded
-		log_panel.visible = _log_expanded
-		log_toggle_btn.text = tr("UI_BATTLE_LOG_COLLAPSE" if _log_expanded else "UI_BATTLE_LOG_EXPAND")
-	)
-	right_vbox.add_child(log_toggle_btn)
-
-	inspect_btn = Button.new()
-	inspect_btn.text = tr("UI_SHOP_INSPECT")
-	inspect_btn.custom_minimum_size = Vector2(0, 34)
-	inspect_btn.add_theme_font_size_override("font_size", 11)
-	inspect_btn.pressed.connect(_on_inspect_pressed)
-	right_vbox.add_child(inspect_btn)
-
-	# Заголовок руки и подсказки
-	var hand_header := HBoxContainer.new()
-	hand_header.add_theme_constant_override("separation", 8)
-	hand_header.mouse_filter = Control.MOUSE_FILTER_PASS
-	root_vbox.add_child(hand_header)
+	# 3. Компактная нижняя полоса (подсказка, последняя запись лога, контекстное умение, кнопка истории)
+	var bottom_bar := HBoxContainer.new()
+	bottom_bar.custom_minimum_size = Vector2(0.0, 34.0)
+	bottom_bar.add_theme_constant_override("separation", 8)
+	bottom_bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	root_vbox.add_child(bottom_bar)
 
 	hand_count_label = Label.new()
-	hand_count_label.custom_minimum_size = Vector2(110, 0)
-	hand_count_label.add_theme_font_size_override("font_size", 12)
+	hand_count_label.custom_minimum_size = Vector2(96.0, 0.0)
 	hand_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hand_header.add_child(hand_count_label)
+	bottom_bar.add_child(hand_count_label)
 
 	hint_label = Label.new()
 	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_label.clip_text = true
-	hint_label.add_theme_font_size_override("font_size", 12)
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hand_header.add_child(hint_label)
+	bottom_bar.add_child(hint_label)
 
-	ctx_spell_btn = Button.new()
-	ctx_spell_btn.custom_minimum_size = Vector2(210, 30)
-	ctx_spell_btn.visible = false
-	ctx_spell_btn.add_theme_font_size_override("font_size", 11)
-	ctx_spell_btn.pressed.connect(func() -> void:
-		if selected_player_slot != -1 and selected_player_slot < player_slots.size():
-			_on_slot_spell_clicked(player_slots[selected_player_slot])
-	)
-	hand_header.add_child(ctx_spell_btn)
+	log_last_label = Label.new()
+	log_last_label.text = tr("UI_LOG_EMPTY")
+	log_last_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_last_label.clip_text = true
+	log_last_label.modulate = Color(0.76, 0.89, 1.0, 0.92)
+	log_last_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_bar.add_child(log_last_label)
 
-	ctx_cancel_btn = Button.new()
-	ctx_cancel_btn.text = tr("UI_CTX_CANCEL_TARGET")
-	ctx_cancel_btn.custom_minimum_size = Vector2(160, 30)
-	ctx_cancel_btn.visible = false
-	ctx_cancel_btn.add_theme_font_size_override("font_size", 11)
-	ctx_cancel_btn.pressed.connect(func() -> void:
-		_clear_selection()
-		refresh_all()
-	)
-	hand_header.add_child(ctx_cancel_btn)
+	context_spell_btn = Button.new()
+	context_spell_btn.custom_minimum_size = Vector2(210.0, 34.0)
+	context_spell_btn.visible = false
+	context_spell_btn.pressed.connect(_on_context_spell_pressed)
+	bottom_bar.add_child(context_spell_btn)
 
-	# Ряд карт в руке (пул виджетов)
+	log_toggle_btn = Button.new()
+	log_toggle_btn.text = tr("UI_LOG_HISTORY_SHOW")
+	log_toggle_btn.custom_minimum_size = Vector2(118.0, 34.0)
+	log_toggle_btn.pressed.connect(_on_toggle_log_drawer)
+	bottom_bar.add_child(log_toggle_btn)
+
+	# 4. Увеличенная зона руки (слева оставлено место под квадрат Алтаря)
+	var bottom_area := HBoxContainer.new()
+	bottom_area.custom_minimum_size = Vector2(0.0, 214.0)
+	bottom_area.add_theme_constant_override("separation", 6)
+	bottom_area.mouse_filter = Control.MOUSE_FILTER_PASS
+	root_vbox.add_child(bottom_area)
+
+	var altar_spacer := Control.new()
+	altar_spacer.custom_minimum_size = Vector2(ALTAR_SQUARE_SIZE + ALTAR_MARGIN, 0.0)
+	altar_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_area.add_child(altar_spacer)
+
 	hand_row = HBoxContainer.new()
+	hand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_row.custom_minimum_size = Vector2(0, 206)
-	hand_row.add_theme_constant_override("separation", 5)
+	hand_row.custom_minimum_size = Vector2(0.0, 214.0)
+	hand_row.add_theme_constant_override("separation", 6)
 	hand_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	root_vbox.add_child(hand_row)
+	bottom_area.add_child(hand_row)
 
 	for i in range(sys.state.config.hand_limit):
-		var widget: CardWidget = CARD_SCENE.instantiate()
-		widget.visible = false
-		widget.card_clicked.connect(_on_hand_card_clicked)
-		hand_row.add_child(widget)
-		hand_widgets.append(widget)
+		hand_widgets.append(_create_hand_widget())
 
-	# Всплывающая панель истории боя
-	log_panel = PanelContainer.new()
-	log_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	log_panel.offset_left = -460.0
-	log_panel.offset_right = -172.0
-	log_panel.offset_top = -170.0
-	log_panel.offset_bottom = 110.0
-	log_panel.visible = false
-	log_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(log_panel)
+	# 5. Квадрат Алтаря окружения в нижнем левом углу
+	_build_altar_square()
 
-	log_text_label = RichTextLabel.new()
-	log_text_label.scroll_following = true
-	log_text_label.add_theme_font_size_override("normal_font_size", 12)
-	log_text_label.text = tr("UI_BATTLE_LOG_EMPTY")
-	log_text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	log_panel.add_child(log_text_label)
+	# 6. Выдвижная история боя над нижней панелью
+	log_drawer_panel = PanelContainer.new()
+	log_drawer_panel.visible = false
+	log_drawer_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	log_drawer_panel.offset_left = -460.0
+	log_drawer_panel.offset_top = -410.0
+	log_drawer_panel.offset_right = -12.0
+	log_drawer_panel.offset_bottom = -258.0
+	log_drawer_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(log_drawer_panel)
 
-	# Модальное окно осмотра карты
-	_inspect_popup = CardInspectPopup.new()
-	add_child(_inspect_popup)
+	var scroll := ScrollContainer.new()
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	log_drawer_panel.add_child(scroll)
+
+	log_history_label = Label.new()
+	log_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_history_label.custom_minimum_size = Vector2(420.0, 0.0)
+	log_history_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.add_child(log_history_label)
+
+	inspect_popup = CardInspectPopup.new()
+	add_child(inspect_popup)
+
+
+func _build_env_indicator() -> Dictionary:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(30.0, 64.0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.14, 0.17, 0.18, 0.55)
+	style.border_color = Color(0.32, 0.36, 0.38, 0.55)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	panel.add_theme_stylebox_override("panel", style)
+
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(lbl)
+
+	return {
+		"panel": panel,
+		"style": style,
+		"label": lbl
+	}
+
+
+func _build_altar_square() -> void:
+	altar_square = PanelContainer.new()
+	altar_square.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	altar_square.offset_left = ALTAR_MARGIN
+	altar_square.offset_bottom = -ALTAR_MARGIN
+	altar_square.offset_right = ALTAR_MARGIN + ALTAR_SQUARE_SIZE
+	altar_square.offset_top = -(ALTAR_MARGIN + ALTAR_SQUARE_SIZE)
+	altar_square.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	altar_square.mouse_filter = Control.MOUSE_FILTER_STOP
+	altar_square.gui_input.connect(_on_altar_square_gui_input)
+
+	_altar_style = StyleBoxFlat.new()
+	_altar_style.bg_color = Color(0.18, 0.16, 0.24, 0.96)
+	_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
+	_altar_style.set_border_width_all(2)
+	_altar_style.set_corner_radius_all(10)
+	altar_square.add_theme_stylebox_override("panel", _altar_style)
+	add_child(altar_square)
+
+	var layer := Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	altar_square.add_child(layer)
+
+	_altar_bg_rect = ColorRect.new()
+	_altar_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_altar_bg_rect.color = Color(0.22, 0.20, 0.28, 1.0)
+	_altar_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_altar_bg_rect)
+
+	_altar_image = TextureRect.new()
+	_altar_image.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_altar_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_altar_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_altar_image.visible = false
+	_altar_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_altar_image)
+
+	_altar_fill_rect = ColorRect.new()
+	_altar_fill_rect.anchor_left = 0.0
+	_altar_fill_rect.anchor_right = 1.0
+	_altar_fill_rect.anchor_top = 1.0
+	_altar_fill_rect.anchor_bottom = 1.0
+	_altar_fill_rect.color = Color(0.45, 0.65, 0.96, 0.26)
+	_altar_fill_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_altar_fill_rect)
+
+	_altar_name_panel = PanelContainer.new()
+	_altar_name_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_altar_name_panel.offset_left = 5.0
+	_altar_name_panel.offset_right = -5.0
+	_altar_name_panel.offset_top = 5.0
+	_altar_name_panel.offset_bottom = 39.0
+	_altar_name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_style := StyleBoxFlat.new()
+	name_style.bg_color = Color(0.06, 0.06, 0.10, 0.78)
+	name_style.set_corner_radius_all(5)
+	name_style.content_margin_left = 3
+	name_style.content_margin_right = 3
+	name_style.content_margin_top = 2
+	name_style.content_margin_bottom = 2
+	_altar_name_panel.add_theme_stylebox_override("panel", name_style)
+	layer.add_child(_altar_name_panel)
+
+	_altar_name_label = Label.new()
+	_altar_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_altar_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_altar_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_altar_name_label.max_lines_visible = 2
+	_altar_name_label.add_theme_font_size_override("font_size", 10)
+	_altar_name_label.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88, 1.0))
+	_altar_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_altar_name_panel.add_child(_altar_name_label)
+
+	_altar_charge_panel = PanelContainer.new()
+	_altar_charge_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_altar_charge_panel.offset_left = 10.0
+	_altar_charge_panel.offset_right = -10.0
+	_altar_charge_panel.offset_top = -34.0
+	_altar_charge_panel.offset_bottom = -6.0
+	_altar_charge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var charge_style := StyleBoxFlat.new()
+	charge_style.bg_color = Color(0.06, 0.08, 0.10, 0.82)
+	charge_style.set_corner_radius_all(6)
+	charge_style.content_margin_left = 4
+	charge_style.content_margin_right = 4
+	_altar_charge_panel.add_theme_stylebox_override("panel", charge_style)
+	layer.add_child(_altar_charge_panel)
+
+	_altar_charge_label = Label.new()
+	_altar_charge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_altar_charge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_altar_charge_label.add_theme_font_size_override("font_size", 15)
+	_altar_charge_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_altar_charge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_altar_charge_panel.add_child(_altar_charge_label)
+
+
+func _create_hand_widget() -> CardWidget:
+	var widget: CardWidget = CARD_SCENE.instantiate()
+	widget.visible = false
+	widget.card_clicked.connect(_on_hand_card_clicked)
+	widget.card_double_clicked.connect(_on_hand_card_double_clicked)
+	hand_row.add_child(widget)
+	return widget
+
+
+func _connect_optional_drag_signals(slot: BoardSlot) -> void:
+	if slot.has_signal("hand_card_dropped"):
+		slot.connect("hand_card_dropped", _on_hand_card_dropped)
+	if slot.has_signal("unit_attack_dropped"):
+		slot.connect("unit_attack_dropped", _on_unit_attack_dropped)
+	if slot.has_signal("unit_spell_dropped"):
+		slot.connect("unit_spell_dropped", _on_unit_spell_dropped)
 
 
 func refresh_all() -> void:
@@ -327,121 +449,227 @@ func refresh_all() -> void:
 		return
 	var st: BattleState = display_state if display_state != null else sys.state
 
-	var locked_mana: int = int(st.get("player_locked_mana")) if "player_locked_mana" in st else 0
-	if locked_mana > 0:
-		top_hud_label.text = "%s (-%d)" % [
-			tr("UI_BATTLE_HUD") % [st.turn_number, st.player_hp, st.player_mana, st.player_max_mana, st.player_deck.size()],
-			locked_mana
-		]
-	else:
-		top_hud_label.text = tr("UI_BATTLE_HUD") % [
-			st.turn_number, st.player_hp, st.player_mana, st.player_max_mana, st.player_deck.size()
-		]
-
+	top_hud_label.text = tr("UI_BATTLE_HUD") % [
+		st.turn_number, st.player_hp, st.player_mana, st.player_max_mana, st.player_deck.size()
+	]
 	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % st.enemy_hp
 	hand_count_label.text = tr("UI_BATTLE_HAND") % [st.player_hand.size(), st.config.hand_limit]
 
-	var player_pile_fmt: String = tr("UI_PILE_PLAYER_PAIR")
-	var player_pile_str: String = (player_pile_fmt % [st.player_deck.size(), st.player_discard.size()]) if player_pile_fmt.count("%") == 2 else ("%s: %d | %d" % [tr("UI_PILE_PLAYER_DECK"), st.player_deck.size(), st.player_discard.size()])
-	var boss_pile_fmt: String = tr("UI_PILE_BOSS_PAIR")
-	var boss_pile_str: String = (boss_pile_fmt % [st.enemy_deck.size(), st.enemy_discard.size()]) if boss_pile_fmt.count("%") == 2 else ("%s: %d | %d" % [tr("UI_PILE_ENEMY_DECK"), st.enemy_deck.size(), st.enemy_discard.size()])
-	_deck_info_label.text = "%s\n%s" % [player_pile_str, boss_pile_str]
-
-	_refresh_altar(st)
+	_refresh_altar_square(st)
+	_update_env_indicator(st.enemy_half_env, _enemy_env_style, _enemy_env_label, enemy_env_indicator)
+	_update_env_indicator(st.player_half_env, _player_env_style, _player_env_label, player_env_indicator)
 
 	for i in range(player_slots.size()):
 		player_slots[i].set_unit(st.player_board[i], st.player_mana)
 		enemy_slots[i].set_unit(st.enemy_board[i], st.enemy_mana)
-
-	if selected_player_slot != -1 and selected_player_slot < player_slots.size():
+	if selected_player_slot >= 0 and selected_player_slot < player_slots.size():
 		player_slots[selected_player_slot].set_highlighted(true)
-	if selected_spell_caster_slot != -1 and selected_spell_caster_slot < player_slots.size():
+	if selected_spell_caster_slot >= 0 and selected_spell_caster_slot < player_slots.size():
 		player_slots[selected_spell_caster_slot].set_highlighted(true)
 
 	_refresh_hand_widgets(st)
-	_refresh_context_controls(st)
+	_refresh_context_spell_button(st)
 
-
-func _refresh_altar(st: BattleState) -> void:
-	var lines: Array[String] = [tr("UI_BATTLE_ALTAR_TITLE")]
-	if st.player_prepared_env != null:
-		lines.append(tr(st.player_prepared_env.name_key))
-		if st.player_prepared_env.is_ready_to_activate():
-			lines.append(tr("UI_ALTAR_COMPACT_READY"))
+	if st.game_over:
+		return_hub_btn.visible = true
+		if st.player_won:
+			if not victory_reward.is_empty():
+				var gold_earned: int = int(victory_reward.get("gold", 0))
+				var unlocked_env: String = str(victory_reward.get("env_id", ""))
+				var env_suffix: String = ""
+				if unlocked_env != "":
+					var z: ZoneEffect = GameData.get_environment(unlocked_env)
+					var env_name: String = tr(z.name_key) if z != null else tr(unlocked_env)
+					env_suffix = tr("UI_WIN_ENV_UNLOCKED") % env_name
+				hint_label.text = tr("UI_WIN_REWARD_HINT") % [gold_earned, env_suffix]
+			else:
+				hint_label.text = tr("UI_WIN_HINT")
 		else:
-			lines.append(tr("UI_ALTAR_COMPACT_CHARGE") % [
-				st.player_prepared_env.current_progress,
-				st.player_prepared_env.target_count
-			])
-		var can_activate: bool = st.player_prepared_env.is_ready_to_activate()
-		if st.has_method("can_activate_prepared_environment"):
-			can_activate = st.can_activate_prepared_environment(true)
-		altar_activate_btn.disabled = not can_activate
+			hint_label.text = tr("UI_LOSE_HINT")
+	elif selected_hand_index != -1:
+		hint_label.text = tr("UI_HINT_HAND")
+	elif selected_spell_caster_slot != -1:
+		hint_label.text = tr("UI_HINT_SPELL")
+	elif selected_player_slot != -1:
+		hint_label.text = tr("UI_HINT_ATTACK")
 	else:
-		altar_activate_btn.disabled = true
+		hint_label.text = tr("UI_HINT_IDLE")
 
-	var active_env_ref: ZoneEffect = st.player_half_env if st.player_half_env != null else st.enemy_half_env
-	if active_env_ref != null:
-		lines.append("%s (%d)" % [tr(active_env_ref.name_key), active_env_ref.remaining_turns])
+
+func _refresh_altar_square(st: BattleState) -> void:
+	if altar_square == null:
+		return
+	var prep: ZoneEffect = st.player_prepared_env
+	if prep == null:
+		altar_square.visible = false
+		return
+
+	altar_square.visible = true
+	var is_active_visual: bool = st.has_player_active_env()
+	var is_ready: bool = prep.is_ready_to_activate()
+	var tex: Texture2D = _resolve_env_texture(prep.id, is_active_visual)
+
+	if tex != null:
+		_altar_image.texture = tex
+		_altar_image.visible = true
+		_altar_bg_rect.visible = false
 	else:
-		lines.append(tr("UI_NONE"))
+		_altar_image.texture = null
+		_altar_image.visible = false
+		_altar_bg_rect.visible = true
+		if is_active_visual:
+			_altar_bg_rect.color = Color(0.16, 0.44, 0.34, 1.0)
+		elif is_ready:
+			_altar_bg_rect.color = Color(0.56, 0.40, 0.14, 1.0)
+		else:
+			_altar_bg_rect.color = Color(0.22, 0.20, 0.28, 1.0)
 
-	altar_label.text = "\n".join(lines)
+	var env_name: String = tr(prep.name_key) if prep.name_key != "" else prep.id
+	_altar_name_panel.visible = not is_active_visual
+	_altar_name_label.text = env_name
+
+	_altar_charge_panel.visible = true
+	_altar_charge_label.text = "%d/%d" % [prep.current_progress, prep.target_count]
+
+	var ratio: float = clampf(float(prep.current_progress) / float(maxi(1, prep.target_count)), 0.0, 1.0)
+	_altar_fill_rect.anchor_top = 1.0 - ratio
+	if is_active_visual:
+		_altar_fill_rect.color = Color(0.24, 0.84, 0.56, 0.24)
+	elif is_ready:
+		_altar_fill_rect.color = Color(1.0, 0.82, 0.24, 0.34)
+	else:
+		_altar_fill_rect.color = Color(0.45, 0.65, 0.96, 0.26)
+
+	if is_ready:
+		_altar_style.border_color = Color(1.0, 0.82, 0.22, 1.0)
+		_altar_style.set_border_width_all(3)
+	elif is_active_visual:
+		_altar_style.border_color = Color(0.26, 0.88, 0.56, 1.0)
+		_altar_style.set_border_width_all(3)
+	else:
+		_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
+		_altar_style.set_border_width_all(2)
+
+	var tip_lines: Array[String] = [
+		tr("UI_ALTAR_CARD") % env_name,
+		tr("UI_ALTAR_CHARGE_DMG") % [prep.current_progress, prep.target_count]
+	]
+	if not st.can_accumulate_env_progress() and not is_ready:
+		tip_lines.append(tr("UI_ALTAR_WAITING"))
+	altar_square.tooltip_text = "\n".join(tip_lines)
+
+
+func _update_env_indicator(env: ZoneEffect, style: StyleBoxFlat, lbl: Label, panel: PanelContainer) -> void:
+	if env == null:
+		style.bg_color = Color(0.14, 0.17, 0.18, 0.55)
+		style.border_color = Color(0.32, 0.36, 0.38, 0.55)
+		style.set_border_width_all(1)
+		lbl.text = "–"
+		lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.60, 0.70))
+		panel.tooltip_text = tr("UI_ALTAR_EMPTY")
+		return
+
+	if env.owner_is_player:
+		style.bg_color = Color(0.14, 0.52, 0.34, 0.96)
+		style.border_color = Color(0.42, 0.96, 0.68, 1.0)
+	else:
+		style.bg_color = Color(0.58, 0.18, 0.16, 0.96)
+		style.border_color = Color(1.0, 0.48, 0.38, 1.0)
+	style.set_border_width_all(2)
+	lbl.text = "●\n%d" % env.remaining_turns
+	lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	var env_name: String = tr(env.name_key) if env.name_key != "" else env.id
+	panel.tooltip_text = tr("UI_ALTAR_HALF_FMT") % [env_name, env.remaining_turns]
+
+
+static func _resolve_env_texture(env_id: String, active_variant: bool) -> Texture2D:
+	if env_id == "":
+		return null
+	var suffix: String = "_active" if active_variant else ""
+	var cache_key: String = env_id + suffix
+	if _env_art_cache.has(cache_key):
+		return _env_art_cache[cache_key] as Texture2D
+
+	var resolved: Texture2D = null
+	for ext in ENV_ART_EXTENSIONS:
+		var candidate: String = "%s%s%s.%s" % [ENV_ART_DIR, env_id, suffix, ext]
+		if ResourceLoader.exists(candidate):
+			resolved = load(candidate) as Texture2D
+			break
+
+	_env_art_cache[cache_key] = resolved
+	return resolved
 
 
 func _refresh_hand_widgets(st: BattleState) -> void:
-	var count: int = st.player_hand.size()
+	var hand_count: int = st.player_hand.size()
+	while hand_widgets.size() < hand_count:
+		hand_widgets.append(_create_hand_widget())
+
+	if hand_count > 1:
+		var viewport_w: float = get_viewport_rect().size.x
+		if viewport_w <= 0.0:
+			viewport_w = 1280.0
+		var avail_w: float = maxf(600.0, viewport_w - (ALTAR_SQUARE_SIZE + ALTAR_MARGIN + 24.0))
+		var ideal_sep: float = 6.0
+		var needed_w: float = HAND_CARD_WIDTH * float(hand_count) + ideal_sep * float(hand_count - 1)
+		if needed_w > avail_w:
+			var fit_sep: int = floori((avail_w - HAND_CARD_WIDTH * float(hand_count)) / float(hand_count - 1))
+			hand_row.add_theme_constant_override("separation", maxi(-28, fit_sep))
+		else:
+			hand_row.add_theme_constant_override("separation", int(ideal_sep))
+
 	for i in range(hand_widgets.size()):
 		var w: CardWidget = hand_widgets[i]
-		if i < count:
+		if i < hand_count:
 			w.visible = true
 			w.setup_card(i, st.player_hand[i])
 			var is_sel: bool = (i == selected_hand_index)
 			w.set_selected(is_sel)
-			w.z_index = 1 if is_sel else 0
+			w.z_index = 2 if is_sel else 0
 		else:
 			w.visible = false
 			w.set_selected(false)
 			w.z_index = 0
 
+func _apply_hand_fan(visible_count: int) -> void:
+	if visible_count <= 1:
+		if hand_widgets.size() > 0:
+			hand_widgets[0].set_fan_transform(Vector2.ZERO, 0.0)
+		return
 
-func _refresh_context_controls(st: BattleState) -> void:
-	ctx_spell_btn.visible = false
-	ctx_cancel_btn.visible = (selected_hand_index != -1 or selected_player_slot != -1 or selected_spell_caster_slot != -1)
+	var center: float = float(visible_count - 1) * 0.5
+	for i in range(visible_count):
+		var t: float = (float(i) - center) / maxf(center, 1.0) # от -1.0 до +1.0
+		var rot_rad: float = deg_to_rad(t * 5.0)               # лёгкий наклон до ±5°
+		var y_drop: float = absf(t) * absf(t) * 14.0           # лёгкая дуга вниз по краям
+		hand_widgets[i].set_fan_transform(Vector2(0.0, y_drop), rot_rad)
+
+func _refresh_context_spell_button(st: BattleState) -> void:
+	if context_spell_btn == null:
+		return
+	if selected_spell_caster_slot != -1:
+		context_spell_btn.visible = true
+		context_spell_btn.disabled = false
+		context_spell_btn.text = tr("UI_CONTEXT_SPELL_CANCEL")
+		return
 
 	if selected_player_slot != -1 and selected_player_slot < st.player_board.size():
 		var u: CardInstance = st.player_board[selected_player_slot]
 		if u != null and u.bound_spell != null:
-			ctx_spell_btn.visible = true
-			var sp_name: String = tr(u.bound_spell.name_key)
-			if u.spell_cooldown_left > 0:
-				ctx_spell_btn.text = tr("UI_CTX_SPELL_CD") % [sp_name, u.spell_cooldown_left]
-				ctx_spell_btn.disabled = true
-			else:
-				ctx_spell_btn.text = tr("UI_CTX_CAST_SPELL") % [sp_name, u.bound_spell.mana_cost, u.get_bound_spell_power()]
-				ctx_spell_btn.disabled = not u.can_cast_bound_spell(st.player_mana)
+			context_spell_btn.visible = true
+			context_spell_btn.text = tr("UI_CONTEXT_SPELL_CAST") % [
+				tr(u.bound_spell.name_key),
+				u.bound_spell.mana_cost,
+				u.get_bound_spell_power()
+			]
+			context_spell_btn.disabled = not u.can_cast_bound_spell(st.player_mana)
+			return
 
-	if st.game_over:
-		return_hub_btn.visible = true
-		if st.player_won:
-			var win_env: ZoneEffect = GameData.get_environment(_last_victory_env_id) if _last_victory_env_id != "" else null
-			if win_env != null:
-				hint_label.text = tr("UI_BATTLE_WIN_ENV") % [_last_victory_gold, tr(win_env.name_key)]
-			else:
-				hint_label.text = tr("UI_BATTLE_WIN_GOLD") % _last_victory_gold
-		else:
-			hint_label.text = tr("UI_BATTLE_LOSE")
-	elif selected_hand_index != -1:
-		hint_label.text = tr("UI_HINT_HAND_SELECTED")
-	elif selected_spell_caster_slot != -1:
-		hint_label.text = tr("UI_HINT_SPELL_SELECTED")
-	elif selected_player_slot != -1:
-		hint_label.text = tr("UI_HINT_UNIT_SELECTED")
-	else:
-		hint_label.text = tr("UI_HINT_DEFAULT")
+	context_spell_btn.visible = false
 
 
-func _is_input_blocked() -> bool:
+func _is_interaction_blocked() -> bool:
 	if Dialogic.current_timeline != null:
 		return true
 	if visual_queue != null and visual_queue.is_playing:
@@ -449,46 +677,91 @@ func _is_input_blocked() -> bool:
 	return false
 
 
-func _execute_and_play(pre_state: BattleState) -> void:
-	BossMoodEvaluator.evaluate(sys.state)
+func _run_player_action(action_fn: Callable) -> void:
+	var pre_state: BattleState = sys.state.clone()
+	var ok: bool = bool(action_fn.call())
+	if not ok:
+		return
+	_clear_selection()
 	var cmds: Array[VisualCommand] = sys.pop_commands()
 	if visual_queue != null:
 		await visual_queue.play_commands(cmds, pre_state, sys.state)
-	else:
-		refresh_all()
+	_on_player_action_done()
 
+
+func _on_player_action_done() -> void:
+	BossMoodEvaluator.evaluate(sys.state)
+	refresh_all()
 	if not sys.state.game_over:
 		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
 		if sys.state.enemy_hp <= low_hp_threshold:
 			EventBus.battle_event_triggered.emit("boss_low_hp")
-		var player_env_on: bool = (sys.state.player_half_env != null and sys.state.player_half_env.owner_is_player) or (sys.state.enemy_half_env != null and sys.state.enemy_half_env.owner_is_player)
-		if player_env_on:
+		if sys.state.has_player_active_env():
 			EventBus.battle_event_triggered.emit("player_env_activated")
 
 
 func _on_hand_card_clicked(widget: CardWidget) -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
 	var idx: int = widget.hand_index
 	selected_hand_index = -1 if selected_hand_index == idx else idx
 	selected_player_slot = -1
 	selected_spell_caster_slot = -1
+	last_inspected_card = widget.card if selected_hand_index != -1 else null
 	refresh_all()
 
 
+func _on_hand_card_double_clicked(widget: CardWidget) -> void:
+	if _is_interaction_blocked() or widget == null or widget.card == null:
+		return
+	last_inspected_card = widget.card
+	inspect_popup.show_card_instance(widget.card)
+
+
+func _on_slot_double_clicked(slot: BoardSlot) -> void:
+	if _is_interaction_blocked() or slot == null or slot.unit == null:
+		return
+	last_inspected_card = slot.unit
+	inspect_popup.show_card_instance(slot.unit)
+
+
+func _on_altar_square_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			accept_event()
+			if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+				return
+			if sys.state.player_prepared_env != null and sys.state.player_prepared_env.is_ready_to_activate():
+				_on_activate_altar_pressed()
+
+
+func _on_context_spell_pressed() -> void:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+		return
+	if selected_spell_caster_slot != -1:
+		selected_spell_caster_slot = -1
+		refresh_all()
+		return
+	if selected_player_slot != -1 and selected_player_slot < player_slots.size():
+		_on_slot_spell_clicked(player_slots[selected_player_slot])
+
+
 func _on_slot_spell_clicked(slot: BoardSlot) -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
-	if not slot.is_player_side or slot.unit == null or slot.unit.bound_spell == null:
+	if not slot.is_player_side or slot.unit == null:
 		return
+	last_inspected_card = slot.unit
 	if not slot.unit.can_cast_bound_spell(sys.state.player_mana):
+		refresh_all()
 		return
 
-	if slot.unit.bound_spell.target_type == SpellDefinition.TargetType.NONE or slot.unit.bound_spell.effect_type == SpellDefinition.EffectType.DRAW_CARDS:
-		var pre: BattleState = sys.state.clone()
-		if sys.cast_unit_spell(true, slot.slot_index, -1):
-			_clear_selection()
-			await _execute_and_play(pre)
+	var tt: SpellDefinition.TargetType = slot.unit.bound_spell.target_type
+	if tt == SpellDefinition.TargetType.NONE or tt == SpellDefinition.TargetType.ALL_ENEMIES:
+		await _run_player_action(func() -> bool:
+			return sys.cast_unit_spell(true, slot.slot_index, -1)
+		)
 		return
 
 	selected_hand_index = -1
@@ -497,129 +770,146 @@ func _on_slot_spell_clicked(slot: BoardSlot) -> void:
 	refresh_all()
 
 
+func _can_spell_target_slot(slot: BoardSlot) -> bool:
+	var caster: CardInstance = sys.state.player_board[selected_spell_caster_slot]
+	if caster == null or caster.bound_spell == null:
+		return false
+	match caster.bound_spell.target_type:
+		SpellDefinition.TargetType.ENEMY_UNIT:
+			return not slot.is_player_side
+		SpellDefinition.TargetType.ALLY_UNIT:
+			return slot.is_player_side
+		SpellDefinition.TargetType.ANY_UNIT:
+			return true
+		_:
+			return false
+
+
 func _on_slot_clicked(slot: BoardSlot) -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
 
 	if selected_hand_index != -1:
+		var can_play_here: bool = false
 		if slot.is_player_side:
-			var pre: BattleState = sys.state.clone()
-			if sys.play_creature(true, selected_hand_index, slot.slot_index):
-				_clear_selection()
-				await _execute_and_play(pre)
+			if slot.unit == null:
+				can_play_here = true
+			elif selected_hand_index < sys.state.player_hand.size():
+				var hand_card: CardInstance = sys.state.player_hand[selected_hand_index]
+				var tags: Array[String] = TraitRegistry.collect_unit_tags(hand_card)
+				can_play_here = TraitRegistry.has_family(tags, "magnetic") or TraitRegistry.has_family(tags, "gluttony_absorb")
+		if can_play_here:
+			var hand_idx: int = selected_hand_index
+			await _run_player_action(func() -> bool:
+				return sys.play_creature(true, hand_idx, slot.slot_index)
+			)
 		return
 
 	if selected_spell_caster_slot != -1:
-		if slot.unit != null:
-			var pre: BattleState = sys.state.clone()
-			if sys.cast_unit_spell(true, selected_spell_caster_slot, slot.unit.instance_id):
-				_clear_selection()
-				await _execute_and_play(pre)
+		if slot.unit != null and _can_spell_target_slot(slot):
+			var caster_idx: int = selected_spell_caster_slot
+			var target_uid: int = slot.unit.instance_id
+			await _run_player_action(func() -> bool:
+				return sys.cast_unit_spell(true, caster_idx, target_uid)
+			)
 		return
 
 	if slot.is_player_side and slot.unit != null:
 		selected_hand_index = -1
 		selected_spell_caster_slot = -1
 		selected_player_slot = -1 if selected_player_slot == slot.slot_index else slot.slot_index
+		last_inspected_card = slot.unit
 		refresh_all()
 		return
 
 	if not slot.is_player_side and selected_player_slot != -1 and slot.unit != null:
-		var pre: BattleState = sys.state.clone()
-		if sys.attack(true, selected_player_slot, slot.slot_index):
-			_clear_selection()
-			await _execute_and_play(pre)
+		var atk_idx: int = selected_player_slot
+		await _run_player_action(func() -> bool:
+			return sys.attack(true, atk_idx, slot.slot_index)
+		)
+		return
+
+	if not slot.is_player_side and slot.unit != null:
+		last_inspected_card = slot.unit
+		refresh_all()
 
 
 func _on_enemy_hero_clicked() -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
 	if selected_spell_caster_slot != -1:
-		var pre: BattleState = sys.state.clone()
-		if sys.cast_unit_spell(true, selected_spell_caster_slot, -1):
-			_clear_selection()
-			await _execute_and_play(pre)
+		var caster: CardInstance = sys.state.player_board[selected_spell_caster_slot]
+		if caster != null and caster.bound_spell != null and caster.bound_spell.target_type == SpellDefinition.TargetType.ENEMY_HERO:
+			var caster_idx: int = selected_spell_caster_slot
+			await _run_player_action(func() -> bool:
+				return sys.cast_unit_spell(true, caster_idx, -1)
+			)
 		return
 	if selected_player_slot != -1:
-		var pre: BattleState = sys.state.clone()
-		if sys.attack(true, selected_player_slot, -1):
-			_clear_selection()
-			await _execute_and_play(pre)
+		var atk_idx: int = selected_player_slot
+		await _run_player_action(func() -> bool:
+			return sys.attack(true, atk_idx, -1)
+		)
 
 
-func _on_hand_card_dropped(hand_idx: int, target_slot_idx: int) -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+func _on_hand_card_dropped(hand_idx: int, target_slot: BoardSlot) -> void:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
-	var pre: BattleState = sys.state.clone()
-	if sys.play_creature(true, hand_idx, target_slot_idx):
-		_clear_selection()
-		await _execute_and_play(pre)
+	if target_slot != null and target_slot.is_player_side:
+		await _run_player_action(func() -> bool:
+			return sys.play_creature(true, hand_idx, target_slot.slot_index)
+		)
 
 
-func _on_unit_attack_dropped(attacker_slot_idx: int, target_slot_idx: int) -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+func _on_unit_attack_dropped(attacker_slot: int, target_slot: BoardSlot) -> void:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
-	var pre: BattleState = sys.state.clone()
-	if sys.attack(true, attacker_slot_idx, target_slot_idx):
-		_clear_selection()
-		await _execute_and_play(pre)
+	if target_slot != null and not target_slot.is_player_side and target_slot.unit != null:
+		await _run_player_action(func() -> bool:
+			return sys.attack(true, attacker_slot, target_slot.slot_index)
+		)
 
 
-func _on_unit_spell_dropped(caster_slot_idx: int, target_slot_idx: int) -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+func _on_unit_spell_dropped(caster_slot: int, target_slot: BoardSlot) -> void:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
-	var target_unit: CardInstance = null
-	if target_slot_idx >= 0 and target_slot_idx < sys.state.enemy_board.size() and sys.state.enemy_board[target_slot_idx] != null:
-		target_unit = sys.state.enemy_board[target_slot_idx]
-	elif target_slot_idx >= 0 and target_slot_idx < sys.state.player_board.size():
-		target_unit = sys.state.player_board[target_slot_idx]
-	if target_unit == null:
-		return
-	var pre: BattleState = sys.state.clone()
-	if sys.cast_unit_spell(true, caster_slot_idx, target_unit.instance_id):
-		_clear_selection()
-		await _execute_and_play(pre)
+	if target_slot != null and target_slot.unit != null:
+		var target_uid: int = target_slot.unit.instance_id
+		await _run_player_action(func() -> bool:
+			return sys.cast_unit_spell(true, caster_slot, target_uid)
+		)
 
 
 func _on_activate_altar_pressed() -> void:
-	if _is_input_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+	if _is_interaction_blocked():
 		return
-	var pre: BattleState = sys.state.clone()
-	if sys.activate_prepared_environment(true):
-		_clear_selection()
-		await _execute_and_play(pre)
+	await _run_player_action(func() -> bool:
+		return sys.activate_prepared_environment(true)
+	)
 
 
-func _on_inspect_pressed() -> void:
-	if sys == null or sys.state == null:
+func _on_battle_log_message(text: String) -> void:
+	if text == "":
 		return
-	var target: CardInstance = null
-	if selected_hand_index >= 0 and selected_hand_index < sys.state.player_hand.size():
-		target = sys.state.player_hand[selected_hand_index]
-	elif selected_player_slot >= 0 and selected_player_slot < sys.state.player_board.size():
-		target = sys.state.player_board[selected_player_slot]
-	elif selected_spell_caster_slot >= 0 and selected_spell_caster_slot < sys.state.player_board.size():
-		target = sys.state.player_board[selected_spell_caster_slot]
-	else:
-		for u in sys.state.enemy_board:
-			if u != null:
-				target = u
-				break
-		if target == null and not sys.state.player_hand.is_empty():
-			target = sys.state.player_hand[0]
-	if target != null:
-		_inspect_popup.show_card_instance(target)
+	log_history.append(text)
+	if log_history.size() > MAX_LOG_ENTRIES:
+		log_history.pop_front()
+	if log_last_label != null:
+		log_last_label.text = text
+	if log_history_label != null:
+		log_history_label.text = "\n".join(log_history)
 
 
-func _on_battle_log_message(msg: String) -> void:
-	_log_lines.append(msg)
-	if _log_lines.size() > 80:
-		_log_lines.remove_at(0)
-	if log_text_label != null:
-		log_text_label.text = "\n".join(_log_lines)
+func _on_toggle_log_drawer() -> void:
+	is_log_expanded = not is_log_expanded
+	if log_drawer_panel != null:
+		log_drawer_panel.visible = is_log_expanded
+	if log_toggle_btn != null:
+		log_toggle_btn.text = tr("UI_LOG_HISTORY_HIDE" if is_log_expanded else "UI_LOG_HISTORY_SHOW")
 
 
 func _clear_selection() -> void:
 	selected_hand_index = -1
 	selected_player_slot = -1
 	selected_spell_caster_slot = -1
+	last_inspected_card = null
