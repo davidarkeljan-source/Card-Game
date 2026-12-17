@@ -23,6 +23,8 @@ func _ready() -> void:
 	clip_contents = true
 	board_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	if board_view.get_index() < boss_view.get_index():
+		move_child(board_view, boss_view.get_index())
 	_build_board_edge_overlay()
 
 	visual_queue = VisualQueue.new()
@@ -72,6 +74,9 @@ func _get_travel_y() -> float:
 
 
 func _apply_camera_layout(show_boss: bool) -> void:
+	if _camera_tween != null and _camera_tween.is_valid():
+		_camera_tween.kill()
+
 	var w: float = size.x if size.x > 0.0 else 1280.0
 	var h: float = size.y if size.y > 0.0 else 720.0
 	var travel_y: float = _get_travel_y()
@@ -80,11 +85,12 @@ func _apply_camera_layout(show_boss: bool) -> void:
 	board_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	board_view.size = Vector2(w, h)
-	boss_view.size = Vector2(w, travel_y)
+	boss_view.size = Vector2(w, h)
+	boss_view.update_scene_layout()
 
 	if show_boss:
 		boss_view.visible = true
-		boss_view.set_hud_visible(show_boss)
+		boss_view.set_hud_visible(true)
 		boss_view.position = Vector2(0.0, 0.0)
 		board_view.position = Vector2(0.0, travel_y)
 		board_edge_btn.position = Vector2(0.0, travel_y)
@@ -92,6 +98,7 @@ func _apply_camera_layout(show_boss: bool) -> void:
 		board_edge_btn.visible = (Dialogic.current_timeline == null and not is_timeline_playing)
 	else:
 		boss_view.position = Vector2(0.0, -travel_y)
+		boss_view.set_hud_visible(false)
 		boss_view.visible = false
 		board_view.position = Vector2(0.0, 0.0)
 		board_edge_btn.visible = false
@@ -99,9 +106,8 @@ func _apply_camera_layout(show_boss: bool) -> void:
 
 func _pan_camera_to_boss(show_boss: bool) -> void:
 	if is_boss_view_active == show_boss and boss_view.visible == show_boss:
-		boss_view.set_hud_visible(true)
+		boss_view.set_hud_visible(show_boss)
 		board_edge_btn.visible = show_boss and (Dialogic.current_timeline == null and not is_timeline_playing)
-		boss_view.set_hud_visible(false)
 		return
 
 	is_boss_view_active = show_boss
@@ -111,7 +117,8 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 	var peek_h: float = _get_peek_height()
 
 	board_view.size = Vector2(w, h)
-	boss_view.size = Vector2(w, travel_y)
+	boss_view.size = Vector2(w, h)
+	boss_view.update_scene_layout()
 
 	if _camera_tween != null and _camera_tween.is_valid():
 		_camera_tween.kill()
@@ -121,6 +128,7 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		if not boss_view.visible:
 			boss_view.position = Vector2(0.0, -travel_y)
 			boss_view.visible = true
+		boss_view.set_hud_visible(true)
 		board_edge_btn.position = Vector2(0.0, travel_y)
 		board_edge_btn.size = Vector2(w, peek_h)
 		board_edge_btn.visible = false
@@ -133,6 +141,7 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		board_edge_btn.visible = (Dialogic.current_timeline == null and not is_timeline_playing)
 	else:
 		board_edge_btn.visible = false
+		boss_view.set_hud_visible(false)
 		_camera_tween = create_tween().set_parallel(true)
 		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		_camera_tween.tween_property(boss_view, "position:y", -travel_y, PAN_DURATION)

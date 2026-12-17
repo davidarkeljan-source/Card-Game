@@ -1,3 +1,54 @@
-[gd_resource type="Resource" format=3 uid="uid://c6yd6gicr80uu"]
+[gd_resource type="Resource" script_class="BossSceneConfig" format=3 uid="uid://c6yd6gicr80uu"]
+
+[ext_resource type="Script" uid="uid://bxmbt78u6o5oe" path="res://boss_view/resources/BossSceneConfig.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://dx0qqkc3f8ndm" path="res://boss_view/resources/ScenePropConfig.gd" id="2_prop"]
+[ext_resource type="Script" uid="uid://d06ylk8bdr672" path="res://boss_view/resources/PropStateConfig.gd" id="3_state"]
+[ext_resource type="Script" uid="uid://cij3xf5kxyoy0" path="res://boss_view/resources/PeriodicEventConfig.gd" id="4_ev"]
+[ext_resource type="Texture2D" uid="uid://cutk4hawdf3p2" path="res://assets/boss_scenes/chicken_lord/BaseFon.png" id="5_bg"]
+[ext_resource type="Texture2D" uid="uid://dejrlp62r6w4s" path="res://assets/boss_scenes/chicken_lord/ColdLight1.png" id="6_cold"]
+[ext_resource type="Texture2D" uid="uid://doc3itekjhkqw" path="res://assets/boss_scenes/chicken_lord/WarmLight1.png" id="7_warm"]
+[ext_resource type="Texture2D" uid="uid://crs4by1difskk" path="res://assets/boss_scenes/chicken_lord/Emotion1.png" id="8_em1"]
+[ext_resource type="Texture2D" uid="uid://dcjbbfkrxxtmp" path="res://assets/boss_scenes/chicken_lord/Emotion2.png" id="9_em2"]
+[ext_resource type="Texture2D" uid="uid://h4j2cois74f1" path="res://assets/boss_scenes/chicken_lord/Emotion3.png" id="10_em3"]
+[ext_resource type="Texture2D" uid="uid://dliyg5wqsndod" path="res://assets/boss_scenes/chicken_lord/Emotion4.png" id="11_em4"]
+[ext_resource type="Texture2D" uid="uid://yuggjvnv3j1f" path="res://assets/boss_scenes/chicken_lord/Svecha1.png" id="12_sv1"]
+[ext_resource type="Texture2D" uid="uid://c1k3cv4llxh8t" path="res://assets/boss_scenes/chicken_lord/Svecha2.png" id="13_sv2"]
+[ext_resource type="Texture2D" uid="uid://dlcaflx4knvm4" path="res://assets/boss_scenes/chicken_lord/Svecha3.png" id="14_sv3"]
+
+[sub_resource type="Resource" id="Event_Lightning"]
+script = ExtResource("4_ev")
+flash_texture = ExtResource("6_cold")
+
+[sub_resource type="Resource" id="PropState_Lit"]
+script = ExtResource("3_state")
+state_id = "lit"
+frames = Array[Texture2D]([ExtResource("12_sv1"), ExtResource("13_sv2"), ExtResource("14_sv3")])
+lighting_texture = ExtResource("7_warm")
+flicker_enabled = true
+affects_room_darkness = true
+
+[sub_resource type="Resource" id="PropState_Off"]
+script = ExtResource("3_state")
+state_id = "off"
+lighting_modulate = Color(1, 1, 1, 0)
+affects_room_darkness = true
+darkness_alpha = 1.0
+
+[sub_resource type="Resource" id="Prop_Candle"]
+script = ExtResource("2_prop")
+id = "candle"
+hit_rect = Rect2(220, 540, 120, 290)
+states = Array[ExtResource("3_state")]([SubResource("PropState_Lit"), SubResource("PropState_Off")])
 
 [resource]
+script = ExtResource("1_cfg")
+background_texture = ExtResource("5_bg")
+emotion_textures = {
+"AGGRESSIVE": ExtResource("8_em1"),
+"CALM": ExtResource("10_em3"),
+"NERVOUS": ExtResource("11_em4"),
+"SMUG": ExtResource("9_em2")
+}
+ambient_light_texture = ExtResource("6_cold")
+props = Array[ExtResource("2_prop")]([SubResource("Prop_Candle")])
+periodic_events = Array[ExtResource("4_ev")]([SubResource("Event_Lightning")])

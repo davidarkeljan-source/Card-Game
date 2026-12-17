@@ -3,6 +3,14 @@ extends Control
 
 const BASE_SIZE: Vector2 = Vector2(1920.0, 1080.0)
 
+const DEBUG_HIT_RECT_COLORS: Array[Color] = [
+	Color(0.18, 0.92, 0.45, 1.0),
+	Color(1.0, 0.72, 0.16, 1.0),
+	Color(0.28, 0.78, 1.0, 1.0),
+	Color(1.0, 0.34, 0.62, 1.0),
+	Color(0.76, 0.48, 1.0, 1.0)
+]
+
 const DIALOGIC_TO_MOOD: Dictionary = {
 	"DEFAULT": "CALM",
 	"CALM": "CALM",
@@ -13,13 +21,21 @@ const DIALOGIC_TO_MOOD: Dictionary = {
 	"SMUG": "SMUG"
 }
 
+@export_group("Debug")
+@export var debug_show_hit_rects: bool = false:
+	set(value):
+		debug_show_hit_rects = value
+		_refresh_debug_hit_rects()
+@export var debug_hit_rects_key: Key = KEY_F3
+
 var current_boss: BossDefinition = null
 var current_config: BossSceneConfig = null
 var current_state: BattleState = null
 var current_mood_id: String = "CALM"
 var is_dialogue_active: bool = false
 
-# Слои сцены
+# Логическая сцена 1920x1080 (cover-масштабирование) и её слои
+var _scene_stage: Control
 var _bg_rect: TextureRect
 var _boss_rig: Control
 var _boss_body_rect: TextureRect
@@ -38,6 +54,7 @@ var _hand_fan_root: Control
 var _enemy_board_row: HBoxContainer
 var _hp_badge: PanelContainer
 var _hp_label: Label
+var _debug_hit_rect_layer: Control
 var _placeholder_label: Label
 
 # HUD и попап на отдельных CanvasLayer (не затемняются и не засвечиваются)
@@ -54,7 +71,7 @@ var _inspect_popup: CardInspectPopup
 var _ambient_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
 
-# Рантайм-состояние пропов и событий
+# Рантайм-состояние пропов, событий и дебага
 var _prop_runtime: Dictionary = {}      # id -> {config, body, anim, light, hit_btn, state_id, frame_idx, frame_timer, flicker_phase, light_tween, base_light_alpha}
 var _event_runtime: Dictionary = {}     # id -> {config, light, timer}
 var _fan_cards: Array[Control] = []
@@ -63,12 +80,15 @@ var _table_tween: Tween = null
 var _table_base_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 var _table_flash_alpha: float = 0.0
 var _float_time: float = 0.0
+var _debug_last_rects: Dictionary = {}
+var _debug_last_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_build_scene_layers()
+	update_scene_layout()
 	if not EventBus.boss_mood_changed.is_connected(_on_mood_changed):
 		EventBus.boss_mood_changed.connect(_on_mood_changed)
 	if Dialogic != null and Dialogic.has_signal("signal_event"):
@@ -80,25 +100,45 @@ func _ready() -> void:
 	set_process(true)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		update_scene_layout()
+
+
+func update_scene_layout() -> void:
+	if _scene_stage == null:
+		return
+	var view_size: Vector2 = size
+	if view_size.x <= 1.0 or view_size.y <= 1.0:
+		view_size = get_viewport_rect().size
+	if view_size.x <= 1.0 or view_size.y <= 1.0:
+		view_size = BASE_SIZE
+	var cover_scale: float = maxf(view_size.x / BASE_SIZE.x, view_size.y / BASE_SIZE.y)
+	_scene_stage.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_scene_stage.pivot_offset = Vector2.ZERO
+	_scene_stage.size = BASE_SIZE
+	_scene_stage.scale = Vector2(cover_scale, cover_scale)
+	_scene_stage.position = (view_size - BASE_SIZE * cover_scale) * 0.5
+
+
 func _build_scene_layers() -> void:
+	# Общий контейнер логической сцены 1920x1080 (cover-масштаб)
+	_scene_stage = Control.new()
+	_scene_stage.name = "SceneStage"
+	_scene_stage.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_scene_stage.size = BASE_SIZE
+	_scene_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_scene_stage)
+
 	# 1. Фон комнаты
 	_bg_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
-	add_child(_bg_rect)
-
-	_placeholder_label = Label.new()
-	_placeholder_label.set_anchors_preset(Control.PRESET_CENTER)
-	_placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_placeholder_label.add_theme_font_size_override("font_size", 24)
-	_placeholder_label.modulate = Color(1.0, 1.0, 1.0, 0.55)
-	_placeholder_label.visible = false
-	_placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_placeholder_label)
+	_scene_stage.add_child(_bg_rect)
 
 	# 2. Персонаж босса
 	_boss_rig = Control.new()
 	_boss_rig.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_boss_rig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_boss_rig)
+	_scene_stage.add_child(_boss_rig)
 
 	_boss_body_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_boss_rig.add_child(_boss_body_rect)
@@ -110,7 +150,7 @@ func _build_scene_layers() -> void:
 	_table_fg = Control.new()
 	_table_fg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_table_fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_table_fg)
+	_scene_stage.add_child(_table_fg)
 
 	_table_tex_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_table_fg.add_child(_table_tex_rect)
@@ -122,17 +162,17 @@ func _build_scene_layers() -> void:
 	_table_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_table_fg.add_child(_table_tint_rect)
 
-	# 4. Интерактивные и анимированные объекты
+	# 4. Интерактивные и анимированные объекты (IGNORE, чтобы не перекрывать соседей; hit_btn имеет STOP)
 	_props_layer = Control.new()
 	_props_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_props_layer.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_props_layer)
+	_props_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene_stage.add_child(_props_layer)
 
 	# 5. Освещение комнаты и объектов (спрайтовое, без PointLight2D)
 	_lighting_layer = Control.new()
 	_lighting_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lighting_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_lighting_layer)
+	_scene_stage.add_child(_lighting_layer)
 
 	_room_darkness_rect = ColorRect.new()
 	_room_darkness_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -151,13 +191,13 @@ func _build_scene_layers() -> void:
 	_events_layer = Control.new()
 	_events_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_events_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_events_layer)
+	_scene_stage.add_child(_events_layer)
 
-	# 7. Элементы боя на столе (левитирующая рука, ряд карт босса, табличка ХП)
+	# 7. Элементы боя на столе (IGNORE, чтобы клики проходили к _props_layer; кнопки карт имеют STOP)
 	_board_overlay = Control.new()
 	_board_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_board_overlay.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_board_overlay)
+	_board_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene_stage.add_child(_board_overlay)
 
 	_hand_fan_root = Control.new()
 	_hand_fan_root.position = Vector2(960.0, 620.0)
@@ -167,7 +207,7 @@ func _build_scene_layers() -> void:
 	_enemy_board_row = HBoxContainer.new()
 	_enemy_board_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_enemy_board_row.add_theme_constant_override("separation", 12)
-	_enemy_board_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	_enemy_board_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_overlay.add_child(_enemy_board_row)
 
 	_hp_badge = PanelContainer.new()
@@ -188,6 +228,26 @@ func _build_scene_layers() -> void:
 	_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hp_badge.add_child(_hp_label)
+
+	# Отключаемый debug-слой отрисовки hit_rect в координатах 1920x1080
+	_debug_hit_rect_layer = Control.new()
+	_debug_hit_rect_layer.name = "DebugHitRectLayer"
+	_debug_hit_rect_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_debug_hit_rect_layer.z_index = 100
+	_debug_hit_rect_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_debug_hit_rect_layer.visible = debug_show_hit_rects
+	_debug_hit_rect_layer.draw.connect(_on_debug_hit_rect_layer_draw)
+	_scene_stage.add_child(_debug_hit_rect_layer)
+
+	# Заглушка (прямой потомок BossView, вне масштабирования)
+	_placeholder_label = Label.new()
+	_placeholder_label.set_anchors_preset(Control.PRESET_CENTER)
+	_placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_placeholder_label.add_theme_font_size_override("font_size", 24)
+	_placeholder_label.modulate = Color(1.0, 1.0, 1.0, 0.55)
+	_placeholder_label.visible = false
+	_placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_placeholder_label)
 
 	# 8. HUD на отдельном CanvasLayer (поверх света и молнии)
 	_hud_layer = CanvasLayer.new()
@@ -272,6 +332,8 @@ func _build_scene_layers() -> void:
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
 
+	_refresh_debug_hit_rects()
+
 
 func set_boss(boss: BossDefinition) -> void:
 	current_boss = boss
@@ -316,6 +378,8 @@ func _apply_scene_config() -> void:
 		_placeholder_label.visible = true
 		if _ambient_player.playing:
 			_ambient_player.stop()
+		update_scene_layout()
+		_refresh_debug_hit_rects()
 		return
 
 	_placeholder_label.visible = false
@@ -367,6 +431,9 @@ func _apply_scene_config() -> void:
 			continue
 		_build_periodic_event(ev)
 
+	update_scene_layout()
+	_refresh_debug_hit_rects()
+
 
 func _clear_dynamic_nodes() -> void:
 	for c in _props_layer.get_children():
@@ -375,11 +442,12 @@ func _clear_dynamic_nodes() -> void:
 		c.queue_free()
 	for key in _prop_runtime.keys():
 		var data: Dictionary = _prop_runtime[key]
-		var l: Node = data.get("light", null)
+		var l: Node = data.get("light", null) as Node
 		if l != null:
 			l.queue_free()
 	_prop_runtime.clear()
 	_event_runtime.clear()
+	_refresh_debug_hit_rects()
 
 
 func _build_prop(cfg: ScenePropConfig) -> void:
@@ -387,41 +455,36 @@ func _build_prop(cfg: ScenePropConfig) -> void:
 	root.name = "Prop_" + cfg.id
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.z_index = cfg.z_offset
-	root.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_props_layer.add_child(root)
 
-	var body_rect := _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE) if cfg.fullscreen_aligned else TextureRect.new()
+	var body_rect: TextureRect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE) if cfg.fullscreen_aligned else TextureRect.new()
 	body_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not cfg.fullscreen_aligned:
 		body_rect.position = cfg.position
 		body_rect.scale = cfg.scale
 	root.add_child(body_rect)
 
-	var anim_rect := _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE) if cfg.fullscreen_aligned else TextureRect.new()
+	var anim_rect: TextureRect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE) if cfg.fullscreen_aligned else TextureRect.new()
 	anim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not cfg.fullscreen_aligned:
 		anim_rect.position = cfg.position
 		anim_rect.scale = cfg.scale
 	root.add_child(anim_rect)
 
-	var light_rect := _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
+	var light_rect: TextureRect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	light_rect.visible = false
 	_lighting_layer.add_child(light_rect)
 
 	var hit_btn: Control = null
 	if cfg.is_interactive:
 		hit_btn = Control.new()
+		hit_btn.name = "HitBtn_" + cfg.id
 		hit_btn.position = cfg.hit_rect.position
 		hit_btn.size = cfg.hit_rect.size
 		hit_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		hit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		hit_btn.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton:
-				var mb := event as InputEventMouseButton
-				if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-					_toggle_prop(cfg.id)
-					accept_event()
-		)
+		hit_btn.gui_input.connect(_on_prop_hit_gui_input.bind(cfg.id, hit_btn))
 		root.add_child(hit_btn)
 
 	var saved_state_id: String = cfg.default_state
@@ -444,6 +507,16 @@ func _build_prop(cfg: ScenePropConfig) -> void:
 		"base_light_alpha": 0.0
 	}
 	_apply_prop_state(cfg.id, saved_state_id, true)
+	_refresh_debug_hit_rects()
+
+
+func _on_prop_hit_gui_input(event: InputEvent, prop_id: String, hit_btn: Control) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_toggle_prop(prop_id)
+			if hit_btn != null:
+				hit_btn.accept_event()
 
 
 func _toggle_prop(prop_id: String) -> void:
@@ -460,6 +533,8 @@ func _toggle_prop(prop_id: String) -> void:
 
 
 func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void:
+	if not _prop_runtime.has(prop_id):
+		return
 	var data: Dictionary = _prop_runtime[prop_id]
 	var cfg: ScenePropConfig = data["config"] as ScenePropConfig
 	var st: PropStateConfig = cfg.get_state(state_id)
@@ -470,11 +545,11 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 	data["frame_idx"] = 0
 	data["frame_timer"] = 0.0
 
-	var body_rect: TextureRect = data["body"]
+	var body_rect: TextureRect = data["body"] as TextureRect
 	body_rect.texture = st.body_texture
 	body_rect.visible = st.body_texture != null
 
-	var anim_rect: TextureRect = data["anim"]
+	var anim_rect: TextureRect = data["anim"] as TextureRect
 	if not st.frames.is_empty():
 		anim_rect.texture = st.frames[0]
 		anim_rect.visible = true
@@ -487,7 +562,7 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 		_sfx_player.play()
 
 	# Свет объекта
-	var light_rect: TextureRect = data["light"]
+	var light_rect: TextureRect = data["light"] as TextureRect
 	if st.lighting_texture != null:
 		light_rect.texture = st.lighting_texture
 		light_rect.visible = true
@@ -543,7 +618,7 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 
 
 func _build_periodic_event(ev: PeriodicEventConfig) -> void:
-	var light_rect := _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
+	var light_rect: TextureRect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	light_rect.texture = ev.flash_texture
 	light_rect.visible = ev.flash_texture != null
 	light_rect.modulate = Color(ev.flash_modulate.r, ev.flash_modulate.g, ev.flash_modulate.b, 0.0)
@@ -565,7 +640,7 @@ func trigger_periodic_event(event_id: String) -> void:
 		return
 	var data: Dictionary = _event_runtime[event_id]
 	var ev: PeriodicEventConfig = data["config"] as PeriodicEventConfig
-	var light_rect: TextureRect = data["light"]
+	var light_rect: TextureRect = data["light"] as TextureRect
 	if light_rect.texture != null:
 		var peak_a: float = ev.flash_modulate.a
 		var tw := create_tween()
@@ -605,6 +680,19 @@ func _update_table_tint() -> void:
 func _process(delta: float) -> void:
 	_float_time += delta
 
+	# Синхронизация debug-оверлея и живой правки hit_rect из Remote Inspector
+	if _debug_hit_rect_layer != null:
+		if _debug_hit_rect_layer.visible != debug_show_hit_rects:
+			_debug_hit_rect_layer.visible = debug_show_hit_rects
+			if debug_show_hit_rects:
+				_debug_hit_rect_layer.queue_redraw()
+		if debug_show_hit_rects:
+			_sync_debug_hit_rects()
+			var mpos: Vector2 = _debug_hit_rect_layer.get_local_mouse_position()
+			if not mpos.is_equal_approx(_debug_last_mouse_pos):
+				_debug_last_mouse_pos = mpos
+				_debug_hit_rect_layer.queue_redraw()
+
 	# Анимация кадров и мерцание света пропов
 	for prop_id in _prop_runtime.keys():
 		var data: Dictionary = _prop_runtime[prop_id]
@@ -624,7 +712,7 @@ func _process(delta: float) -> void:
 				(data["anim"] as TextureRect).texture = st.frames[next_i]
 			data["frame_timer"] = t
 		if st.flicker_enabled:
-			var light_rect: TextureRect = data["light"]
+			var light_rect: TextureRect = data["light"] as TextureRect
 			var base_a: float = float(data["base_light_alpha"])
 			var phase: float = float(data["flicker_phase"]) + delta * 6.5
 			data["flicker_phase"] = phase
@@ -656,10 +744,98 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var ek := event as InputEventKey
 	if not ek.pressed or ek.echo:
 		return
+	if ek.keycode == debug_hit_rects_key:
+		debug_show_hit_rects = not debug_show_hit_rects
+		get_viewport().set_input_as_handled()
+		return
 	for ev_id in _event_runtime.keys():
 		var ev: PeriodicEventConfig = (_event_runtime[ev_id] as Dictionary)["config"] as PeriodicEventConfig
 		if ev != null and ek.keycode == ev.debug_key:
 			trigger_periodic_event(ev_id)
+
+
+func _refresh_debug_hit_rects() -> void:
+	_debug_last_rects.clear()
+	if _debug_hit_rect_layer == null:
+		return
+	_debug_hit_rect_layer.visible = debug_show_hit_rects
+	if debug_show_hit_rects:
+		_sync_debug_hit_rects()
+		_debug_hit_rect_layer.queue_redraw()
+
+
+func _sync_debug_hit_rects() -> void:
+	var changed: bool = false
+	var seen_ids: Dictionary = {}
+	for prop_id_var in _prop_runtime.keys():
+		var prop_id: String = str(prop_id_var)
+		var data: Dictionary = _prop_runtime[prop_id]
+		var cfg: ScenePropConfig = data["config"] as ScenePropConfig
+		if cfg == null or not cfg.is_interactive:
+			continue
+		seen_ids[prop_id] = true
+		var hit_btn: Control = data.get("hit_btn", null) as Control
+		if hit_btn != null:
+			if not hit_btn.position.is_equal_approx(cfg.hit_rect.position):
+				hit_btn.position = cfg.hit_rect.position
+				changed = true
+			if not hit_btn.size.is_equal_approx(cfg.hit_rect.size):
+				hit_btn.size = cfg.hit_rect.size
+				changed = true
+		if not _debug_last_rects.has(prop_id) or (_debug_last_rects[prop_id] as Rect2) != cfg.hit_rect:
+			_debug_last_rects[prop_id] = cfg.hit_rect
+			changed = true
+	if _debug_last_rects.size() != seen_ids.size():
+		_debug_last_rects.clear()
+		for k in seen_ids.keys():
+			var d: Dictionary = _prop_runtime[k]
+			var c: ScenePropConfig = d["config"] as ScenePropConfig
+			if c != null:
+				_debug_last_rects[k] = c.hit_rect
+		changed = true
+	if changed and _debug_hit_rect_layer != null:
+		_debug_hit_rect_layer.queue_redraw()
+
+
+func _on_debug_hit_rect_layer_draw() -> void:
+	if not debug_show_hit_rects or _debug_hit_rect_layer == null:
+		return
+	var font: Font = ThemeDB.fallback_font
+	var font_size: int = 18
+	var color_idx: int = 0
+	for prop_id_var in _prop_runtime.keys():
+		var prop_id: String = str(prop_id_var)
+		var data: Dictionary = _prop_runtime[prop_id]
+		var cfg: ScenePropConfig = data["config"] as ScenePropConfig
+		if cfg == null or not cfg.is_interactive:
+			continue
+		var col: Color = DEBUG_HIT_RECT_COLORS[color_idx % DEBUG_HIT_RECT_COLORS.size()]
+		color_idx += 1
+		var r: Rect2 = cfg.hit_rect
+		_debug_hit_rect_layer.draw_rect(r, Color(col.r, col.g, col.b, 0.20), true)
+		_debug_hit_rect_layer.draw_rect(r, col, false, 3.0)
+		var center: Vector2 = r.get_center()
+		_debug_hit_rect_layer.draw_line(center + Vector2(-10.0, 0.0), center + Vector2(10.0, 0.0), col, 2.0)
+		_debug_hit_rect_layer.draw_line(center + Vector2(0.0, -10.0), center + Vector2(0.0, 10.0), col, 2.0)
+		if font != null:
+			var label_txt: String = "%s (%d, %d, %dx%d)" % [cfg.id, roundi(r.position.x), roundi(r.position.y), roundi(r.size.x), roundi(r.size.y)]
+			var sz: Vector2 = font.get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
+			var bg_pos: Vector2 = Vector2(r.position.x, maxf(4.0, r.position.y - sz.y - 8.0))
+			_debug_hit_rect_layer.draw_rect(Rect2(bg_pos - Vector2(4.0, 2.0), sz + Vector2(8.0, 6.0)), Color(0.0, 0.0, 0.0, 0.78), true)
+			_debug_hit_rect_layer.draw_string(font, Vector2(bg_pos.x, bg_pos.y + font_size - 2.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, col)
+
+	if font != null:
+		var mpos: Vector2 = _debug_hit_rect_layer.get_local_mouse_position()
+		if Rect2(Vector2.ZERO, BASE_SIZE).has_point(mpos):
+			var c_txt: String = "x=%d y=%d" % [roundi(mpos.x), roundi(mpos.y)]
+			var c_sz: Vector2 = font.get_string_size(c_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
+			var draw_p: Vector2 = mpos + Vector2(16.0, 20.0)
+			if draw_p.x + c_sz.x + 12.0 > BASE_SIZE.x:
+				draw_p.x = mpos.x - c_sz.x - 16.0
+			if draw_p.y + c_sz.y + 10.0 > BASE_SIZE.y:
+				draw_p.y = mpos.y - c_sz.y - 12.0
+			_debug_hit_rect_layer.draw_rect(Rect2(draw_p - Vector2(4.0, 2.0), c_sz + Vector2(8.0, 6.0)), Color(0.0, 0.0, 0.0, 0.80), true)
+			_debug_hit_rect_layer.draw_string(font, Vector2(draw_p.x, draw_p.y + font_size - 2.0), c_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color.WHITE)
 
 
 func refresh_stats(state: BattleState) -> void:
@@ -720,6 +896,7 @@ func _rebuild_enemy_board(board: Array[CardInstance]) -> void:
 		btn.text = "%s\n%d / %d" % [tr(unit.creature_def.name_key), unit.current_attack, unit.current_health]
 		btn.add_theme_font_size_override("font_size", 14)
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		var captured: CardInstance = unit
 		btn.pressed.connect(func() -> void:
 			_inspect_popup.show_card_instance(captured)
