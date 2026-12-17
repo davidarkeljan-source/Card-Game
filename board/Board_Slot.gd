@@ -65,7 +65,7 @@ var _cd_label: Label
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(160.0, 200.0)
+	custom_minimum_size = Vector2(196.0, 242.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_ensure_ui()
 

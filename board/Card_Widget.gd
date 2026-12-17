@@ -49,9 +49,10 @@ var _hp_label: Label
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(134, 194)
+	custom_minimum_size = Vector2(190, 278)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_ensure_ui()
+	call_deferred("_apply_transform")
 
 
 func _ensure_ui() -> void:
@@ -67,56 +68,56 @@ func _ensure_ui() -> void:
 	_panel_style = StyleBoxFlat.new()
 	_panel_style.bg_color = Color(0.95, 0.93, 0.87, 1.0)
 	_panel_style.border_color = Color(0.22, 0.17, 0.12, 1.0)
-	_panel_style.set_border_width_all(2)
-	_panel_style.set_corner_radius_all(8)
-	_panel_style.content_margin_left = 5
-	_panel_style.content_margin_right = 5
-	_panel_style.content_margin_top = 5
-	_panel_style.content_margin_bottom = 5
+	_panel_style.set_border_width_all(3)
+	_panel_style.set_corner_radius_all(10)
+	_panel_style.content_margin_left = 7
+	_panel_style.content_margin_right = 7
+	_panel_style.content_margin_top = 7
+	_panel_style.content_margin_bottom = 7
 	add_theme_stylebox_override("panel", _panel_style)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 3)
+	vbox.add_theme_constant_override("separation", 5)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vbox)
 
 	# 1. Верхняя полоса: мана слева + название по центру
 	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 4)
+	top_hbox.add_theme_constant_override("separation", 6)
 	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(top_hbox)
 
 	var mana_badge := PanelContainer.new()
-	mana_badge.custom_minimum_size = Vector2(22, 22)
+	mana_badge.custom_minimum_size = Vector2(34, 34)
 	mana_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mana_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mana_style := StyleBoxFlat.new()
 	mana_style.bg_color = Color(0.11, 0.45, 0.84, 1.0)
 	mana_style.border_color = Color(0.04, 0.12, 0.28, 1.0)
-	mana_style.set_border_width_all(1)
-	mana_style.set_corner_radius_all(4)
+	mana_style.set_border_width_all(2)
+	mana_style.set_corner_radius_all(6)
 	mana_badge.add_theme_stylebox_override("panel", mana_style)
 	top_hbox.add_child(mana_badge)
 
 	_mana_label = Label.new()
 	_mana_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mana_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_mana_label.add_theme_font_size_override("font_size", 12)
+	_mana_label.add_theme_font_size_override("font_size", 18)
 	_mana_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_mana_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mana_badge.add_child(_mana_label)
 
 	var title_box := PanelContainer.new()
-	title_box.custom_minimum_size = Vector2(0, 22)
+	title_box.custom_minimum_size = Vector2(0, 34)
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title_style := StyleBoxFlat.new()
 	title_style.bg_color = Color(0.98, 0.96, 0.91, 0.95)
 	title_style.border_color = Color(0.32, 0.25, 0.18, 1.0)
-	title_style.set_border_width_all(1)
-	title_style.set_corner_radius_all(4)
-	title_style.content_margin_left = 3
-	title_style.content_margin_right = 3
+	title_style.set_border_width_all(2)
+	title_style.set_corner_radius_all(6)
+	title_style.content_margin_left = 4
+	title_style.content_margin_right = 4
 	title_box.add_theme_stylebox_override("panel", title_style)
 	top_hbox.add_child(title_box)
 
@@ -126,28 +127,28 @@ func _ensure_ui() -> void:
 	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name_label.max_lines_visible = 2
 	_name_label.clip_text = false
-	_name_label.add_theme_font_size_override("font_size", 9)
-	_name_label.add_theme_constant_override("line_spacing", -3)
+	_name_label.add_theme_font_size_override("font_size", 13)
+	_name_label.add_theme_constant_override("line_spacing", -4)
 	_name_label.add_theme_color_override("font_color", Color(0.14, 0.12, 0.09, 1.0))
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_box.add_child(_name_label)
 
 	# 2. Место под иллюстрацию + плашка школы поверх нижней границы рамки арта
 	var art_wrapper := Control.new()
-	art_wrapper.custom_minimum_size = Vector2(0, 72)
+	art_wrapper.custom_minimum_size = Vector2(0, 108)
 	art_wrapper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(art_wrapper)
 
 	var art_frame := PanelContainer.new()
 	art_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
-	art_frame.offset_bottom = -6
+	art_frame.offset_bottom = -8
 	art_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	art_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var art_style := StyleBoxFlat.new()
 	art_style.bg_color = Color(0.82, 0.78, 0.70, 1.0)
 	art_style.border_color = Color(0.26, 0.20, 0.14, 1.0)
 	art_style.set_border_width_all(2)
-	art_style.set_corner_radius_all(4)
+	art_style.set_corner_radius_all(6)
 	art_frame.add_theme_stylebox_override("panel", art_style)
 	art_wrapper.add_child(art_frame)
 
@@ -165,7 +166,7 @@ func _ensure_ui() -> void:
 
 	var school_center := CenterContainer.new()
 	school_center.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	school_center.offset_top = -15
+	school_center.offset_top = -22
 	school_center.offset_bottom = 0
 	school_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_wrapper.add_child(school_center)
@@ -175,19 +176,19 @@ func _ensure_ui() -> void:
 	var school_style := StyleBoxFlat.new()
 	school_style.bg_color = Color(0.93, 0.87, 0.71, 1.0)
 	school_style.border_color = Color(0.26, 0.20, 0.14, 1.0)
-	school_style.set_border_width_all(1)
-	school_style.set_corner_radius_all(3)
-	school_style.content_margin_left = 8
-	school_style.content_margin_right = 8
-	school_style.content_margin_top = 0
-	school_style.content_margin_bottom = 0
+	school_style.set_border_width_all(2)
+	school_style.set_corner_radius_all(4)
+	school_style.content_margin_left = 10
+	school_style.content_margin_right = 10
+	school_style.content_margin_top = 1
+	school_style.content_margin_bottom = 1
 	school_badge.add_theme_stylebox_override("panel", school_style)
 	school_center.add_child(school_badge)
 
 	_school_label = Label.new()
 	_school_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_school_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_school_label.add_theme_font_size_override("font_size", 9)
+	_school_label.add_theme_font_size_override("font_size", 12)
 	_school_label.add_theme_color_override("font_color", Color(0.16, 0.13, 0.09, 1.0))
 	_school_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	school_badge.add_child(_school_label)
@@ -199,12 +200,12 @@ func _ensure_ui() -> void:
 	var traits_style := StyleBoxFlat.new()
 	traits_style.bg_color = Color(0.98, 0.97, 0.94, 0.96)
 	traits_style.border_color = Color(0.32, 0.25, 0.18, 1.0)
-	traits_style.set_border_width_all(1)
-	traits_style.set_corner_radius_all(4)
-	traits_style.content_margin_left = 3
-	traits_style.content_margin_right = 3
-	traits_style.content_margin_top = 2
-	traits_style.content_margin_bottom = 2
+	traits_style.set_border_width_all(2)
+	traits_style.set_corner_radius_all(6)
+	traits_style.content_margin_left = 5
+	traits_style.content_margin_right = 5
+	traits_style.content_margin_top = 3
+	traits_style.content_margin_bottom = 3
 	traits_panel.add_theme_stylebox_override("panel", traits_style)
 	vbox.add_child(traits_panel)
 
@@ -214,40 +215,40 @@ func _ensure_ui() -> void:
 	_traits_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_traits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_traits_label.clip_text = false
-	_traits_label.add_theme_font_size_override("font_size", 8)
-	_traits_label.add_theme_constant_override("line_spacing", -3)
+	_traits_label.add_theme_font_size_override("font_size", 12)
+	_traits_label.add_theme_constant_override("line_spacing", -4)
 	_traits_label.add_theme_color_override("font_color", Color(0.16, 0.14, 0.11, 1.0))
 	_traits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	traits_panel.add_child(_traits_label)
 
-	# 4. Нижний ряд в одну строку внутри границ: Атака | Заклинание | Здоровье
+	# 4. Нижний ряд: Атака | Заклинание | Здоровье
 	var bottom_hbox := HBoxContainer.new()
-	bottom_hbox.add_theme_constant_override("separation", 3)
+	bottom_hbox.add_theme_constant_override("separation", 5)
 	bottom_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(bottom_hbox)
 
 	var atk_badge := PanelContainer.new()
-	atk_badge.custom_minimum_size = Vector2(22, 22)
+	atk_badge.custom_minimum_size = Vector2(34, 34)
 	atk_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	atk_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var atk_style := StyleBoxFlat.new()
 	atk_style.bg_color = Color(0.93, 0.68, 0.12, 1.0)
 	atk_style.border_color = Color(0.34, 0.20, 0.02, 1.0)
-	atk_style.set_border_width_all(1)
-	atk_style.set_corner_radius_all(4)
+	atk_style.set_border_width_all(2)
+	atk_style.set_corner_radius_all(6)
 	atk_badge.add_theme_stylebox_override("panel", atk_style)
 	bottom_hbox.add_child(atk_badge)
 
 	_atk_label = Label.new()
 	_atk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_atk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_atk_label.add_theme_font_size_override("font_size", 12)
+	_atk_label.add_theme_font_size_override("font_size", 18)
 	_atk_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_atk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	atk_badge.add_child(_atk_label)
 
 	var spell_slot := Control.new()
-	spell_slot.custom_minimum_size = Vector2(0, 22)
+	spell_slot.custom_minimum_size = Vector2(0, 34)
 	spell_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spell_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_hbox.add_child(spell_slot)
@@ -258,12 +259,12 @@ func _ensure_ui() -> void:
 	var spell_style := StyleBoxFlat.new()
 	spell_style.bg_color = Color(0.09, 0.15, 0.38, 1.0)
 	spell_style.border_color = Color(0.03, 0.06, 0.18, 1.0)
-	spell_style.set_border_width_all(1)
-	spell_style.set_corner_radius_all(4)
-	spell_style.content_margin_left = 2
-	spell_style.content_margin_right = 2
-	spell_style.content_margin_top = 0
-	spell_style.content_margin_bottom = 0
+	spell_style.set_border_width_all(2)
+	spell_style.set_corner_radius_all(6)
+	spell_style.content_margin_left = 3
+	spell_style.content_margin_right = 3
+	spell_style.content_margin_top = 1
+	spell_style.content_margin_bottom = 1
 	_spell_panel.add_theme_stylebox_override("panel", spell_style)
 	spell_slot.add_child(_spell_panel)
 
@@ -273,28 +274,28 @@ func _ensure_ui() -> void:
 	_spell_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_spell_label.max_lines_visible = 2
 	_spell_label.clip_text = false
-	_spell_label.add_theme_font_size_override("font_size", 8)
-	_spell_label.add_theme_constant_override("line_spacing", -3)
+	_spell_label.add_theme_font_size_override("font_size", 11)
+	_spell_label.add_theme_constant_override("line_spacing", -4)
 	_spell_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_spell_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_spell_panel.add_child(_spell_label)
 
 	var hp_badge := PanelContainer.new()
-	hp_badge.custom_minimum_size = Vector2(22, 22)
+	hp_badge.custom_minimum_size = Vector2(34, 34)
 	hp_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hp_style := StyleBoxFlat.new()
 	hp_style.bg_color = Color(0.80, 0.18, 0.18, 1.0)
 	hp_style.border_color = Color(0.28, 0.04, 0.04, 1.0)
-	hp_style.set_border_width_all(1)
-	hp_style.set_corner_radius_all(4)
+	hp_style.set_border_width_all(2)
+	hp_style.set_corner_radius_all(6)
 	hp_badge.add_theme_stylebox_override("panel", hp_style)
 	bottom_hbox.add_child(hp_badge)
 
 	_hp_label = Label.new()
 	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hp_label.add_theme_font_size_override("font_size", 12)
+	_hp_label.add_theme_font_size_override("font_size", 18)
 	_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_badge.add_child(_hp_label)
@@ -324,7 +325,7 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	var unit_name: String = tr(card.creature_def.name_key)
 	_mana_label.text = str(card.current_mana_cost)
 	_name_label.text = unit_name
-	_name_label.add_theme_font_size_override("font_size", 8 if unit_name.length() > 14 else 9)
+	_name_label.add_theme_font_size_override("font_size", 11 if unit_name.length() > 14 else 13)
 	_school_label.text = tr(SCHOOL_KEYS.get(school, "SCHOOL_NONE"))
 
 	var tags: Array[String] = TraitRegistry.collect_unit_tags(card)
@@ -397,19 +398,19 @@ func _apply_card_frame(tags: Array[String]) -> void:
 		return
 	if is_selected:
 		_panel_style.border_color = Color(1.0, 0.78, 0.18, 1.0)
-		_panel_style.set_border_width_all(3)
+		_panel_style.set_border_width_all(4)
 		return
 	var corrupt_val: int = _get_int_prop(card, "corrupt_count", 0)
 	var infuse_val: int = _get_int_prop(card, "infuse_progress", 0)
 	if TraitRegistry.has_family(tags, "abyssal_curse"):
 		_panel_style.border_color = Color(0.86, 0.20, 0.44, 1.0)
-		_panel_style.set_border_width_all(3)
+		_panel_style.set_border_width_all(4)
 	elif corrupt_val > 0 or infuse_val > 0:
 		_panel_style.border_color = Color(0.22, 0.82, 0.52, 1.0)
-		_panel_style.set_border_width_all(3)
+		_panel_style.set_border_width_all(4)
 	else:
 		_panel_style.border_color = Color(0.22, 0.17, 0.12, 1.0)
-		_panel_style.set_border_width_all(2)
+		_panel_style.set_border_width_all(3)
 
 
 func set_fan_transform(offset: Vector2, rot_rad: float) -> void:
@@ -426,11 +427,12 @@ func set_selected(selected: bool) -> void:
 
 
 func _apply_transform() -> void:
-	pivot_offset = size * Vector2(0.5, 1.0)
+	var base_sz: Vector2 = size if size.x > 1.0 else custom_minimum_size
+	pivot_offset = Vector2(base_sz.x * 0.5, base_sz.y)
 	offset_transform_enabled = true
 	offset_transform_visual_only = false
 	if is_selected:
-		offset_transform_position = Vector2(0.0, -26.0)
+		offset_transform_position = Vector2(0.0, -40.0)
 		offset_transform_rotation = 0.0
 	else:
 		offset_transform_position = _fan_offset

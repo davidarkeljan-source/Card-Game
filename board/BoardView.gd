@@ -605,6 +605,7 @@ func _refresh_hand_widgets(st: BattleState) -> void:
 	var hand_count: int = st.player_hand.size()
 	while hand_widgets.size() < hand_count:
 		hand_widgets.append(_create_hand_widget())
+		call_deferred("_apply_hand_fan", hand_count
 
 	if hand_count > 1:
 		var viewport_w: float = get_viewport_rect().size.x
@@ -633,12 +634,18 @@ func _refresh_hand_widgets(st: BattleState) -> void:
 			w.z_index = 0
 
 func _apply_hand_fan(visible_count: int) -> void:
-	if visible_count <= 1:
-		if hand_widgets.size() > 0:
-			hand_widgets[0].set_fan_transform(Vector2.ZERO, 0.0)
+	if visible_count <= 0:
+		return
+	if visible_count == 1:
+		hand_widgets[0].set_fan_transform(Vector2.ZERO, 0.0)
 		return
 
 	var center: float = float(visible_count - 1) * 0.5
+	for i in range(visible_count):
+		var t: float = (float(i) - center) / maxf(center, 1.0)
+		var rot_rad: float = deg_to_rad(t * 8.0)
+		var y_drop: float = absf(t) * absf(t) * 26.0
+		hand_widgets[i].set_fan_transform(Vector2(0.0, y_drop), rot_rad)
 	for i in range(visible_count):
 		var t: float = (float(i) - center) / maxf(center, 1.0) # от -1.0 до +1.0
 		var rot_rad: float = deg_to_rad(t * 5.0)               # лёгкий наклон до ±5°

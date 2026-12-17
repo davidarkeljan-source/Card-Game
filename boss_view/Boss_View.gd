@@ -38,7 +38,7 @@ func _build_ui() -> void:
 	var top_accent := ColorRect.new()
 	top_accent.color = Color(0.24, 0.16, 0.28, 0.55)
 	top_accent.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_accent.custom_minimum_size = Vector2(0, 64)
+	top_accent.custom_minimum_size = Vector2(0, 88)
 	top_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_accent)
 
@@ -48,7 +48,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 18)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	center.add_child(vbox)
@@ -56,34 +56,41 @@ func _build_ui() -> void:
 	title_label = Label.new()
 	title_label.text = tr("UI_BOSS_TITLE")
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 28)
 	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(title_label)
 
 	portrait_panel = PanelContainer.new()
-	portrait_panel.custom_minimum_size = Vector2(220, 220)
+	portrait_panel.custom_minimum_size = Vector2(420, 440)
 	portrait_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	portrait_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(portrait_panel)
 
 	var portrait_vbox := VBoxContainer.new()
-	portrait_vbox.add_theme_constant_override("separation", 6)
+	portrait_vbox.add_theme_constant_override("separation", 12)
 	portrait_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	portrait_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portrait_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	portrait_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_panel.add_child(portrait_vbox)
 
 	portrait_rect = TextureRect.new()
-	portrait_rect.custom_minimum_size = Vector2(180, 165)
+	portrait_rect.custom_minimum_size = Vector2(360, 340)
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_update_portrait_texture("CALM")
+	if ResourceLoader.exists(DEFAULT_PORTRAIT_PATH):
+		portrait_rect.texture = load(DEFAULT_PORTRAIT_PATH) as Texture2D
+	portrait_rect.visible = portrait_rect.texture != null
 	portrait_vbox.add_child(portrait_rect)
 
 	mood_label = Label.new()
 	mood_label.text = tr("UI_BOSS_MOOD_FMT") % tr("MOOD_CALM")
 	mood_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mood_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mood_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mood_label.custom_minimum_size = Vector2(200, 0)
+	mood_label.custom_minimum_size = Vector2(380, 0)
+	mood_label.add_theme_font_size_override("font_size", 20)
 	mood_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_vbox.add_child(mood_label)
 
@@ -91,19 +98,22 @@ func _build_ui() -> void:
 	reason_label.text = tr("REASON_CALM")
 	reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reason_label.custom_minimum_size = Vector2(520, 0)
+	reason_label.custom_minimum_size = Vector2(780, 0)
+	reason_label.add_theme_font_size_override("font_size", 18)
 	reason_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(reason_label)
 
 	stats_label = Label.new()
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats_label.add_theme_font_size_override("font_size", 18)
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(stats_label)
 
 	back_btn = Button.new()
 	back_btn.text = tr("UI_BOSS_BACK")
-	back_btn.custom_minimum_size = Vector2(280, 46)
+	back_btn.custom_minimum_size = Vector2(420, 64)
 	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back_btn.add_theme_font_size_override("font_size", 20)
 	back_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	back_btn.pressed.connect(func() -> void:
 		if Dialogic.current_timeline == null:
