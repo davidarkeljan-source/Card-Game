@@ -84,26 +84,26 @@ func _ensure_ui() -> void:
 	_panel_style.bg_color = Color(0.16, 0.19, 0.20, 0.72)
 	_panel_style.border_color = Color(0.38, 0.42, 0.45, 0.85)
 	_panel_style.set_border_width_all(2)
-	_panel_style.set_corner_radius_all(8)
-	_panel_style.content_margin_left = 4
-	_panel_style.content_margin_right = 4
-	_panel_style.content_margin_top = 4
-	_panel_style.content_margin_bottom = 4
+	_panel_style.set_corner_radius_all(10)
+	_panel_style.content_margin_left = 6
+	_panel_style.content_margin_right = 6
+	_panel_style.content_margin_top = 6
+	_panel_style.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", _panel_style)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 3)
+	vbox.add_theme_constant_override("separation", 4)
 	vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(vbox)
 
 	_header_label = Label.new()
-	_header_label.custom_minimum_size = Vector2(0.0, 22.0)
+	_header_label.custom_minimum_size = Vector2(0.0, 28.0)
 	_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_header_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_header_label.max_lines_visible = 2
 	_header_label.clip_text = false
-	_header_label.add_theme_font_size_override("font_size", 10)
+	_header_label.add_theme_font_size_override("font_size", 13)
 	_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(_header_label)
 
@@ -115,7 +115,7 @@ func _ensure_ui() -> void:
 	art_style.bg_color = Color(0.12, 0.14, 0.16, 0.65)
 	art_style.border_color = Color(0.45, 0.48, 0.52, 0.55)
 	art_style.set_border_width_all(1)
-	art_style.set_corner_radius_all(5)
+	art_style.set_corner_radius_all(6)
 	_art_panel.add_theme_stylebox_override("panel", art_style)
 	vbox.add_child(_art_panel)
 
@@ -139,39 +139,39 @@ func _ensure_ui() -> void:
 
 	var status_pill := PanelContainer.new()
 	status_pill.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	status_pill.offset_left = -64.0
-	status_pill.offset_top = 2.0
-	status_pill.offset_right = -2.0
-	status_pill.offset_bottom = 18.0
+	status_pill.offset_left = -82.0
+	status_pill.offset_top = 4.0
+	status_pill.offset_right = -4.0
+	status_pill.offset_bottom = 24.0
 	status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var status_style := StyleBoxFlat.new()
 	status_style.bg_color = Color(0.06, 0.08, 0.10, 0.72)
-	status_style.set_corner_radius_all(3)
-	status_style.content_margin_left = 3
-	status_style.content_margin_right = 3
+	status_style.set_corner_radius_all(4)
+	status_style.content_margin_left = 4
+	status_style.content_margin_right = 4
 	status_pill.add_theme_stylebox_override("panel", status_style)
 	art_layer.add_child(status_pill)
 
 	_status_label = Label.new()
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 8)
+	_status_label.add_theme_font_size_override("font_size", 11)
 	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_pill.add_child(_status_label)
 
 	_badges_panel = PanelContainer.new()
 	_badges_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_badges_panel.offset_left = 2.0
-	_badges_panel.offset_right = -2.0
-	_badges_panel.offset_top = -18.0
-	_badges_panel.offset_bottom = -2.0
+	_badges_panel.offset_left = 4.0
+	_badges_panel.offset_right = -4.0
+	_badges_panel.offset_top = -24.0
+	_badges_panel.offset_bottom = -4.0
 	_badges_panel.visible = false
 	_badges_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var badge_style := StyleBoxFlat.new()
 	badge_style.bg_color = Color(0.06, 0.08, 0.10, 0.78)
-	badge_style.set_corner_radius_all(3)
-	badge_style.content_margin_left = 2
-	badge_style.content_margin_right = 2
+	badge_style.set_corner_radius_all(4)
+	badge_style.content_margin_left = 4
+	badge_style.content_margin_right = 4
 	_badges_panel.add_theme_stylebox_override("panel", badge_style)
 	art_layer.add_child(_badges_panel)
 
@@ -179,48 +179,48 @@ func _ensure_ui() -> void:
 	_badges_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_badges_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badges_label.clip_text = true
-	_badges_label.add_theme_font_size_override("font_size", 8)
+	_badges_label.add_theme_font_size_override("font_size", 11)
 	_badges_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56, 1.0))
 	_badges_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badges_panel.add_child(_badges_label)
 
 	var bottom_hbox := HBoxContainer.new()
-	bottom_hbox.custom_minimum_size = Vector2(0.0, 32.0)
-	bottom_hbox.add_theme_constant_override("separation", 3)
+	bottom_hbox.custom_minimum_size = Vector2(0.0, 40.0)
+	bottom_hbox.add_theme_constant_override("separation", 4)
 	bottom_hbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	vbox.add_child(bottom_hbox)
 
 	_atk_badge = PanelContainer.new()
-	_atk_badge.custom_minimum_size = Vector2(26.0, 28.0)
+	_atk_badge.custom_minimum_size = Vector2(34.0, 36.0)
 	_atk_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_atk_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var atk_style := StyleBoxFlat.new()
 	atk_style.bg_color = Color(0.84, 0.58, 0.12, 1.0)
 	atk_style.border_color = Color(1.0, 0.85, 0.42, 1.0)
-	atk_style.set_border_width_all(1)
-	atk_style.set_corner_radius_all(5)
+	atk_style.set_border_width_all(2)
+	atk_style.set_corner_radius_all(6)
 	_atk_badge.add_theme_stylebox_override("panel", atk_style)
 	bottom_hbox.add_child(_atk_badge)
 
 	_atk_label = Label.new()
 	_atk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_atk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_atk_label.add_theme_font_size_override("font_size", 13)
+	_atk_label.add_theme_font_size_override("font_size", 17)
 	_atk_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_atk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_atk_badge.add_child(_atk_label)
 
 	_spell_row = HBoxContainer.new()
 	_spell_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_spell_row.add_theme_constant_override("separation", 2)
+	_spell_row.add_theme_constant_override("separation", 3)
 	_spell_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	bottom_hbox.add_child(_spell_row)
 
 	_spell_btn = Button.new()
 	_spell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_spell_btn.custom_minimum_size = Vector2(0.0, 30.0)
+	_spell_btn.custom_minimum_size = Vector2(0.0, 38.0)
 	_spell_btn.clip_text = true
-	_spell_btn.add_theme_font_size_override("font_size", 9)
+	_spell_btn.add_theme_font_size_override("font_size", 12)
 	_spell_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	_spell_btn.pressed.connect(func() -> void:
 		spell_button_clicked.emit(self)
@@ -228,7 +228,7 @@ func _ensure_ui() -> void:
 	_spell_row.add_child(_spell_btn)
 
 	_cd_wheel_wrap = Control.new()
-	_cd_wheel_wrap.custom_minimum_size = Vector2(24.0, 24.0)
+	_cd_wheel_wrap.custom_minimum_size = Vector2(32.0, 32.0)
 	_cd_wheel_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_cd_wheel_wrap.visible = false
 	_cd_wheel_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -253,27 +253,27 @@ func _ensure_ui() -> void:
 	_cd_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_cd_label.add_theme_font_size_override("font_size", 10)
+	_cd_label.add_theme_font_size_override("font_size", 13)
 	_cd_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_cd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cd_wheel_wrap.add_child(_cd_label)
 
 	_hp_badge = PanelContainer.new()
-	_hp_badge.custom_minimum_size = Vector2(26.0, 28.0)
+	_hp_badge.custom_minimum_size = Vector2(34.0, 36.0)
 	_hp_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hp_style := StyleBoxFlat.new()
 	hp_style.bg_color = Color(0.76, 0.17, 0.17, 1.0)
 	hp_style.border_color = Color(1.0, 0.56, 0.54, 1.0)
-	hp_style.set_border_width_all(1)
-	hp_style.set_corner_radius_all(5)
+	hp_style.set_border_width_all(2)
+	hp_style.set_corner_radius_all(6)
 	_hp_badge.add_theme_stylebox_override("panel", hp_style)
 	bottom_hbox.add_child(_hp_badge)
 
 	_hp_label = Label.new()
 	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hp_label.add_theme_font_size_override("font_size", 13)
+	_hp_label.add_theme_font_size_override("font_size", 17)
 	_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hp_badge.add_child(_hp_label)
@@ -288,6 +288,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 
 	if unit == null or unit.creature_def == null:
 		_header_label.text = tr("UI_SLOT_EMPTY")
+		_header_label.add_theme_font_size_override("font_size", 13)
 		_art_placeholder.color = Color(0.16, 0.18, 0.20, 0.50)
 		_art_placeholder.visible = true
 		_art_texture.texture = null
@@ -306,7 +307,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	var school: CardDefinition.School = unit.creature_def.school
 	var unit_name: String = tr(unit.creature_def.name_key)
 	_header_label.text = unit_name
-	_header_label.add_theme_font_size_override("font_size", 9 if unit_name.length() > 14 else 10)
+	_header_label.add_theme_font_size_override("font_size", 11 if unit_name.length() > 14 else 13)
 	_art_placeholder.color = SCHOOL_ART_TINTS.get(school, SCHOOL_ART_TINTS[CardDefinition.School.NONE])
 
 	var tex: Texture2D = CardWidget._resolve_card_texture(unit.creature_def)

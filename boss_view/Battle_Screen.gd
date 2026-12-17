@@ -84,6 +84,7 @@ func _apply_camera_layout(show_boss: bool) -> void:
 
 	if show_boss:
 		boss_view.visible = true
+		boss_view.set_hud_visible(show_boss)
 		boss_view.position = Vector2(0.0, 0.0)
 		board_view.position = Vector2(0.0, travel_y)
 		board_edge_btn.position = Vector2(0.0, travel_y)
@@ -98,7 +99,9 @@ func _apply_camera_layout(show_boss: bool) -> void:
 
 func _pan_camera_to_boss(show_boss: bool) -> void:
 	if is_boss_view_active == show_boss and boss_view.visible == show_boss:
+		boss_view.set_hud_visible(true)
 		board_edge_btn.visible = show_boss and (Dialogic.current_timeline == null and not is_timeline_playing)
+		boss_view.set_hud_visible(false)
 		return
 
 	is_boss_view_active = show_boss

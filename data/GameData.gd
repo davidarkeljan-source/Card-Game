@@ -188,6 +188,7 @@ static func _load_bosses() -> void:
 		b.reward_gold = int(d.get("reward_gold", 50))
 		b.reward_env_id = str(d.get("reward_env_id", ""))
 		b.post_victory_dtl = str(d.get("post_victory_dtl", ""))
+		b.scene_config_path = str(d.get("scene_config_path", ""))
 		for entry in d.get("deck", []):
 			if typeof(entry) == TYPE_DICTIONARY:
 				b.deck_entries.append((entry as Dictionary).duplicate(true))

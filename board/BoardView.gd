@@ -8,9 +8,9 @@ const CARD_SCENE: PackedScene = preload("res://board/card_widget.tscn")
 const ENV_ART_DIR: String = "res://assets/environments/"
 const ENV_ART_EXTENSIONS: Array[String] = ["png", "webp", "jpg"]
 const MAX_LOG_ENTRIES: int = 35
-const ALTAR_SQUARE_SIZE: float = 132.0
-const ALTAR_MARGIN: float = 10.0
-const HAND_CARD_WIDTH: float = 148.0
+const ALTAR_SQUARE_SIZE: float = 190.0
+const ALTAR_MARGIN: float = 16.0
+const HAND_CARD_WIDTH: float = 190.0
 
 static var _env_art_cache: Dictionary = {}
 
@@ -83,28 +83,30 @@ func _build_ui() -> void:
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root_vbox.offset_left = 8.0
-	root_vbox.offset_right = -8.0
-	root_vbox.offset_top = 4.0
-	root_vbox.offset_bottom = -4.0
-	root_vbox.add_theme_constant_override("separation", 4)
+	root_vbox.offset_left = 14.0
+	root_vbox.offset_right = -14.0
+	root_vbox.offset_top = 8.0
+	root_vbox.offset_bottom = -8.0
+	root_vbox.add_theme_constant_override("separation", 8)
 	root_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root_vbox)
 
 	# 1. Верхняя полоса
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 8)
+	top_bar.add_theme_constant_override("separation", 12)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(top_bar)
 
 	top_hud_label = Label.new()
 	top_hud_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hud_label.add_theme_font_size_override("font_size", 20)
 	top_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(top_hud_label)
 
 	return_hub_btn = Button.new()
 	return_hub_btn.text = tr("UI_BATTLE_RETURN_HUB")
-	return_hub_btn.custom_minimum_size = Vector2(150.0, 36.0)
+	return_hub_btn.custom_minimum_size = Vector2(210.0, 48.0)
+	return_hub_btn.add_theme_font_size_override("font_size", 18)
 	return_hub_btn.visible = false
 	return_hub_btn.pressed.connect(func() -> void:
 		if not _is_interaction_blocked():
@@ -114,13 +116,15 @@ func _build_ui() -> void:
 
 	enemy_hero_btn = Button.new()
 	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % sys.state.enemy_hp
-	enemy_hero_btn.custom_minimum_size = Vector2(175.0, 36.0)
+	enemy_hero_btn.custom_minimum_size = Vector2(240.0, 48.0)
+	enemy_hero_btn.add_theme_font_size_override("font_size", 18)
 	enemy_hero_btn.pressed.connect(_on_enemy_hero_clicked)
 	top_bar.add_child(enemy_hero_btn)
 
 	var boss_view_btn := Button.new()
 	boss_view_btn.text = tr("UI_BATTLE_BOSS_VIEW")
-	boss_view_btn.custom_minimum_size = Vector2(125.0, 36.0)
+	boss_view_btn.custom_minimum_size = Vector2(180.0, 48.0)
+	boss_view_btn.add_theme_font_size_override("font_size", 18)
 	boss_view_btn.pressed.connect(func() -> void:
 		if not _is_interaction_blocked():
 			EventBus.toggle_boss_view_requested.emit(true)
@@ -129,7 +133,8 @@ func _build_ui() -> void:
 
 	var end_btn := Button.new()
 	end_btn.text = tr("UI_BATTLE_END_TURN")
-	end_btn.custom_minimum_size = Vector2(125.0, 36.0)
+	end_btn.custom_minimum_size = Vector2(180.0, 48.0)
+	end_btn.add_theme_font_size_override("font_size", 18)
 	end_btn.pressed.connect(func() -> void:
 		if _is_interaction_blocked():
 			return
@@ -138,18 +143,18 @@ func _build_ui() -> void:
 	)
 	top_bar.add_child(end_btn)
 
-	# 2. Расширенный стол на всю ширину с маленькими индикаторами окружения у рядов
+	# 2. Расширенный стол на всю ширину с индикаторами окружения у рядов
 	var lanes_vbox := VBoxContainer.new()
 	lanes_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lanes_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lanes_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	lanes_vbox.add_theme_constant_override("separation", 8)
+	lanes_vbox.add_theme_constant_override("separation", 14)
 	lanes_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(lanes_vbox)
 
 	var enemy_lane := HBoxContainer.new()
 	enemy_lane.alignment = BoxContainer.ALIGNMENT_CENTER
-	enemy_lane.add_theme_constant_override("separation", 6)
+	enemy_lane.add_theme_constant_override("separation", 12)
 	enemy_lane.mouse_filter = Control.MOUSE_FILTER_PASS
 	lanes_vbox.add_child(enemy_lane)
 
@@ -161,18 +166,18 @@ func _build_ui() -> void:
 
 	enemy_row = HBoxContainer.new()
 	enemy_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	enemy_row.add_theme_constant_override("separation", 6)
+	enemy_row.add_theme_constant_override("separation", 10)
 	enemy_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	enemy_lane.add_child(enemy_row)
 
 	var enemy_right_spacer := Control.new()
-	enemy_right_spacer.custom_minimum_size = Vector2(30.0, 0.0)
+	enemy_right_spacer.custom_minimum_size = Vector2(42.0, 0.0)
 	enemy_right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	enemy_lane.add_child(enemy_right_spacer)
 
 	var player_lane := HBoxContainer.new()
 	player_lane.alignment = BoxContainer.ALIGNMENT_CENTER
-	player_lane.add_theme_constant_override("separation", 6)
+	player_lane.add_theme_constant_override("separation", 12)
 	player_lane.mouse_filter = Control.MOUSE_FILTER_PASS
 	lanes_vbox.add_child(player_lane)
 
@@ -184,12 +189,12 @@ func _build_ui() -> void:
 
 	player_row = HBoxContainer.new()
 	player_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	player_row.add_theme_constant_override("separation", 6)
+	player_row.add_theme_constant_override("separation", 10)
 	player_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	player_lane.add_child(player_row)
 
 	var player_right_spacer := Control.new()
-	player_right_spacer.custom_minimum_size = Vector2(30.0, 0.0)
+	player_right_spacer.custom_minimum_size = Vector2(42.0, 0.0)
 	player_right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	player_lane.add_child(player_right_spacer)
 
@@ -213,21 +218,23 @@ func _build_ui() -> void:
 		player_row.add_child(p_slot)
 		player_slots.append(p_slot)
 
-	# 3. Компактная нижняя полоса (подсказка, последняя запись лога, контекстное умение, кнопка истории)
+	# 3. Компактная нижняя полоса над рукой
 	var bottom_bar := HBoxContainer.new()
-	bottom_bar.custom_minimum_size = Vector2(0.0, 34.0)
-	bottom_bar.add_theme_constant_override("separation", 8)
+	bottom_bar.custom_minimum_size = Vector2(0.0, 44.0)
+	bottom_bar.add_theme_constant_override("separation", 12)
 	bottom_bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(bottom_bar)
 
 	hand_count_label = Label.new()
-	hand_count_label.custom_minimum_size = Vector2(96.0, 0.0)
+	hand_count_label.custom_minimum_size = Vector2(130.0, 0.0)
+	hand_count_label.add_theme_font_size_override("font_size", 17)
 	hand_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_bar.add_child(hand_count_label)
 
 	hint_label = Label.new()
 	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_label.clip_text = true
+	hint_label.add_theme_font_size_override("font_size", 16)
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_bar.add_child(hint_label)
 
@@ -235,26 +242,29 @@ func _build_ui() -> void:
 	log_last_label.text = tr("UI_LOG_EMPTY")
 	log_last_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_last_label.clip_text = true
+	log_last_label.add_theme_font_size_override("font_size", 16)
 	log_last_label.modulate = Color(0.76, 0.89, 1.0, 0.92)
 	log_last_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_bar.add_child(log_last_label)
 
 	context_spell_btn = Button.new()
-	context_spell_btn.custom_minimum_size = Vector2(210.0, 34.0)
+	context_spell_btn.custom_minimum_size = Vector2(280.0, 44.0)
+	context_spell_btn.add_theme_font_size_override("font_size", 16)
 	context_spell_btn.visible = false
 	context_spell_btn.pressed.connect(_on_context_spell_pressed)
 	bottom_bar.add_child(context_spell_btn)
 
 	log_toggle_btn = Button.new()
 	log_toggle_btn.text = tr("UI_LOG_HISTORY_SHOW")
-	log_toggle_btn.custom_minimum_size = Vector2(118.0, 34.0)
+	log_toggle_btn.custom_minimum_size = Vector2(160.0, 44.0)
+	log_toggle_btn.add_theme_font_size_override("font_size", 16)
 	log_toggle_btn.pressed.connect(_on_toggle_log_drawer)
 	bottom_bar.add_child(log_toggle_btn)
 
 	# 4. Увеличенная зона руки (слева оставлено место под квадрат Алтаря)
 	var bottom_area := HBoxContainer.new()
-	bottom_area.custom_minimum_size = Vector2(0.0, 214.0)
-	bottom_area.add_theme_constant_override("separation", 6)
+	bottom_area.custom_minimum_size = Vector2(0.0, 292.0)
+	bottom_area.add_theme_constant_override("separation", 10)
 	bottom_area.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(bottom_area)
 
@@ -266,8 +276,8 @@ func _build_ui() -> void:
 	hand_row = HBoxContainer.new()
 	hand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_row.custom_minimum_size = Vector2(0.0, 214.0)
-	hand_row.add_theme_constant_override("separation", 6)
+	hand_row.custom_minimum_size = Vector2(0.0, 292.0)
+	hand_row.add_theme_constant_override("separation", 8)
 	hand_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	bottom_area.add_child(hand_row)
 
@@ -281,10 +291,10 @@ func _build_ui() -> void:
 	log_drawer_panel = PanelContainer.new()
 	log_drawer_panel.visible = false
 	log_drawer_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	log_drawer_panel.offset_left = -460.0
-	log_drawer_panel.offset_top = -410.0
-	log_drawer_panel.offset_right = -12.0
-	log_drawer_panel.offset_bottom = -258.0
+	log_drawer_panel.offset_left = -620.0
+	log_drawer_panel.offset_top = -590.0
+	log_drawer_panel.offset_right = -18.0
+	log_drawer_panel.offset_bottom = -360.0
 	log_drawer_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(log_drawer_panel)
 
@@ -294,7 +304,8 @@ func _build_ui() -> void:
 
 	log_history_label = Label.new()
 	log_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	log_history_label.custom_minimum_size = Vector2(420.0, 0.0)
+	log_history_label.custom_minimum_size = Vector2(580.0, 0.0)
+	log_history_label.add_theme_font_size_override("font_size", 16)
 	log_history_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(log_history_label)
 
@@ -304,21 +315,21 @@ func _build_ui() -> void:
 
 func _build_env_indicator() -> Dictionary:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(30.0, 64.0)
+	panel.custom_minimum_size = Vector2(42.0, 88.0)
 	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.14, 0.17, 0.18, 0.55)
 	style.border_color = Color(0.32, 0.36, 0.38, 0.55)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
 	panel.add_theme_stylebox_override("panel", style)
 
 	var lbl := Label.new()
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_font_size_override("font_size", 16)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(lbl)
 
@@ -343,8 +354,8 @@ func _build_altar_square() -> void:
 	_altar_style = StyleBoxFlat.new()
 	_altar_style.bg_color = Color(0.18, 0.16, 0.24, 0.96)
 	_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
-	_altar_style.set_border_width_all(2)
-	_altar_style.set_corner_radius_all(10)
+	_altar_style.set_border_width_all(3)
+	_altar_style.set_corner_radius_all(12)
 	altar_square.add_theme_stylebox_override("panel", _altar_style)
 	add_child(altar_square)
 
@@ -377,18 +388,18 @@ func _build_altar_square() -> void:
 
 	_altar_name_panel = PanelContainer.new()
 	_altar_name_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_altar_name_panel.offset_left = 5.0
-	_altar_name_panel.offset_right = -5.0
-	_altar_name_panel.offset_top = 5.0
-	_altar_name_panel.offset_bottom = 39.0
+	_altar_name_panel.offset_left = 8.0
+	_altar_name_panel.offset_right = -8.0
+	_altar_name_panel.offset_top = 8.0
+	_altar_name_panel.offset_bottom = 54.0
 	_altar_name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_style := StyleBoxFlat.new()
 	name_style.bg_color = Color(0.06, 0.06, 0.10, 0.78)
-	name_style.set_corner_radius_all(5)
-	name_style.content_margin_left = 3
-	name_style.content_margin_right = 3
-	name_style.content_margin_top = 2
-	name_style.content_margin_bottom = 2
+	name_style.set_corner_radius_all(6)
+	name_style.content_margin_left = 4
+	name_style.content_margin_right = 4
+	name_style.content_margin_top = 3
+	name_style.content_margin_bottom = 3
 	_altar_name_panel.add_theme_stylebox_override("panel", name_style)
 	layer.add_child(_altar_name_panel)
 
@@ -397,30 +408,30 @@ func _build_altar_square() -> void:
 	_altar_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_altar_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_altar_name_label.max_lines_visible = 2
-	_altar_name_label.add_theme_font_size_override("font_size", 10)
+	_altar_name_label.add_theme_font_size_override("font_size", 14)
 	_altar_name_label.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88, 1.0))
 	_altar_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_altar_name_panel.add_child(_altar_name_label)
 
 	_altar_charge_panel = PanelContainer.new()
 	_altar_charge_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_altar_charge_panel.offset_left = 10.0
-	_altar_charge_panel.offset_right = -10.0
-	_altar_charge_panel.offset_top = -34.0
-	_altar_charge_panel.offset_bottom = -6.0
+	_altar_charge_panel.offset_left = 14.0
+	_altar_charge_panel.offset_right = -14.0
+	_altar_charge_panel.offset_top = -46.0
+	_altar_charge_panel.offset_bottom = -8.0
 	_altar_charge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var charge_style := StyleBoxFlat.new()
 	charge_style.bg_color = Color(0.06, 0.08, 0.10, 0.82)
-	charge_style.set_corner_radius_all(6)
-	charge_style.content_margin_left = 4
-	charge_style.content_margin_right = 4
+	charge_style.set_corner_radius_all(8)
+	charge_style.content_margin_left = 6
+	charge_style.content_margin_right = 6
 	_altar_charge_panel.add_theme_stylebox_override("panel", charge_style)
 	layer.add_child(_altar_charge_panel)
 
 	_altar_charge_label = Label.new()
 	_altar_charge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_altar_charge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_altar_charge_label.add_theme_font_size_override("font_size", 15)
+	_altar_charge_label.add_theme_font_size_override("font_size", 20)
 	_altar_charge_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	_altar_charge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_altar_charge_panel.add_child(_altar_charge_label)
@@ -542,13 +553,13 @@ func _refresh_altar_square(st: BattleState) -> void:
 
 	if is_ready:
 		_altar_style.border_color = Color(1.0, 0.82, 0.22, 1.0)
-		_altar_style.set_border_width_all(3)
+		_altar_style.set_border_width_all(4)
 	elif is_active_visual:
 		_altar_style.border_color = Color(0.26, 0.88, 0.56, 1.0)
-		_altar_style.set_border_width_all(3)
+		_altar_style.set_border_width_all(4)
 	else:
 		_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
-		_altar_style.set_border_width_all(2)
+		_altar_style.set_border_width_all(3)
 
 	var tip_lines: Array[String] = [
 		tr("UI_ALTAR_CARD") % env_name,
@@ -563,7 +574,7 @@ func _update_env_indicator(env: ZoneEffect, style: StyleBoxFlat, lbl: Label, pan
 	if env == null:
 		style.bg_color = Color(0.14, 0.17, 0.18, 0.55)
 		style.border_color = Color(0.32, 0.36, 0.38, 0.55)
-		style.set_border_width_all(1)
+		style.set_border_width_all(2)
 		lbl.text = "–"
 		lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.60, 0.70))
 		panel.tooltip_text = tr("UI_ALTAR_EMPTY")
@@ -605,18 +616,17 @@ func _refresh_hand_widgets(st: BattleState) -> void:
 	var hand_count: int = st.player_hand.size()
 	while hand_widgets.size() < hand_count:
 		hand_widgets.append(_create_hand_widget())
-		call_deferred("_apply_hand_fan", hand_count
 
 	if hand_count > 1:
 		var viewport_w: float = get_viewport_rect().size.x
 		if viewport_w <= 0.0:
-			viewport_w = 1280.0
-		var avail_w: float = maxf(600.0, viewport_w - (ALTAR_SQUARE_SIZE + ALTAR_MARGIN + 24.0))
-		var ideal_sep: float = 6.0
+			viewport_w = 1920.0
+		var avail_w: float = maxf(900.0, viewport_w - (ALTAR_SQUARE_SIZE + ALTAR_MARGIN + 36.0))
+		var ideal_sep: float = 8.0
 		var needed_w: float = HAND_CARD_WIDTH * float(hand_count) + ideal_sep * float(hand_count - 1)
 		if needed_w > avail_w:
 			var fit_sep: int = floori((avail_w - HAND_CARD_WIDTH * float(hand_count)) / float(hand_count - 1))
-			hand_row.add_theme_constant_override("separation", maxi(-28, fit_sep))
+			hand_row.add_theme_constant_override("separation", maxi(-36, fit_sep))
 		else:
 			hand_row.add_theme_constant_override("separation", int(ideal_sep))
 
@@ -633,6 +643,9 @@ func _refresh_hand_widgets(st: BattleState) -> void:
 			w.set_selected(false)
 			w.z_index = 0
 
+	call_deferred("_apply_hand_fan", hand_count)
+
+
 func _apply_hand_fan(visible_count: int) -> void:
 	if visible_count <= 0:
 		return
@@ -646,11 +659,7 @@ func _apply_hand_fan(visible_count: int) -> void:
 		var rot_rad: float = deg_to_rad(t * 8.0)
 		var y_drop: float = absf(t) * absf(t) * 26.0
 		hand_widgets[i].set_fan_transform(Vector2(0.0, y_drop), rot_rad)
-	for i in range(visible_count):
-		var t: float = (float(i) - center) / maxf(center, 1.0) # от -1.0 до +1.0
-		var rot_rad: float = deg_to_rad(t * 5.0)               # лёгкий наклон до ±5°
-		var y_drop: float = absf(t) * absf(t) * 14.0           # лёгкая дуга вниз по краям
-		hand_widgets[i].set_fan_transform(Vector2(0.0, y_drop), rot_rad)
+
 
 func _refresh_context_spell_button(st: BattleState) -> void:
 	if context_spell_btn == null:

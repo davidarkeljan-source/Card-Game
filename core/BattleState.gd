@@ -40,6 +40,7 @@ var player_half_env: ZoneEffect = null
 var enemy_half_env: ZoneEffect = null
 
 var next_instance_id: int = 1
+var prop_states: Dictionary = {}
 
 
 func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy_deck: Array[CardDefinition], p_enemy_hp: int = 30) -> void:
@@ -187,4 +188,5 @@ func clone() -> BattleState:
 	copy.enemy_half_env = enemy_half_env.clone_runtime() if enemy_half_env != null else null
 
 	copy.next_instance_id = next_instance_id
+	copy.prop_states = prop_states.duplicate(true)
 	return copy

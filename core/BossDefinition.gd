@@ -12,6 +12,7 @@ extends Resource
 @export var deck_entries: Array[Dictionary] = []
 @export var events: Dictionary = {}
 @export var post_victory_dtl: String = ""
+@export var scene_config_path: String = ""
 
 
 func get_event_timeline(event_id: String) -> String:
