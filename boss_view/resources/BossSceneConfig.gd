@@ -8,6 +8,12 @@ extends Resource
 @export var table_dark_tint: Color = Color(0.05, 0.07, 0.14, 0.58)
 @export var table_flash_tint: Color = Color(0.76, 0.88, 1.0, 0.55)
 
+@export_group("Table Perspective Quad (normalized 0..1)")
+@export var table_quad_tl: Vector2 = Vector2(0.145, 0.590)
+@export var table_quad_tr: Vector2 = Vector2(0.855, 0.590)
+@export var table_quad_br: Vector2 = Vector2(0.985, 0.995)
+@export var table_quad_bl: Vector2 = Vector2(0.015, 0.995)
+
 @export_group("Boss Rig & Emotions")
 @export var boss_position: Vector2 = Vector2.ZERO
 @export var boss_scale: Vector2 = Vector2.ONE
@@ -29,6 +35,6 @@ extends Resource
 @export var periodic_events: Array[PeriodicEventConfig] = []
 
 @export_group("Board Overlay Anchors (1920x1080)")
-@export var hand_anchor: Vector2 = Vector2(960.0, 620.0)
+@export var hand_anchor: Vector2 = Vector2(960.0, 560.0)
 @export var board_anchor: Vector2 = Vector2(960.0, 860.0)
 @export var hp_badge_position: Vector2 = Vector2(960.0, 742.0)

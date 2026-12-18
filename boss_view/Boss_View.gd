@@ -2,6 +2,17 @@ class_name BossView
 extends Control
 
 const BASE_SIZE: Vector2 = Vector2(1920.0, 1080.0)
+const TABLE_SHADER_PATH: String = "res://boss_view/table_perspective.gdshader"
+
+const DEFAULT_QUAD_TL: Vector2 = Vector2(0.145, 0.590)
+const DEFAULT_QUAD_TR: Vector2 = Vector2(0.855, 0.590)
+const DEFAULT_QUAD_BR: Vector2 = Vector2(0.985, 0.995)
+const DEFAULT_QUAD_BL: Vector2 = Vector2(0.015, 0.995)
+
+const OPEN_QUAD_TL: Vector2 = Vector2(0.030, 0.440)
+const OPEN_QUAD_TR: Vector2 = Vector2(0.970, 0.440)
+const OPEN_QUAD_BR: Vector2 = Vector2(1.000, 1.000)
+const OPEN_QUAD_BL: Vector2 = Vector2(0.000, 1.000)
 
 const DEBUG_HIT_RECT_COLORS: Array[Color] = [
 	Color(0.18, 0.92, 0.45, 1.0),
@@ -33,6 +44,13 @@ var current_config: BossSceneConfig = null
 var current_state: BattleState = null
 var current_mood_id: String = "CALM"
 var is_dialogue_active: bool = false
+var table_morph: float = 1.0:
+	set(value):
+		table_morph = clampf(value, 0.0, 1.0)
+		sync_table_projection()
+
+var _board_view_ref: BoardView = null
+var _board_texture_ref: Texture2D = null
 
 # Логическая сцена 1920x1080 (cover-масштабирование) и её слои
 var _scene_stage: Control
@@ -40,9 +58,8 @@ var _bg_rect: TextureRect
 var _boss_rig: Control
 var _boss_body_rect: TextureRect
 var _boss_emotion_rect: TextureRect
-var _table_fg: Control
-var _table_tex_rect: TextureRect
-var _table_tint_rect: ColorRect
+var _table_perspective_rect: TextureRect
+var _table_shader_mat: ShaderMaterial = null
 var _props_layer: Control
 var _lighting_layer: Control
 var _room_darkness_rect: ColorRect
@@ -51,9 +68,6 @@ var _ambient_light_rect: TextureRect
 var _events_layer: Control
 var _board_overlay: Control
 var _hand_fan_root: Control
-var _enemy_board_row: HBoxContainer
-var _hp_badge: PanelContainer
-var _hp_label: Label
 var _debug_hit_rect_layer: Control
 var _placeholder_label: Label
 
@@ -71,14 +85,20 @@ var _inspect_popup: CardInspectPopup
 var _ambient_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
 
-# Рантайм-состояние пропов, событий и дебага
-var _prop_runtime: Dictionary = {}      # id -> {config, body, anim, light, hit_btn, state_id, frame_idx, frame_timer, flicker_phase, light_tween, base_light_alpha}
-var _event_runtime: Dictionary = {}     # id -> {config, light, timer}
+# Рантайм-состояние пропов, событий, проекции стола и дебага
+var _prop_runtime: Dictionary = {}
+var _event_runtime: Dictionary = {}
 var _fan_cards: Array[Control] = []
 var _darkness_tween: Tween = null
 var _table_tween: Tween = null
 var _table_base_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
+var _table_current_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 var _table_flash_alpha: float = 0.0
+var _inv_r0: Vector3 = Vector3(1.0, 0.0, 0.0)
+var _inv_r1: Vector3 = Vector3(0.0, 1.0, 0.0)
+var _inv_r2: Vector3 = Vector3(0.0, 0.0, 1.0)
+var _crop_rect: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
+var _last_quad_points: Array[Vector2] = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
 var _float_time: float = 0.0
 var _debug_last_rects: Dictionary = {}
 var _debug_last_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
@@ -103,6 +123,16 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
 		update_scene_layout()
+		sync_table_projection()
+
+
+func set_board_source(p_board_view: BoardView, p_texture: Texture2D) -> void:
+	_board_view_ref = p_board_view
+	_board_texture_ref = p_texture
+	if _table_perspective_rect != null:
+		_table_perspective_rect.texture = p_texture
+		_table_perspective_rect.visible = p_texture != null
+	sync_table_projection()
 
 
 func update_scene_layout() -> void:
@@ -121,8 +151,70 @@ func update_scene_layout() -> void:
 	_scene_stage.position = (view_size - BASE_SIZE * cover_scale) * 0.5
 
 
+func sync_table_projection() -> void:
+	if _table_perspective_rect == null or _table_shader_mat == null:
+		return
+
+	var target_tl: Vector2 = current_config.table_quad_tl if current_config != null else DEFAULT_QUAD_TL
+	var target_tr: Vector2 = current_config.table_quad_tr if current_config != null else DEFAULT_QUAD_TR
+	var target_br: Vector2 = current_config.table_quad_br if current_config != null else DEFAULT_QUAD_BR
+	var target_bl: Vector2 = current_config.table_quad_bl if current_config != null else DEFAULT_QUAD_BL
+
+	var p0: Vector2 = OPEN_QUAD_TL.lerp(target_tl, table_morph)
+	var p1: Vector2 = OPEN_QUAD_TR.lerp(target_tr, table_morph)
+	var p2: Vector2 = OPEN_QUAD_BR.lerp(target_br, table_morph)
+	var p3: Vector2 = OPEN_QUAD_BL.lerp(target_bl, table_morph)
+	_last_quad_points = [p0, p1, p2, p3]
+
+	_compute_inverse_homography(p0, p1, p2, p3)
+	_table_shader_mat.set_shader_parameter("inv_r0", _inv_r0)
+	_table_shader_mat.set_shader_parameter("inv_r1", _inv_r1)
+	_table_shader_mat.set_shader_parameter("inv_r2", _inv_r2)
+
+	if _board_view_ref != null and _board_view_ref.size.x > 1.0 and _board_view_ref.size.y > 1.0:
+		var cap: Rect2 = _board_view_ref.get_table_capture_rect()
+		var bv_sz: Vector2 = _board_view_ref.size
+		var x0: float = clampf(cap.position.x / bv_sz.x, 0.0, 1.0)
+		var y0: float = clampf(cap.position.y / bv_sz.y, 0.0, 1.0)
+		var x1: float = clampf(cap.end.x / bv_sz.x, x0 + 0.01, 1.0)
+		var y1: float = clampf(cap.end.y / bv_sz.y, y0 + 0.01, 1.0)
+		_crop_rect = Rect2(x0, y0, x1 - x0, y1 - y0)
+	else:
+		_crop_rect = Rect2(0.0, 0.0, 1.0, 1.0)
+
+	_table_shader_mat.set_shader_parameter("crop_rect", Vector4(_crop_rect.position.x, _crop_rect.position.y, _crop_rect.size.x, _crop_rect.size.y))
+	_table_shader_mat.set_shader_parameter("table_tint", _table_current_tint)
+
+
+func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) -> void:
+	var dx1: float = p1.x - p2.x
+	var dy1: float = p1.y - p2.y
+	var dx2: float = p3.x - p2.x
+	var dy2: float = p3.y - p2.y
+	var sx: float = p0.x - p1.x + p2.x - p3.x
+	var sy: float = p0.y - p1.y + p2.y - p3.y
+	var denom: float = dx1 * dy2 - dx2 * dy1
+	if absf(denom) < 0.000001:
+		_inv_r0 = Vector3(1.0, 0.0, 0.0)
+		_inv_r1 = Vector3(0.0, 1.0, 0.0)
+		_inv_r2 = Vector3(0.0, 0.0, 1.0)
+		return
+
+	var g: float = (sx * dy2 - dx2 * sy) / denom
+	var h: float = (dx1 * sy - sx * dy1) / denom
+	var a: float = p1.x - p0.x + g * p1.x
+	var b: float = p3.x - p0.x + h * p3.x
+	var c: float = p0.x
+	var d: float = p1.y - p0.y + g * p1.y
+	var e: float = p3.y - p0.y + h * p3.y
+	var f: float = p0.y
+
+	_inv_r0 = Vector3(e - f * h, c * h - b, b * f - c * e)
+	_inv_r1 = Vector3(f * g - d, a - c * g, c * d - a * f)
+	_inv_r2 = Vector3(d * h - e * g, b * g - a * h, a * e - b * d)
+
+
 func _build_scene_layers() -> void:
-	# Общий контейнер логической сцены 1920x1080 (cover-масштаб)
 	_scene_stage = Control.new()
 	_scene_stage.name = "SceneStage"
 	_scene_stage.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -146,29 +238,31 @@ func _build_scene_layers() -> void:
 	_boss_emotion_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_boss_rig.add_child(_boss_emotion_rect)
 
-	# 3. Игровой стол (передний план)
-	_table_fg = Control.new()
-	_table_fg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_table_fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scene_stage.add_child(_table_fg)
+	# 3. Живая перспективная проекция BoardView (стол + ХП босса + индикаторы окружения + все 14 слотов)
+	_table_perspective_rect = TextureRect.new()
+	_table_perspective_rect.name = "TablePerspectiveView"
+	_table_perspective_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_table_perspective_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_table_perspective_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_table_perspective_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	if ResourceLoader.exists(TABLE_SHADER_PATH):
+		var sh: Shader = load(TABLE_SHADER_PATH) as Shader
+		if sh != null:
+			_table_shader_mat = ShaderMaterial.new()
+			_table_shader_mat.shader = sh
+			_table_perspective_rect.material = _table_shader_mat
+	_table_perspective_rect.texture = _board_texture_ref
+	_table_perspective_rect.visible = _board_texture_ref != null
+	_table_perspective_rect.gui_input.connect(_on_table_gui_input)
+	_scene_stage.add_child(_table_perspective_rect)
 
-	_table_tex_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
-	_table_fg.add_child(_table_tex_rect)
-
-	_table_tint_rect = ColorRect.new()
-	_table_tint_rect.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_table_tint_rect.offset_top = -340.0
-	_table_tint_rect.color = Color(0.0, 0.0, 0.0, 0.0)
-	_table_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_table_fg.add_child(_table_tint_rect)
-
-	# 4. Интерактивные и анимированные объекты (IGNORE, чтобы не перекрывать соседей; hit_btn имеет STOP)
+	# 4. Интерактивные и анимированные пропы (поверх стола, чтобы свеча не обрезалась и кликалась первой)
 	_props_layer = Control.new()
 	_props_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_props_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_stage.add_child(_props_layer)
 
-	# 5. Освещение комнаты и объектов (спрайтовое, без PointLight2D)
+	# 5. Освещение комнаты и объектов (поверх стола и карт)
 	_lighting_layer = Control.new()
 	_lighting_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lighting_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -193,43 +287,18 @@ func _build_scene_layers() -> void:
 	_events_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_stage.add_child(_events_layer)
 
-	# 7. Элементы боя на столе (IGNORE, чтобы клики проходили к _props_layer; кнопки карт имеют STOP)
+	# 7. Парящий веер карт в «руке» босса (старые дубли _enemy_board_row и _hp_badge удалены)
 	_board_overlay = Control.new()
 	_board_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_board_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_stage.add_child(_board_overlay)
 
 	_hand_fan_root = Control.new()
-	_hand_fan_root.position = Vector2(960.0, 620.0)
+	_hand_fan_root.position = Vector2(960.0, 560.0)
 	_hand_fan_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_overlay.add_child(_hand_fan_root)
 
-	_enemy_board_row = HBoxContainer.new()
-	_enemy_board_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_enemy_board_row.add_theme_constant_override("separation", 12)
-	_enemy_board_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_board_overlay.add_child(_enemy_board_row)
-
-	_hp_badge = PanelContainer.new()
-	_hp_badge.custom_minimum_size = Vector2(96.0, 56.0)
-	_hp_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hp_style := StyleBoxFlat.new()
-	hp_style.bg_color = Color(0.72, 0.14, 0.16, 0.96)
-	hp_style.border_color = Color(0.95, 0.78, 0.34, 1.0)
-	hp_style.set_border_width_all(3)
-	hp_style.set_corner_radius_all(12)
-	_hp_badge.add_theme_stylebox_override("panel", hp_style)
-	_board_overlay.add_child(_hp_badge)
-
-	_hp_label = Label.new()
-	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hp_label.add_theme_font_size_override("font_size", 28)
-	_hp_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hp_badge.add_child(_hp_label)
-
-	# Отключаемый debug-слой отрисовки hit_rect в координатах 1920x1080
+	# Отключаемый debug-слой (F3): hit_rect пропов + 4 угла трапеции стола
 	_debug_hit_rect_layer = Control.new()
 	_debug_hit_rect_layer.name = "DebugHitRectLayer"
 	_debug_hit_rect_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -239,7 +308,7 @@ func _build_scene_layers() -> void:
 	_debug_hit_rect_layer.draw.connect(_on_debug_hit_rect_layer_draw)
 	_scene_stage.add_child(_debug_hit_rect_layer)
 
-	# Заглушка (прямой потомок BossView, вне масштабирования)
+	# Заглушка (если конфиг сцены не задан)
 	_placeholder_label = Label.new()
 	_placeholder_label.set_anchors_preset(Control.PRESET_CENTER)
 	_placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -249,7 +318,7 @@ func _build_scene_layers() -> void:
 	_placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_placeholder_label)
 
-	# 8. HUD на отдельном CanvasLayer (поверх света и молнии)
+	# 8. Верхний HUD на отдельном CanvasLayer (без старого ХП в строке stats_label)
 	_hud_layer = CanvasLayer.new()
 	_hud_layer.layer = 20
 	_hud_layer.visible = false
@@ -319,7 +388,7 @@ func _build_scene_layers() -> void:
 	)
 	top_hbox.add_child(back_btn)
 
-	# Попап осмотра карт (тоже вне затемнения/молнии)
+	# Попап осмотра карт (вне перспективы и затемнения)
 	_inspect_layer = CanvasLayer.new()
 	_inspect_layer.layer = 30
 	add_child(_inspect_layer)
@@ -332,7 +401,37 @@ func _build_scene_layers() -> void:
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
 
+	sync_table_projection()
 	_refresh_debug_hit_rects()
+
+
+func _on_table_gui_input(event: InputEvent) -> void:
+	if is_dialogue_active or Dialogic.current_timeline != null:
+		return
+	if _board_view_ref == null or not (event is InputEventMouseButton):
+		return
+	var mb := event as InputEventMouseButton
+	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
+		return
+
+	var uv := Vector2(
+		mb.position.x / maxf(1.0, _table_perspective_rect.size.x),
+		mb.position.y / maxf(1.0, _table_perspective_rect.size.y)
+	)
+	var p := Vector3(uv.x, uv.y, 1.0)
+	var qz: float = _inv_r2.dot(p)
+	if absf(qz) < 0.0001:
+		return
+	var q := Vector2(_inv_r0.dot(p) / qz, _inv_r1.dot(p) / qz)
+	if q.x < 0.0 or q.x > 1.0 or q.y < 0.0 or q.y > 1.0:
+		return
+
+	var board_uv: Vector2 = _crop_rect.position + q * _crop_rect.size
+	var board_pt: Vector2 = board_uv * _board_view_ref.size
+	var unit: CardInstance = _board_view_ref.get_unit_at_local_point(board_pt)
+	if unit != null:
+		_inspect_popup.show_card_instance(unit)
+		_table_perspective_rect.accept_event()
 
 
 func set_boss(boss: BossDefinition) -> void:
@@ -371,7 +470,6 @@ func _apply_scene_config() -> void:
 
 	if current_config == null:
 		_bg_rect.texture = null
-		_table_tex_rect.texture = null
 		_boss_body_rect.texture = null
 		_ambient_light_rect.texture = null
 		_placeholder_label.text = tr("UI_BOSS_TITLE")
@@ -379,13 +477,12 @@ func _apply_scene_config() -> void:
 		if _ambient_player.playing:
 			_ambient_player.stop()
 		update_scene_layout()
+		sync_table_projection()
 		_refresh_debug_hit_rects()
 		return
 
 	_placeholder_label.visible = false
 	_bg_rect.texture = current_config.background_texture
-	_table_tex_rect.texture = current_config.table_texture
-	_table_tex_rect.visible = current_config.table_texture != null
 
 	_boss_rig.position = current_config.boss_position
 	_boss_rig.scale = current_config.boss_scale
@@ -404,13 +501,8 @@ func _apply_scene_config() -> void:
 		_ambient_light_rect.material = mat
 		_ambient_light_rect.modulate = Color(1.0, 1.0, 1.0, current_config.ambient_light_alpha)
 
-	# Якоря элементов боя на столе
 	_hand_fan_root.position = current_config.hand_anchor
-	_enemy_board_row.position = Vector2(current_config.board_anchor.x - 560.0, current_config.board_anchor.y - 70.0)
-	_enemy_board_row.custom_minimum_size = Vector2(1120.0, 140.0)
-	_hp_badge.position = current_config.hp_badge_position - Vector2(48.0, 28.0)
 
-	# Звук окружения (без наслаивания)
 	if current_config.ambient_sound != null:
 		if _ambient_player.stream != current_config.ambient_sound or not _ambient_player.playing:
 			_ambient_player.stream = current_config.ambient_sound
@@ -419,19 +511,18 @@ func _apply_scene_config() -> void:
 	else:
 		_ambient_player.stop()
 
-	# Создание интерактивных пропов
 	for prop in current_config.props:
 		if prop == null:
 			continue
 		_build_prop(prop)
 
-	# Создание периодических событий
 	for ev in current_config.periodic_events:
 		if ev == null:
 			continue
 		_build_periodic_event(ev)
 
 	update_scene_layout()
+	sync_table_projection()
 	_refresh_debug_hit_rects()
 
 
@@ -561,7 +652,6 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 		_sfx_player.stream = st.click_sfx
 		_sfx_player.play()
 
-	# Свет объекта
 	var light_rect: TextureRect = data["light"] as TextureRect
 	if st.lighting_texture != null:
 		light_rect.texture = st.lighting_texture
@@ -592,7 +682,6 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 			tw.tween_property(light_rect, "modulate:a", 0.0, st.transition_duration)
 			data["light_tween"] = tw
 
-	# Темнота комнаты и программная подсветка стола
 	if st.affects_room_darkness and current_config != null:
 		var dark_a: float = clampf(st.darkness_alpha, 0.0, 1.0)
 		var target_dark := Color(current_config.room_darkness_color.r, current_config.room_darkness_color.g, current_config.room_darkness_color.b, dark_a * current_config.room_darkness_color.a)
@@ -614,7 +703,7 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 			_table_tween.tween_method(func(c: Color) -> void:
 				_table_base_tint = c
 				_update_table_tint()
-			, _table_tint_rect.color, target_table, st.transition_duration)
+			, _table_current_tint, target_table, st.transition_duration)
 
 
 func _build_periodic_event(ev: PeriodicEventConfig) -> void:
@@ -671,16 +760,23 @@ func trigger_periodic_event(event_id: String) -> void:
 
 func _update_table_tint() -> void:
 	if current_config == null:
-		_table_tint_rect.color = Color(0.0, 0.0, 0.0, 0.0)
-		return
-	var flash_c: Color = current_config.table_flash_tint
-	_table_tint_rect.color = _table_base_tint.lerp(Color(flash_c.r, flash_c.g, flash_c.b, maxf(_table_base_tint.a, flash_c.a)), clampf(_table_flash_alpha, 0.0, 1.0))
+		_table_current_tint = Color(0.0, 0.0, 0.0, 0.0)
+	else:
+		var flash_c: Color = current_config.table_flash_tint
+		_table_current_tint = _table_base_tint.lerp(
+			Color(flash_c.r, flash_c.g, flash_c.b, maxf(_table_base_tint.a, flash_c.a)),
+			clampf(_table_flash_alpha, 0.0, 1.0)
+		)
+	if _table_shader_mat != null:
+		_table_shader_mat.set_shader_parameter("table_tint", _table_current_tint)
 
 
 func _process(delta: float) -> void:
 	_float_time += delta
 
-	# Синхронизация debug-оверлея и живой правки hit_rect из Remote Inspector
+	if visible:
+		sync_table_projection()
+
 	if _debug_hit_rect_layer != null:
 		if _debug_hit_rect_layer.visible != debug_show_hit_rects:
 			_debug_hit_rect_layer.visible = debug_show_hit_rects
@@ -692,8 +788,9 @@ func _process(delta: float) -> void:
 			if not mpos.is_equal_approx(_debug_last_mouse_pos):
 				_debug_last_mouse_pos = mpos
 				_debug_hit_rect_layer.queue_redraw()
+			elif visible:
+				_debug_hit_rect_layer.queue_redraw()
 
-	# Анимация кадров и мерцание света пропов
 	for prop_id in _prop_runtime.keys():
 		var data: Dictionary = _prop_runtime[prop_id]
 		var cfg: ScenePropConfig = data["config"] as ScenePropConfig
@@ -719,7 +816,6 @@ func _process(delta: float) -> void:
 			if base_a > 0.01:
 				light_rect.modulate.a = clampf(base_a + sin(phase) * st.flicker_strength + cos(phase * 2.3) * (st.flicker_strength * 0.4), 0.0, 1.0)
 
-	# Периодические события (молния)
 	if visible:
 		for ev_id in _event_runtime.keys():
 			var data: Dictionary = _event_runtime[ev_id]
@@ -731,7 +827,6 @@ func _process(delta: float) -> void:
 			else:
 				data["timer"] = rem
 
-	# Лёгкое парение веера карт в «руке» босса
 	for i in range(_fan_cards.size()):
 		var c: Control = _fan_cards[i]
 		c.offset_transform_enabled = true
@@ -802,6 +897,21 @@ func _on_debug_hit_rect_layer_draw() -> void:
 		return
 	var font: Font = ThemeDB.fallback_font
 	var font_size: int = 18
+
+	# Контур 4 углов трапеции стола в координатах 1920x1080
+	if _last_quad_points.size() == 4:
+		var q_col := Color(0.20, 0.90, 1.0, 0.95)
+		var labels: Array[String] = ["TL", "TR", "BR", "BL"]
+		for i in range(4):
+			var a: Vector2 = _last_quad_points[i] * BASE_SIZE
+			var b: Vector2 = _last_quad_points[(i + 1) % 4] * BASE_SIZE
+			_debug_hit_rect_layer.draw_line(a, b, q_col, 3.0)
+			_debug_hit_rect_layer.draw_circle(a, 7.0, q_col)
+			if font != null:
+				var q_txt: String = "%s (%.3f, %.3f)" % [labels[i], _last_quad_points[i].x, _last_quad_points[i].y]
+				var pos: Vector2 = a + Vector2(10.0, -10.0 if i < 2 else -18.0)
+				_debug_hit_rect_layer.draw_string(font, pos, q_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, q_col)
+
 	var color_idx: int = 0
 	for prop_id_var in _prop_runtime.keys():
 		var prop_id: String = str(prop_id_var)
@@ -843,21 +953,15 @@ func refresh_stats(state: BattleState) -> void:
 	if state == null:
 		return
 
-	if _hp_label != null:
-		_hp_label.text = str(state.enemy_hp)
-
 	if stats_label != null:
-		var fmt: String = tr("UI_BOSS_STATS")
-		var count: int = fmt.count("%")
-		if count == 5:
-			stats_label.text = fmt % [state.enemy_hp, state.enemy_max_hp, state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
-		elif count == 4:
-			stats_label.text = fmt % [state.enemy_hp, state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
+		var fmt_short: String = tr("UI_BOSS_STATS_SHORT")
+		if fmt_short != "UI_BOSS_STATS_SHORT" and fmt_short.count("%") == 3:
+			stats_label.text = fmt_short % [state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
 		else:
-			stats_label.text = "%d | %d/%d | %d" % [state.enemy_hp, state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
+			stats_label.text = "%d/%d | %d" % [state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
 
 	_rebuild_enemy_hand_fan(state.enemy_hand.size())
-	_rebuild_enemy_board(state.enemy_board)
+	sync_table_projection()
 
 
 func _rebuild_enemy_hand_fan(card_count: int) -> void:
@@ -883,25 +987,6 @@ func _rebuild_enemy_hand_fan(card_count: int) -> void:
 		card.add_theme_stylebox_override("panel", st)
 		_hand_fan_root.add_child(card)
 		_fan_cards.append(card)
-
-
-func _rebuild_enemy_board(board: Array[CardInstance]) -> void:
-	for c in _enemy_board_row.get_children():
-		c.queue_free()
-	for unit in board:
-		if unit == null or unit.creature_def == null:
-			continue
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(132.0, 120.0)
-		btn.text = "%s\n%d / %d" % [tr(unit.creature_def.name_key), unit.current_attack, unit.current_health]
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		var captured: CardInstance = unit
-		btn.pressed.connect(func() -> void:
-			_inspect_popup.show_card_instance(captured)
-		)
-		_enemy_board_row.add_child(btn)
 
 
 func _apply_emotion_texture(mood_id: String) -> void:

@@ -371,4 +371,4 @@ PLURAL_DAMAGE,PLURAL_DAMAGE,"%d урона","%d damage","%d dégâts"
 UI_BOSS_VIEW_HEADER,,Босс: %s,Boss: %s,Boss : %s
 UI_PILE_PLAYER_PAIR,,Твоя колода: %d | Сброс: %d,Your Deck: %d | Discard: %d,Votre deck : %d | Défausse : %d
 UI_PILE_BOSS_PAIR,,Колода Босса: %d | Сброс: %d,Boss Deck: %d | Discard: %d,Deck du Boss : %d | Défausse : %d
-UI_BOSS_BOARD_EDGE_HINT,,"Нажмите, чтобы вернуться к столу ▼","Click to return to board ▼","Cliquez pour revenir au plateau ▼"
+UI_BOSS_STATS_SHORT,,"Мана: %d/%d | Карт в руке: %d","Mana: %d/%d | Cards in hand: %d","Mana : %d/%d | Cartes en main : %d"

@@ -1,12 +1,13 @@
 class_name BattleScreen
 extends Control
 
-const BOARD_PEEK_RATIO: float = 0.17
-const PAN_DURATION: float = 0.48
+const PAN_DURATION: float = 0.42
 
 @onready var board_view: BoardView = $BoardView
 @onready var boss_view: BossView = $BossView
 
+var board_vp_container: SubViewportContainer
+var board_vp: SubViewport
 var sys: ActionSystem
 var visual_queue: VisualQueue
 var current_boss: BossDefinition
@@ -15,17 +16,12 @@ var battle_result_processed: bool = false
 var pending_timelines: Array[String] = []
 var is_timeline_playing: bool = false
 var is_boss_view_active: bool = false
-var board_edge_btn: Button
 var _camera_tween: Tween = null
 
 
 func _ready() -> void:
 	clip_contents = true
-	board_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	if board_view.get_index() < boss_view.get_index():
-		move_child(board_view, boss_view.get_index())
-	_build_board_edge_overlay()
+	_wrap_board_in_subviewport()
 
 	visual_queue = VisualQueue.new()
 	visual_queue.board_view = board_view
@@ -46,77 +42,73 @@ func _notification(what: int) -> void:
 		_apply_camera_layout(is_boss_view_active)
 
 
-func _build_board_edge_overlay() -> void:
-	board_edge_btn = Button.new()
-	var hint_txt: String = tr("UI_BOSS_BOARD_EDGE_HINT")
-	if hint_txt == "UI_BOSS_BOARD_EDGE_HINT":
-		hint_txt = tr("UI_BOSS_BACK")
-	board_edge_btn.text = hint_txt
-	board_edge_btn.add_theme_font_size_override("font_size", 15)
-	board_edge_btn.visible = false
-	board_edge_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	board_edge_btn.modulate = Color(1.0, 1.0, 1.0, 0.92)
-	board_edge_btn.pressed.connect(func() -> void:
-		if Dialogic.current_timeline == null and not is_timeline_playing:
-			EventBus.toggle_boss_view_requested.emit(false)
-	)
-	add_child(board_edge_btn)
+func _wrap_board_in_subviewport() -> void:
+	board_vp_container = SubViewportContainer.new()
+	board_vp_container.name = "BoardViewportContainer"
+	board_vp_container.stretch = true
+	board_vp_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	board_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(board_vp_container)
+	move_child(board_vp_container, 0)
 
+	board_vp = SubViewport.new()
+	board_vp.name = "BoardSubViewport"
+	board_vp.transparent_bg = false
+	board_vp.handle_input_locally = false
+	board_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	board_vp_container.add_child(board_vp)
 
-func _get_peek_height() -> float:
-	var h: float = size.y if size.y > 0.0 else 720.0
-	return clampf(h * BOARD_PEEK_RATIO, 96.0, 140.0)
+	remove_child(board_view)
+	board_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	board_vp.add_child(board_view)
 
-
-func _get_travel_y() -> float:
-	var h: float = size.y if size.y > 0.0 else 720.0
-	return maxf(240.0, h - _get_peek_height())
+	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	boss_view.set_board_source(board_view, board_vp.get_texture())
 
 
 func _apply_camera_layout(show_boss: bool) -> void:
 	if _camera_tween != null and _camera_tween.is_valid():
 		_camera_tween.kill()
 
-	var w: float = size.x if size.x > 0.0 else 1280.0
-	var h: float = size.y if size.y > 0.0 else 720.0
-	var travel_y: float = _get_travel_y()
-	var peek_h: float = _get_peek_height()
+	var w: float = size.x if size.x > 0.0 else 1920.0
+	var h: float = size.y if size.y > 0.0 else 1080.0
 
-	board_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	boss_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	board_view.size = Vector2(w, h)
+	if board_vp_container != null:
+		board_vp_container.position = Vector2.ZERO
+		board_vp_container.size = Vector2(w, h)
+		board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
+
+	boss_view.position = Vector2.ZERO
 	boss_view.size = Vector2(w, h)
 	boss_view.update_scene_layout()
 
 	if show_boss:
+		boss_view.table_morph = 1.0
+		boss_view.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		boss_view.visible = true
 		boss_view.set_hud_visible(true)
-		boss_view.position = Vector2(0.0, 0.0)
-		board_view.position = Vector2(0.0, travel_y)
-		board_edge_btn.position = Vector2(0.0, travel_y)
-		board_edge_btn.size = Vector2(w, peek_h)
-		board_edge_btn.visible = (Dialogic.current_timeline == null and not is_timeline_playing)
+		boss_view.sync_table_projection()
 	else:
-		boss_view.position = Vector2(0.0, -travel_y)
+		boss_view.table_morph = 0.0
+		boss_view.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		boss_view.set_hud_visible(false)
 		boss_view.visible = false
-		board_view.position = Vector2(0.0, 0.0)
-		board_edge_btn.visible = false
 
 
 func _pan_camera_to_boss(show_boss: bool) -> void:
 	if is_boss_view_active == show_boss and boss_view.visible == show_boss:
 		boss_view.set_hud_visible(show_boss)
-		board_edge_btn.visible = show_boss and (Dialogic.current_timeline == null and not is_timeline_playing)
+		if board_vp_container != null:
+			board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
 		return
 
 	is_boss_view_active = show_boss
-	var w: float = size.x if size.x > 0.0 else 1280.0
-	var h: float = size.y if size.y > 0.0 else 720.0
-	var travel_y: float = _get_travel_y()
-	var peek_h: float = _get_peek_height()
+	var w: float = size.x if size.x > 0.0 else 1920.0
+	var h: float = size.y if size.y > 0.0 else 1080.0
 
-	board_view.size = Vector2(w, h)
+	if board_vp_container != null:
+		board_vp_container.size = Vector2(w, h)
+	boss_view.position = Vector2.ZERO
 	boss_view.size = Vector2(w, h)
 	boss_view.update_scene_layout()
 
@@ -124,31 +116,32 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		_camera_tween.kill()
 
 	if show_boss:
+		if board_vp_container != null:
+			board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		boss_view.refresh_stats(sys.state)
 		if not boss_view.visible:
-			boss_view.position = Vector2(0.0, -travel_y)
+			boss_view.modulate.a = 0.0
+			boss_view.table_morph = 0.0
 			boss_view.visible = true
+		boss_view.sync_table_projection()
 		boss_view.set_hud_visible(true)
-		board_edge_btn.position = Vector2(0.0, travel_y)
-		board_edge_btn.size = Vector2(w, peek_h)
-		board_edge_btn.visible = false
 
 		_camera_tween = create_tween().set_parallel(true)
 		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		_camera_tween.tween_property(boss_view, "position:y", 0.0, PAN_DURATION)
-		_camera_tween.tween_property(board_view, "position:y", travel_y, PAN_DURATION)
+		_camera_tween.tween_property(boss_view, "modulate:a", 1.0, PAN_DURATION)
+		_camera_tween.tween_property(boss_view, "table_morph", 1.0, PAN_DURATION)
 		await _camera_tween.finished
-		board_edge_btn.visible = (Dialogic.current_timeline == null and not is_timeline_playing)
 	else:
-		board_edge_btn.visible = false
 		boss_view.set_hud_visible(false)
 		_camera_tween = create_tween().set_parallel(true)
 		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		_camera_tween.tween_property(boss_view, "position:y", -travel_y, PAN_DURATION)
-		_camera_tween.tween_property(board_view, "position:y", 0.0, PAN_DURATION)
+		_camera_tween.tween_property(boss_view, "modulate:a", 0.0, PAN_DURATION)
+		_camera_tween.tween_property(boss_view, "table_morph", 0.0, PAN_DURATION)
 		await _camera_tween.finished
 		if not is_boss_view_active:
 			boss_view.visible = false
+			if board_vp_container != null:
+				board_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _start_campaign_battle() -> void:
@@ -188,7 +181,11 @@ func _start_campaign_battle() -> void:
 	sys.start_turn(true)
 	board_view.visual_queue = visual_queue
 	board_view.setup_view(sys)
+	if boss_view.current_config != null and boss_view.current_config.table_texture != null:
+		board_view.set_table_texture(boss_view.current_config.table_texture)
+	boss_view.set_board_source(board_view, board_vp.get_texture())
 	boss_view.refresh_stats(state)
+	boss_view.call_deferred("sync_table_projection")
 	await visual_queue.play_commands(sys.pop_commands(), pre_state, state)
 	_check_battle_completion()
 

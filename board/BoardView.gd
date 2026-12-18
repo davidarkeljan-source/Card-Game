@@ -11,6 +11,9 @@ const MAX_LOG_ENTRIES: int = 35
 const ALTAR_SQUARE_SIZE: float = 190.0
 const ALTAR_MARGIN: float = 16.0
 const HAND_CARD_WIDTH: float = 190.0
+const TABLE_CAPTURE_PAD_X: float = 34.0
+const TABLE_CAPTURE_PAD_Y: float = 18.0
+const HERO_BADGE_SIZE: Vector2 = Vector2(78.0, 42.0)
 
 static var _env_art_cache: Dictionary = {}
 
@@ -35,10 +38,21 @@ var log_last_label: Label
 var log_toggle_btn: Button
 var log_drawer_panel: PanelContainer
 var log_history_label: Label
+var lanes_vbox: VBoxContainer
+var enemy_lane: HBoxContainer
+var player_lane: HBoxContainer
+var enemy_right_spacer: Control
+var player_right_spacer: Control
 var enemy_row: HBoxContainer
 var player_row: HBoxContainer
 var hand_row: HBoxContainer
 var inspect_popup: CardInspectPopup
+
+var table_bg_tex: TextureRect
+var table_planks_layer: Control
+var _enemy_hero_style_normal: StyleBoxFlat
+var _enemy_hero_style_hover: StyleBoxFlat
+var _enemy_hero_style_target: StyleBoxFlat
 
 var altar_square: PanelContainer
 var _altar_style: StyleBoxFlat
@@ -74,12 +88,60 @@ func set_victory_reward(reward: Dictionary) -> void:
 	victory_reward = reward.duplicate(true)
 
 
+func set_table_texture(tex: Texture2D) -> void:
+	if table_bg_tex == null:
+		return
+	table_bg_tex.texture = tex
+	table_bg_tex.visible = tex != null
+	if table_planks_layer != null:
+		table_planks_layer.visible = tex == null
+
+
+func get_table_capture_rect() -> Rect2:
+	if enemy_lane == null or player_lane == null:
+		var fallback_sz: Vector2 = size if size.x > 1.0 and size.y > 1.0 else Vector2(1920.0, 1080.0)
+		return Rect2(Vector2.ZERO, fallback_sz)
+
+	var combined: Rect2 = Rect2(enemy_lane.global_position - global_position, enemy_lane.size)
+	combined = combined.merge(Rect2(player_lane.global_position - global_position, player_lane.size))
+	if enemy_hero_btn != null:
+		combined = combined.merge(Rect2(enemy_hero_btn.global_position - global_position, enemy_hero_btn.size))
+	if enemy_env_indicator != null:
+		combined = combined.merge(Rect2(enemy_env_indicator.global_position - global_position, enemy_env_indicator.size))
+	if player_env_indicator != null:
+		combined = combined.merge(Rect2(player_env_indicator.global_position - global_position, player_env_indicator.size))
+	if enemy_right_spacer != null:
+		combined = combined.merge(Rect2(enemy_right_spacer.global_position - global_position, enemy_right_spacer.size))
+	if player_right_spacer != null:
+		combined = combined.merge(Rect2(player_right_spacer.global_position - global_position, player_right_spacer.size))
+
+	var padded := combined.grow_individual(
+		TABLE_CAPTURE_PAD_X,
+		TABLE_CAPTURE_PAD_Y,
+		TABLE_CAPTURE_PAD_X,
+		TABLE_CAPTURE_PAD_Y
+	)
+	var max_w: float = size.x if size.x > 1.0 else 1920.0
+	var max_h: float = size.y if size.y > 1.0 else 1080.0
+	return padded.intersection(Rect2(0.0, 0.0, max_w, max_h))
+
+
+func get_unit_at_local_point(local_pt: Vector2) -> CardInstance:
+	for s in enemy_slots:
+		if s != null and s.unit != null:
+			var r := Rect2(s.global_position - global_position, s.size)
+			if r.has_point(local_pt):
+				return s.unit
+	for s in player_slots:
+		if s != null and s.unit != null:
+			var r := Rect2(s.global_position - global_position, s.size)
+			if r.has_point(local_pt):
+				return s.unit
+	return null
+
+
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.11, 0.14, 0.13, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_build_table_surface()
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -91,7 +153,7 @@ func _build_ui() -> void:
 	root_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root_vbox)
 
-	# 1. Верхняя полоса
+	# 1. Верхняя полоса (без старой кнопки ХП босса — ХП перенесено на стол)
 	var top_bar := HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 12)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -113,13 +175,6 @@ func _build_ui() -> void:
 			GameDirector.go_to_hub()
 	)
 	top_bar.add_child(return_hub_btn)
-
-	enemy_hero_btn = Button.new()
-	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % sys.state.enemy_hp
-	enemy_hero_btn.custom_minimum_size = Vector2(240.0, 48.0)
-	enemy_hero_btn.add_theme_font_size_override("font_size", 18)
-	enemy_hero_btn.pressed.connect(_on_enemy_hero_clicked)
-	top_bar.add_child(enemy_hero_btn)
 
 	var boss_view_btn := Button.new()
 	boss_view_btn.text = tr("UI_BATTLE_BOSS_VIEW")
@@ -143,16 +198,24 @@ func _build_ui() -> void:
 	)
 	top_bar.add_child(end_btn)
 
-	# 2. Расширенный стол на всю ширину с индикаторами окружения у рядов
-	var lanes_vbox := VBoxContainer.new()
+	# 2. Расширенный стол: индикатор ХП босса сверху + ряды с индикаторами окружения
+	lanes_vbox = VBoxContainer.new()
 	lanes_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lanes_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lanes_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	lanes_vbox.add_theme_constant_override("separation", 14)
+	lanes_vbox.add_theme_constant_override("separation", 10)
 	lanes_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_vbox.add_child(lanes_vbox)
 
-	var enemy_lane := HBoxContainer.new()
+	var boss_hp_wrap := HBoxContainer.new()
+	boss_hp_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	boss_hp_wrap.mouse_filter = Control.MOUSE_FILTER_PASS
+	lanes_vbox.add_child(boss_hp_wrap)
+
+	_build_enemy_hero_badge()
+	boss_hp_wrap.add_child(enemy_hero_btn)
+
+	enemy_lane = HBoxContainer.new()
 	enemy_lane.alignment = BoxContainer.ALIGNMENT_CENTER
 	enemy_lane.add_theme_constant_override("separation", 12)
 	enemy_lane.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -170,12 +233,12 @@ func _build_ui() -> void:
 	enemy_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	enemy_lane.add_child(enemy_row)
 
-	var enemy_right_spacer := Control.new()
+	enemy_right_spacer = Control.new()
 	enemy_right_spacer.custom_minimum_size = Vector2(42.0, 0.0)
 	enemy_right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	enemy_lane.add_child(enemy_right_spacer)
 
-	var player_lane := HBoxContainer.new()
+	player_lane = HBoxContainer.new()
 	player_lane.alignment = BoxContainer.ALIGNMENT_CENTER
 	player_lane.add_theme_constant_override("separation", 12)
 	player_lane.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -193,7 +256,7 @@ func _build_ui() -> void:
 	player_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	player_lane.add_child(player_row)
 
-	var player_right_spacer := Control.new()
+	player_right_spacer = Control.new()
 	player_right_spacer.custom_minimum_size = Vector2(42.0, 0.0)
 	player_right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	player_lane.add_child(player_right_spacer)
@@ -311,6 +374,95 @@ func _build_ui() -> void:
 
 	inspect_popup = CardInspectPopup.new()
 	add_child(inspect_popup)
+
+
+func _build_table_surface() -> void:
+	var base_bg := ColorRect.new()
+	base_bg.color = Color(0.14, 0.10, 0.08, 1.0)
+	base_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(base_bg)
+
+	# Процедурные деревянные доски столешницы (видны сквозь пустые слоты до загрузки PNG стола)
+	table_planks_layer = VBoxContainer.new()
+	table_planks_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	table_planks_layer.add_theme_constant_override("separation", 3)
+	table_planks_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(table_planks_layer)
+
+	var plank_colors: Array[Color] = [
+		Color(0.17, 0.12, 0.09, 1.0),
+		Color(0.20, 0.14, 0.10, 1.0),
+		Color(0.18, 0.13, 0.09, 1.0),
+		Color(0.21, 0.15, 0.11, 1.0),
+		Color(0.19, 0.13, 0.10, 1.0),
+		Color(0.16, 0.11, 0.08, 1.0)
+	]
+	for col in plank_colors:
+		var plank := ColorRect.new()
+		plank.color = col
+		plank.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		plank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		table_planks_layer.add_child(plank)
+
+	table_bg_tex = TextureRect.new()
+	table_bg_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+	table_bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	table_bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	table_bg_tex.visible = false
+	table_bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(table_bg_tex)
+
+
+func _build_enemy_hero_badge() -> void:
+	enemy_hero_btn = Button.new()
+	enemy_hero_btn.name = "BossHPBadge"
+	enemy_hero_btn.custom_minimum_size = HERO_BADGE_SIZE
+	enemy_hero_btn.text = str(sys.state.enemy_hp)
+	enemy_hero_btn.tooltip_text = tr("UI_BATTLE_TARGET_BOSS") % sys.state.enemy_hp
+	enemy_hero_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	enemy_hero_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	enemy_hero_btn.focus_mode = Control.FOCUS_NONE
+	enemy_hero_btn.add_theme_font_size_override("font_size", 24)
+	enemy_hero_btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	enemy_hero_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.90, 1.0))
+	enemy_hero_btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.90, 0.72, 1.0))
+	enemy_hero_btn.add_theme_color_override("font_outline_color", Color(0.14, 0.04, 0.04, 0.95))
+	enemy_hero_btn.add_theme_constant_override("outline_size", 3)
+
+	_enemy_hero_style_normal = StyleBoxFlat.new()
+	_enemy_hero_style_normal.bg_color = Color(0.81, 0.12, 0.16, 0.98)
+	_enemy_hero_style_normal.border_color = Color(0.91, 0.68, 0.24, 1.0)
+	_enemy_hero_style_normal.set_border_width_all(3)
+	_enemy_hero_style_normal.set_corner_radius_all(10)
+	_enemy_hero_style_normal.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
+	_enemy_hero_style_normal.shadow_size = 5
+	_enemy_hero_style_normal.shadow_offset = Vector2(0.0, 2.0)
+
+	_enemy_hero_style_hover = _enemy_hero_style_normal.duplicate() as StyleBoxFlat
+	_enemy_hero_style_hover.bg_color = Color(0.91, 0.18, 0.21, 1.0)
+	_enemy_hero_style_hover.border_color = Color(1.0, 0.84, 0.36, 1.0)
+
+	_enemy_hero_style_target = _enemy_hero_style_normal.duplicate() as StyleBoxFlat
+	_enemy_hero_style_target.bg_color = Color(0.88, 0.14, 0.18, 1.0)
+	_enemy_hero_style_target.border_color = Color(1.0, 0.92, 0.38, 1.0)
+	_enemy_hero_style_target.set_border_width_all(4)
+
+	enemy_hero_btn.add_theme_stylebox_override("normal", _enemy_hero_style_normal)
+	enemy_hero_btn.add_theme_stylebox_override("hover", _enemy_hero_style_hover)
+	enemy_hero_btn.add_theme_stylebox_override("pressed", _enemy_hero_style_hover)
+	enemy_hero_btn.pressed.connect(_on_enemy_hero_clicked)
+
+
+func _refresh_enemy_hero_style(st: BattleState) -> void:
+	if enemy_hero_btn == null:
+		return
+	var is_targetable: bool = selected_player_slot != -1
+	if not is_targetable and selected_spell_caster_slot != -1 and selected_spell_caster_slot < st.player_board.size():
+		var caster: CardInstance = st.player_board[selected_spell_caster_slot]
+		if caster != null and caster.bound_spell != null and caster.bound_spell.target_type == SpellDefinition.TargetType.ENEMY_HERO:
+			is_targetable = true
+	enemy_hero_btn.add_theme_stylebox_override("normal", _enemy_hero_style_target if is_targetable else _enemy_hero_style_normal)
 
 
 func _build_env_indicator() -> Dictionary:
@@ -463,7 +615,9 @@ func refresh_all() -> void:
 	top_hud_label.text = tr("UI_BATTLE_HUD") % [
 		st.turn_number, st.player_hp, st.player_mana, st.player_max_mana, st.player_deck.size()
 	]
-	enemy_hero_btn.text = tr("UI_BATTLE_TARGET_BOSS") % st.enemy_hp
+	enemy_hero_btn.text = str(st.enemy_hp)
+	enemy_hero_btn.tooltip_text = tr("UI_BATTLE_TARGET_BOSS") % st.enemy_hp
+	_refresh_enemy_hero_style(st)
 	hand_count_label.text = tr("UI_BATTLE_HAND") % [st.player_hand.size(), st.config.hand_limit]
 
 	_refresh_altar_square(st)
