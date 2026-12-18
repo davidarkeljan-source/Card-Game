@@ -372,3 +372,9 @@ UI_BOSS_VIEW_HEADER,,Босс: %s,Boss: %s,Boss : %s
 UI_PILE_PLAYER_PAIR,,Твоя колода: %d | Сброс: %d,Your Deck: %d | Discard: %d,Votre deck : %d | Défausse : %d
 UI_PILE_BOSS_PAIR,,Колода Босса: %d | Сброс: %d,Boss Deck: %d | Discard: %d,Deck du Boss : %d | Défausse : %d
 UI_BOSS_STATS_SHORT,,"Мана: %d/%d | Карт в руке: %d","Mana: %d/%d | Cards in hand: %d","Mana : %d/%d | Cartes en main : %d"
+UI_LOG_HISTORY_SHOW,,История ▼,History ▼,Historique ▼
+UI_LOG_HISTORY_HIDE,,История ▲,History ▲,Historique ▲
+UI_LOG_EMPTY,,Событий боя пока нет.,No battle events yet.,Aucun événement de combat.
+UI_CONTEXT_SPELL_CANCEL,,Отменить выбор цели,Cancel Targeting,Annuler le ciblage
+UI_CONTEXT_SPELL_CAST,,Умение: %s (%dм | Сила %d),Cast: %s (%dm | Power %d),Sort : %s (%dm | Puiss. %d)
+UI_WIN_HINT,,Победа! Вернитесь в хаб.,Victory! Return to the hub.,Victoire ! Retournez au hub.

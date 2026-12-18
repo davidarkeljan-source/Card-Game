@@ -77,6 +77,8 @@ func _apply_camera_layout(show_boss: bool) -> void:
 		board_vp_container.position = Vector2.ZERO
 		board_vp_container.size = Vector2(w, h)
 		board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
+	if board_vp != null:
+		board_vp.gui_disable_input = show_boss
 
 	boss_view.position = Vector2.ZERO
 	boss_view.size = Vector2(w, h)
@@ -100,6 +102,8 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		boss_view.set_hud_visible(show_boss)
 		if board_vp_container != null:
 			board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
+		if board_vp != null:
+			board_vp.gui_disable_input = show_boss
 		return
 
 	is_boss_view_active = show_boss
@@ -118,19 +122,23 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 	if show_boss:
 		if board_vp_container != null:
 			board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if board_vp != null:
+			board_vp.gui_disable_input = true
 		boss_view.refresh_stats(sys.state)
 		if not boss_view.visible:
 			boss_view.modulate.a = 0.0
 			boss_view.table_morph = 0.0
 			boss_view.visible = true
 		boss_view.sync_table_projection()
-		boss_view.set_hud_visible(true)
+		boss_view.set_hud_visible(false)
 
 		_camera_tween = create_tween().set_parallel(true)
 		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		_camera_tween.tween_property(boss_view, "modulate:a", 1.0, PAN_DURATION)
 		_camera_tween.tween_property(boss_view, "table_morph", 1.0, PAN_DURATION)
 		await _camera_tween.finished
+		if is_boss_view_active:
+			boss_view.set_hud_visible(true)
 	else:
 		boss_view.set_hud_visible(false)
 		_camera_tween = create_tween().set_parallel(true)
@@ -142,6 +150,8 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 			boss_view.visible = false
 			if board_vp_container != null:
 				board_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
+			if board_vp != null:
+				board_vp.gui_disable_input = false
 
 
 func _start_campaign_battle() -> void:
