@@ -17,6 +17,7 @@ var pending_timelines: Array[String] = []
 var is_timeline_playing: bool = false
 var is_boss_view_active: bool = false
 var _camera_tween: Tween = null
+var _is_exiting: bool = false
 
 
 func _ready() -> void:
@@ -37,8 +38,31 @@ func _ready() -> void:
 	_start_campaign_battle()
 
 
+func _exit_tree() -> void:
+	disable_subviewport_input()
+
+
+func disable_subviewport_input() -> void:
+	_is_exiting = true
+	if _camera_tween != null and _camera_tween.is_valid():
+		_camera_tween.kill()
+		_camera_tween = null
+	if board_vp_container != null and is_instance_valid(board_vp_container):
+		board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		board_vp_container.set_process_input(false)
+		board_vp_container.set_process_unhandled_input(false)
+		board_vp_container.set_process_unhandled_key_input(false)
+	if board_vp != null and is_instance_valid(board_vp):
+		board_vp.gui_disable_input = true
+		board_vp.set_process_input(false)
+		board_vp.set_process_unhandled_input(false)
+		board_vp.set_process_unhandled_key_input(false)
+		if board_vp.is_inside_tree():
+			board_vp.gui_release_focus()
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and is_node_ready():
+	if what == NOTIFICATION_RESIZED and is_node_ready() and not _is_exiting:
 		_apply_camera_layout(is_boss_view_active)
 
 
@@ -67,6 +91,8 @@ func _wrap_board_in_subviewport() -> void:
 
 
 func _apply_camera_layout(show_boss: bool) -> void:
+	if _is_exiting:
+		return
 	if _camera_tween != null and _camera_tween.is_valid():
 		_camera_tween.kill()
 
@@ -98,6 +124,8 @@ func _apply_camera_layout(show_boss: bool) -> void:
 
 
 func _pan_camera_to_boss(show_boss: bool) -> void:
+	if _is_exiting or not is_inside_tree():
+		return
 	if is_boss_view_active == show_boss and boss_view.visible == show_boss:
 		boss_view.set_hud_visible(show_boss)
 		if board_vp_container != null:
@@ -137,6 +165,8 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		_camera_tween.tween_property(boss_view, "modulate:a", 1.0, PAN_DURATION)
 		_camera_tween.tween_property(boss_view, "table_morph", 1.0, PAN_DURATION)
 		await _camera_tween.finished
+		if _is_exiting or not is_inside_tree():
+			return
 		if is_boss_view_active:
 			boss_view.set_hud_visible(true)
 	else:
@@ -146,6 +176,8 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		_camera_tween.tween_property(boss_view, "modulate:a", 0.0, PAN_DURATION)
 		_camera_tween.tween_property(boss_view, "table_morph", 0.0, PAN_DURATION)
 		await _camera_tween.finished
+		if _is_exiting or not is_inside_tree():
+			return
 		if not is_boss_view_active:
 			boss_view.visible = false
 			if board_vp_container != null:
@@ -197,11 +229,13 @@ func _start_campaign_battle() -> void:
 	boss_view.refresh_stats(state)
 	boss_view.call_deferred("sync_table_projection")
 	await visual_queue.play_commands(sys.pop_commands(), pre_state, state)
+	if _is_exiting or not is_inside_tree():
+		return
 	_check_battle_completion()
 
 
 func _on_player_end_turn() -> void:
-	if sys.state.game_over or Dialogic.current_timeline != null or visual_queue.is_playing or is_timeline_playing:
+	if _is_exiting or sys.state.game_over or Dialogic.current_timeline != null or visual_queue.is_playing or is_timeline_playing:
 		return
 
 	var pre_state: BattleState = sys.state.clone()
@@ -215,11 +249,13 @@ func _on_player_end_turn() -> void:
 
 	var cmds: Array[VisualCommand] = sys.pop_commands()
 	await visual_queue.play_commands(cmds, pre_state, sys.state)
+	if _is_exiting or not is_inside_tree():
+		return
 	_check_battle_completion()
 
 
 func _on_visual_queue_finished() -> void:
-	if sys == null or sys.state == null:
+	if _is_exiting or not is_inside_tree() or sys == null or sys.state == null:
 		return
 	_check_battle_completion()
 	if not sys.state.game_over:
@@ -239,7 +275,7 @@ func _is_player_env_active(st: BattleState) -> bool:
 
 
 func _check_battle_completion() -> void:
-	if sys == null or sys.state == null or not sys.state.game_over or battle_result_processed:
+	if _is_exiting or sys == null or sys.state == null or not sys.state.game_over or battle_result_processed:
 		return
 	battle_result_processed = true
 
@@ -255,13 +291,13 @@ func _check_battle_completion() -> void:
 
 
 func _on_toggle_boss_view(show_boss: bool) -> void:
-	if Dialogic.current_timeline != null or is_timeline_playing:
+	if _is_exiting or Dialogic.current_timeline != null or is_timeline_playing:
 		return
 	await _pan_camera_to_boss(show_boss)
 
 
 func _on_battle_event(event_id: String) -> void:
-	if triggered_events.has(event_id):
+	if _is_exiting or triggered_events.has(event_id):
 		return
 	var timeline_path: String = current_boss.get_event_timeline(event_id) if current_boss != null else ""
 	if timeline_path == "" or not ResourceLoader.exists(timeline_path):
@@ -271,12 +307,16 @@ func _on_battle_event(event_id: String) -> void:
 
 
 func _enqueue_timeline(timeline_path: String) -> void:
+	if _is_exiting:
+		return
 	pending_timelines.append(timeline_path)
 	if not is_timeline_playing and Dialogic.current_timeline == null:
 		_play_next_timeline()
 
 
 func _play_next_timeline() -> void:
+	if _is_exiting or not is_inside_tree():
+		return
 	if pending_timelines.is_empty():
 		is_timeline_playing = false
 		boss_view.set_dialogue_mode(false)
@@ -287,14 +327,21 @@ func _play_next_timeline() -> void:
 	var next_path: String = pending_timelines.pop_front()
 	if visual_queue != null and visual_queue.is_playing:
 		await visual_queue.queue_finished
+		if _is_exiting or not is_inside_tree():
+			return
 
 	boss_view.set_dialogue_mode(true)
 	await _pan_camera_to_boss(true)
+	if _is_exiting or not is_inside_tree():
+		return
 	Dialogic.start(next_path)
-	Dialogic.timeline_ended.connect(_on_timeline_finished, CONNECT_ONE_SHOT)
+	if not Dialogic.timeline_ended.is_connected(_on_timeline_finished):
+		Dialogic.timeline_ended.connect(_on_timeline_finished, CONNECT_ONE_SHOT)
 
 
 func _on_timeline_finished() -> void:
+	if _is_exiting or not is_inside_tree():
+		return
 	if not pending_timelines.is_empty():
 		_play_next_timeline()
 	else:

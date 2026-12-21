@@ -41,9 +41,10 @@ var enemy_half_env: ZoneEffect = null
 
 var next_instance_id: int = 1
 var prop_states: Dictionary = {}
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy_deck: Array[CardDefinition], p_enemy_hp: int = 30) -> void:
+func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy_deck: Array[CardDefinition], p_enemy_hp: int = 30, p_seed: int = -1) -> void:
 	config = p_config
 	turn_number = 0
 	is_player_turn = true
@@ -54,17 +55,28 @@ func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy
 	player_max_hp = config.player_start_hp
 	player_mana = 0
 	player_max_mana = 0
+	player_locked_mana = 0
+	player_next_turn_locked_mana = 0
 
 	enemy_hp = p_enemy_hp
 	enemy_max_hp = p_enemy_hp
 	enemy_mana = 0
 	enemy_max_mana = 0
+	enemy_locked_mana = 0
+	enemy_next_turn_locked_mana = 0
+
+	cards_played_this_turn = 0
+	spells_cast_this_turn = 0
 
 	player_deck = p_player_deck.duplicate()
 	enemy_deck = p_enemy_deck.duplicate()
 
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng = RandomNumberGenerator.new()
+	if p_seed >= 0:
+		rng.seed = p_seed
+	else:
+		rng.randomize()
+
 	for i in range(player_deck.size() - 1, 0, -1):
 		var j: int = rng.randi_range(0, i)
 		var tmp: CardDefinition = player_deck[i]
@@ -92,6 +104,7 @@ func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy
 	player_half_env = null
 	enemy_half_env = null
 	next_instance_id = 1
+	prop_states.clear()
 
 
 func allocate_instance_id() -> int:
@@ -189,4 +202,10 @@ func clone() -> BattleState:
 
 	copy.next_instance_id = next_instance_id
 	copy.prop_states = prop_states.duplicate(true)
+	copy.rng = RandomNumberGenerator.new()
+	if rng != null:
+		copy.rng.seed = rng.seed
+		copy.rng.state = rng.state
+	else:
+		copy.rng.randomize()
 	return copy

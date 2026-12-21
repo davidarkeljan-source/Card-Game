@@ -203,7 +203,7 @@ func has_lifesteal() -> bool:
 
 
 func has_spell_lifesteal() -> bool:
-	return has_tag("spell_lifesteal") or has_tag("lifesteal")
+	return has_tag("spell_lifesteal")
 
 
 func has_poisonous() -> bool:

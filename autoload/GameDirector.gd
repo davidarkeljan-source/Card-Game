@@ -6,6 +6,7 @@ const BATTLE_SCENE_PATH: String = "res://boss_view/battle_screen.tscn"
 
 var selected_boss_id: String = "BOSS_CHICKEN_LORD"
 var last_battle_reward: Dictionary = {}
+var _is_changing_scene: bool = false
 
 
 func _ready() -> void:
@@ -23,18 +24,41 @@ func get_current_boss() -> BossDefinition:
 
 
 func go_to_hub() -> void:
-	get_tree().change_scene_to_file(HUB_SCENE_PATH)
+	_change_scene_safe(HUB_SCENE_PATH)
 
 
 func go_to_shop() -> void:
-	get_tree().change_scene_to_file(SHOP_SCENE_PATH)
+	_change_scene_safe(SHOP_SCENE_PATH)
 
 
 func go_to_battle(boss_id: String = "") -> void:
 	if boss_id != "":
 		selected_boss_id = boss_id
 	last_battle_reward.clear()
-	get_tree().change_scene_to_file(BATTLE_SCENE_PATH)
+	_change_scene_safe(BATTLE_SCENE_PATH)
+
+
+func _change_scene_safe(scene_path: String) -> void:
+	if _is_changing_scene:
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	_is_changing_scene = true
+	var cur: Node = tree.current_scene
+	if cur != null and cur.has_method("disable_subviewport_input"):
+		cur.call("disable_subviewport_input")
+	call_deferred("_do_change_scene", scene_path)
+
+
+func _do_change_scene(scene_path: String) -> void:
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		var err: Error = tree.change_scene_to_file(scene_path)
+		if err != OK:
+			push_error("GameDirector: failed to change scene to %s (err=%d)" % [scene_path, err])
+		await tree.process_frame
+	_is_changing_scene = false
 
 
 func claim_boss_victory(boss: BossDefinition) -> Dictionary:
@@ -77,12 +101,13 @@ func _on_dialogic_signal(argument: Variant) -> void:
 		go_to_hub()
 	elif cmd.begins_with("give_gold:"):
 		var parts: PackedStringArray = cmd.split(":")
-		var amount: int = int(parts[1])
-		var once_flag: String = parts[2] if parts.size() >= 3 else "dialog_gold_" + str(amount)
-		if not SaveManager.story_flags.has(once_flag):
-			SaveManager.story_flags[once_flag] = true
-			SaveManager.gold += amount
-			SaveManager.save_game()
+		if parts.size() >= 2 and parts[1].is_valid_int():
+			var amount: int = int(parts[1])
+			var once_flag: String = parts[2] if parts.size() >= 3 else "dialog_gold_" + str(amount)
+			if not SaveManager.story_flags.has(once_flag):
+				SaveManager.story_flags[once_flag] = true
+				SaveManager.gold += amount
+				SaveManager.save_game()
 	elif cmd.begins_with("flag:"):
 		var flag_name: String = cmd.get_slice(":", 1)
 		SaveManager.story_flags[flag_name] = true

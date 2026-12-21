@@ -478,7 +478,7 @@ static func collect_unit_tags(inst: CardInstance) -> Array[String]:
 		raw_list.append("lifesteal")
 	if inst.has_stealth and not raw_list.has("stealth"):
 		raw_list.append("stealth")
-	if inst.has_reborn and not raw_list.has("reborn"):
+	if inst.has_reborn and not inst.reborn_used and not has_family(raw_list, "reborn") and not has_family(raw_list, "phoenix_rebirth"):
 		raw_list.append("reborn")
 
 	var dormant_left: int = int(inst.get("dormant_turns_left"))
@@ -491,6 +491,9 @@ static func collect_unit_tags(inst: CardInstance) -> Array[String]:
 		if t == "divine_shield" and not inst.has_divine_shield:
 			continue
 		if t == "stealth" and not inst.has_stealth:
+			continue
+		var base_t: String = _extract_prefix(_normalize_id(t))
+		if (base_t == "reborn" or base_t == "phoenix_rebirth") and (not inst.has_reborn or inst.reborn_used):
 			continue
 		if is_bonus_trait(t):
 			if not bonus_tags.has(t):

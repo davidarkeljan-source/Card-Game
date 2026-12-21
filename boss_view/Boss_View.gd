@@ -1029,7 +1029,7 @@ func _hide_dialogic_portraits() -> void:
 	if Dialogic.has_method("get") and Dialogic.get("Portraits") != null:
 		var p: Object = Dialogic.get("Portraits")
 		if p != null and p.has_method("leave_all_characters"):
-			p.call("leave_all_characters", false)
+			p.call("leave_all_characters", "")
 
 
 func _make_fullscreen_tex_rect(mf: Control.MouseFilter) -> TextureRect:

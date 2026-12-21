@@ -11,6 +11,28 @@ const DEFAULT_ENV_ID: String = "ENV_WRATH_ARENA"
 const SUPPORTED_LOCALES: Array[String] = ["ru", "en", "fr"]
 const STARTER_CREATURE_IDS: Array[String] = ["CARD_01", "CARD_11", "CARD_12", "CARD_17", "CARD_22"]
 
+const LEGACY_CREATURE_IDS: Dictionary = {
+	"Бес": "CARD_01",
+	"IMP": "CARD_01",
+	"Собиратель": "CARD_17",
+	"Купец": "CARD_17",
+	"COLLECTOR": "CARD_17",
+	"Страж": "CARD_12",
+	"GUARD": "CARD_12",
+	"Храмовник": "CARD_11",
+	"TEMPLAR": "CARD_11",
+	"Пожиратель": "CARD_22",
+	"DEVOURER": "CARD_22",
+	"Берсерк": "CARD_09",
+	"BERSERKER": "CARD_09"
+}
+
+const LEGACY_ENV_IDS: Dictionary = {
+	"Арена Гнева": "ENV_WRATH_ARENA",
+	"Жар Крылышек": "ENV_WING_HEAT",
+	"ENV_WINGS_HEAT": "ENV_WING_HEAT"
+}
+
 var gold: int = 100
 var locale: String = "ru"
 var owned_creatures: Dictionary = {}
@@ -56,6 +78,14 @@ func _resolve_default_env_id() -> String:
 	if not GameData.environments.is_empty():
 		return str(GameData.environments.keys()[0])
 	return DEFAULT_ENV_ID
+
+
+func _normalize_creature_id(raw_id: String) -> String:
+	return str(LEGACY_CREATURE_IDS.get(raw_id, raw_id))
+
+
+func _normalize_env_id(raw_id: String) -> String:
+	return str(LEGACY_ENV_IDS.get(raw_id, raw_id))
 
 
 func reset_to_new_game() -> void:
@@ -187,13 +217,12 @@ func restore(data: Dictionary) -> bool:
 	var saved_locale: String = str(data.get("locale", "ru"))
 	locale = saved_locale if SUPPORTED_LOCALES.has(saved_locale) else "ru"
 
-	equipped_env_id = str(data.get("equipped_env_id", fallback_env))
-	if not GameData.environments.has(equipped_env_id):
-		equipped_env_id = fallback_env
+	var raw_equipped_env: String = _normalize_env_id(str(data.get("equipped_env_id", fallback_env)))
+	equipped_env_id = raw_equipped_env if GameData.environments.has(raw_equipped_env) else fallback_env
 
 	unlocked_env_ids.clear()
 	for eid in data.get("unlocked_env_ids", [fallback_env]):
-		var eid_str: String = str(eid)
+		var eid_str: String = _normalize_env_id(str(eid))
 		if GameData.environments.has(eid_str) and not unlocked_env_ids.has(eid_str):
 			unlocked_env_ids.append(eid_str)
 	if unlocked_env_ids.is_empty():
@@ -207,8 +236,11 @@ func restore(data: Dictionary) -> bool:
 	owned_creatures.clear()
 	var raw_creatures: Dictionary = data.get("owned_creatures", {})
 	for cid in raw_creatures.keys():
-		var cid_str: String = str(cid)
+		var raw_cid_str: String = str(cid)
+		var cid_str: String = _normalize_creature_id(raw_cid_str)
 		if not GameData.creatures.has(cid_str):
+			continue
+		if raw_cid_str != cid_str and owned_creatures.has(cid_str):
 			continue
 		var e: Dictionary = raw_creatures[cid]
 		var is_unl: bool = bool(e.get("unlocked", false))
@@ -245,6 +277,7 @@ func save_game() -> bool:
 	var text: String = JSON.stringify(snapshot(), "\t")
 	var f := FileAccess.open(TMP_PATH, FileAccess.WRITE)
 	if f == null:
+		push_warning("SaveManager: failed to open tmp file (%d)" % FileAccess.get_open_error())
 		return false
 	f.store_string(text)
 	f.close()
@@ -252,13 +285,30 @@ func save_game() -> bool:
 	var verify_text: String = FileAccess.get_file_as_string(TMP_PATH)
 	var json := JSON.new()
 	if json.parse(verify_text) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		push_warning("SaveManager: tmp file verification failed")
 		return false
+
+	var abs_save: String = ProjectSettings.globalize_path(SAVE_PATH)
+	var abs_tmp: String = ProjectSettings.globalize_path(TMP_PATH)
+	var abs_bak: String = ProjectSettings.globalize_path(BAK_PATH)
 
 	if FileAccess.file_exists(SAVE_PATH):
 		if FileAccess.file_exists(BAK_PATH):
-			DirAccess.remove_absolute(BAK_PATH)
-		DirAccess.rename_absolute(SAVE_PATH, BAK_PATH)
-	DirAccess.rename_absolute(TMP_PATH, SAVE_PATH)
+			var rm_err: Error = DirAccess.remove_absolute(abs_bak)
+			if rm_err != OK:
+				push_warning("SaveManager: failed to remove old backup (%d)" % rm_err)
+				return false
+		var bak_err: Error = DirAccess.rename_absolute(abs_save, abs_bak)
+		if bak_err != OK:
+			push_warning("SaveManager: failed to rotate save to backup (%d)" % bak_err)
+			return false
+
+	var move_err: Error = DirAccess.rename_absolute(abs_tmp, abs_save)
+	if move_err != OK:
+		push_warning("SaveManager: failed to commit tmp save (%d)" % move_err)
+		if not FileAccess.file_exists(SAVE_PATH) and FileAccess.file_exists(BAK_PATH):
+			DirAccess.rename_absolute(abs_bak, abs_save)
+		return false
 	return true
 
 

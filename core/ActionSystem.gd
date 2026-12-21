@@ -88,6 +88,8 @@ func start_turn(for_player: bool) -> void:
 	if state.game_over:
 		return
 	state.is_player_turn = for_player
+	state.cards_played_this_turn = 0
+	state.spells_cast_this_turn = 0
 	_cards_played_this_turn[for_player] = 0
 
 	var locked: int = int(_locked_mana.get(for_player, 0))
@@ -99,14 +101,11 @@ func start_turn(for_player: bool) -> void:
 		state.turn_number += 1
 		state.player_max_mana = mini(state.player_max_mana + 1, state.config.max_mana_cap) if state.turn_number > 1 else state.config.start_mana
 		state.player_mana = clampi(state.player_max_mana - locked + bonus_next, 0, state.config.max_mana_cap)
+		state.player_locked_mana = 0
 	else:
 		state.enemy_max_mana = mini(state.enemy_max_mana + 1, state.config.max_mana_cap) if state.turn_number > 1 else state.config.start_mana
 		state.enemy_mana = clampi(state.enemy_max_mana - locked + bonus_next, 0, state.config.max_mana_cap)
-
-	if "player_locked_mana" in state and for_player:
-		state.set("player_locked_mana", 0)
-	if "enemy_locked_mana" in state and not for_player:
-		state.set("enemy_locked_mana", 0)
+		state.enemy_locked_mana = 0
 
 	commands.append(VisualCommand.make(VisualCommand.Type.TURN_STARTED, for_player, -1, -1, -1, state.turn_number))
 	commands.append(VisualCommand.make(VisualCommand.Type.MANA_CHANGED, for_player, -1, -1, -1, state.player_mana if for_player else state.enemy_mana))
@@ -248,41 +247,64 @@ func _process_environment_turn(for_player: bool) -> void:
 ## ДОБОР КАРТ, ЛОВУШКИ ПРИ ВЗЯТИИ (CAST WHEN DRAWN) И ПРОКЛЯТИЯ
 ## ============================================================================
 
+static func create_soul_agony_trap_def(dmg: int = 2) -> CardDefinition:
+	var trap_def := CardDefinition.new()
+	trap_def.id = "soul_agony"
+	trap_def.name_key = "CARD_SOUL_AGONY"
+	trap_def.desc_key = "CARD_SOUL_AGONY_DESC"
+	trap_def.mana_cost = 0
+	trap_def.attack = maxi(1, dmg)
+	trap_def.health = 1
+	trap_def.tags = ["cast_when_drawn_token"]
+	return trap_def
+
+
 func draw_card(for_player: bool) -> void:
 	var deck: Array[CardDefinition] = state.player_deck if for_player else state.enemy_deck
 	var discard: Array[CardDefinition] = state.player_discard if for_player else state.enemy_discard
 	var hand: Array[CardInstance] = state.player_hand if for_player else state.enemy_hand
-	if deck.is_empty():
-		if discard.is_empty():
+
+	while not state.game_over:
+		if deck.is_empty():
+			if discard.is_empty():
+				return
+			deck.append_array(discard)
+			discard.clear()
+			if state.rng == null:
+				state.rng = RandomNumberGenerator.new()
+				state.rng.randomize()
+			for i in range(deck.size() - 1, 0, -1):
+				var j: int = state.rng.randi_range(0, i)
+				var tmp: CardDefinition = deck[i]
+				deck[i] = deck[j]
+				deck[j] = tmp
+			commands.append(VisualCommand.make(VisualCommand.Type.DECK_RESHUFFLED, for_player))
+
+		var def: CardDefinition = deck.pop_back()
+		if def == null:
+			push_warning("ActionSystem.draw_card: обнаружена пустая запись (def == null) в колоде.")
+			continue
+
+		if def.has_tag("cast_when_drawn") or def.has_tag("cast_when_drawn_token"):
+			_trigger_cast_when_drawn_trap(def, for_player)
+			continue
+
+		if hand.size() >= state.config.hand_limit:
+			discard.append(def)
+			commands.append(VisualCommand.make(VisualCommand.Type.CARD_BURNED, for_player, -1, -1, -1, 0, def.id))
 			return
-		deck.append_array(discard)
-		discard.clear()
-		deck.shuffle()
-		commands.append(VisualCommand.make(VisualCommand.Type.DECK_RESHUFFLED, for_player))
 
-	var def: CardDefinition = deck.pop_back()
-	if def == null:
+		var spell: SpellDefinition = _build_bound_spell(def)
+		var inst := CardInstance.create_creature(state.allocate_id(), def, for_player, spell)
+		hand.append(inst)
+		commands.append(VisualCommand.make(VisualCommand.Type.CARD_DRAWN, for_player, inst.instance_id, -1, -1, 0, def.id))
 		return
-
-	if def.has_tag("cast_when_drawn") or def.has_tag("cast_when_drawn_token"):
-		_trigger_cast_when_drawn_trap(def, for_player)
-		draw_card(for_player)
-		return
-
-	if hand.size() >= state.config.hand_limit:
-		discard.append(def)
-		commands.append(VisualCommand.make(VisualCommand.Type.CARD_BURNED, for_player, -1, -1, -1, 0, def.id))
-		return
-
-	var spell: SpellDefinition = _build_bound_spell(def)
-	var inst := CardInstance.create_creature(state.allocate_id(), def, for_player, spell)
-	hand.append(inst)
-	commands.append(VisualCommand.make(VisualCommand.Type.CARD_DRAWN, for_player, inst.instance_id, -1, -1, 0, def.id))
 
 
 func _trigger_cast_when_drawn_trap(def: CardDefinition, for_player: bool) -> void:
 	var dmg: int = maxi(2, def.attack)
-	commands.append(VisualCommand.make(VisualCommand.Type.TRAP_TRIGGERED, for_player, -1, -1, -1, dmg, def.id))
+	var trap_id: String = def.id if def.id != "" else "soul_agony"
+	commands.append(VisualCommand.make(VisualCommand.Type.TRAP_TRIGGERED, for_player, -1, -1, -1, dmg, trap_id))
 	_damage_hero(for_player, dmg)
 	run_death_reaper()
 
@@ -293,7 +315,8 @@ func _add_curse_to_hand(target_is_player: bool, dmg: int = 2) -> void:
 		return
 	var curse_def := CardDefinition.new()
 	curse_def.id = "abyssal_curse"
-	curse_def.name_key = "TAG_CORRUPT"
+	curse_def.name_key = "CARD_ABYSSAL_CURSE"
+	curse_def.desc_key = "CARD_ABYSSAL_CURSE_DESC"
 	curse_def.mana_cost = 2
 	curse_def.attack = 0
 	curse_def.health = 1
@@ -309,6 +332,8 @@ func _add_curse_to_hand(target_is_player: bool, dmg: int = 2) -> void:
 ## ============================================================================
 
 func play_creature(for_player: bool, hand_index: int, slot_index: int) -> bool:
+	if state.game_over or state.is_player_turn != for_player:
+		return false
 	var hand: Array[CardInstance] = state.player_hand if for_player else state.enemy_hand
 	var board: Array[CardInstance] = state.player_board if for_player else state.enemy_board
 	var mana: int = state.player_mana if for_player else state.enemy_mana
@@ -336,6 +361,7 @@ func play_creature(for_player: bool, hand_index: int, slot_index: int) -> bool:
 	hand.remove_at(hand_index)
 	var was_combo: bool = int(_cards_played_this_turn.get(for_player, 0)) > 0
 	_cards_played_this_turn[for_player] = int(_cards_played_this_turn.get(for_player, 0)) + 1
+	state.cards_played_this_turn += 1
 
 	card.turns_on_board = 0
 	if card.bound_spell == null and card.creature_def != null and card.creature_def.default_spell_id != "":
@@ -376,6 +402,7 @@ func _merge_into_existing_unit(for_player: bool, hand_index: int, slot_index: in
 
 	hand.remove_at(hand_index)
 	_cards_played_this_turn[for_player] = int(_cards_played_this_turn.get(for_player, 0)) + 1
+	state.cards_played_this_turn += 1
 
 	target.current_attack += maxi(0, card.current_attack)
 	target.current_health += maxi(0, card.current_health)
@@ -440,17 +467,19 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 	if _has_prop(unit, "overload"):
 		var lock_amt: int = maxi(1, _get_prop_value(unit, "overload", 1))
 		_locked_mana[for_player] = int(_locked_mana.get(for_player, 0)) + lock_amt
-		if "player_locked_mana" in state and for_player:
-			state.set("player_locked_mana", int(_locked_mana[for_player]))
-		if "enemy_locked_mana" in state and not for_player:
-			state.set("enemy_locked_mana", int(_locked_mana[for_player]))
+		if for_player:
+			state.player_locked_mana = int(_locked_mana[for_player])
+		else:
+			state.enemy_locked_mana = int(_locked_mana[for_player])
 		commands.append(VisualCommand.make(VisualCommand.Type.MANA_LOCKED_CHANGED, for_player, unit.instance_id, -1, slot_index, int(_locked_mana[for_player]), "overload"))
 
-	## 5. Invest / Future Mana (Инвестиция в следующий ход)
+	## 5. Invest / Future Mana (Инвестиция — переносит неиспользованную ману до лимита тега)
 	if _has_prop(unit, "invest") or _has_prop(unit, "future_mana"):
-		var inv_amt: int = maxi(1, _get_prop_value(unit, "invest", _get_prop_value(unit, "future_mana", 1)))
-		_next_turn_bonus_mana[for_player] = int(_next_turn_bonus_mana.get(for_player, 0)) + inv_amt
-		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, inv_amt, "invest"))
+		var inv_cap: int = maxi(1, _get_prop_value(unit, "invest", _get_prop_value(unit, "future_mana", 1)))
+		if rem_mana > 0:
+			var carried: int = mini(rem_mana, inv_cap)
+			_next_turn_bonus_mana[for_player] = int(_next_turn_bonus_mana.get(for_player, 0)) + carried
+			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, carried, "invest"))
 
 	## 6. Adj_buff (Усиление соседей — ключ TraitRegistry: "adj_buff")
 	if _has_prop(unit, "adj_buff") or _has_prop(unit, "adjacent_buff"):
@@ -554,6 +583,8 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 ## ============================================================================
 
 func cast_unit_spell(for_player: bool, caster_slot: int, target_id: int = -1) -> bool:
+	if state.game_over or state.is_player_turn != for_player:
+		return false
 	var board: Array[CardInstance] = state.player_board if for_player else state.enemy_board
 	var mana: int = state.player_mana if for_player else state.enemy_mana
 	if caster_slot < 0 or caster_slot >= board.size():
@@ -571,6 +602,7 @@ func cast_unit_spell(for_player: bool, caster_slot: int, target_id: int = -1) ->
 		state.player_mana -= sp.mana_cost
 	else:
 		state.enemy_mana -= sp.mana_cost
+	state.spells_cast_this_turn += 1
 
 	var rem_mana: int = state.player_mana if for_player else state.enemy_mana
 	if rem_mana == 0 and _has_prop(caster, "finale"):
@@ -579,6 +611,7 @@ func cast_unit_spell(for_player: bool, caster_slot: int, target_id: int = -1) ->
 	_break_stealth(caster, for_player)
 	caster.spell_cooldown_left = maxi(1, sp.cooldown_turns)
 	commands.append(VisualCommand.make(VisualCommand.Type.SPELL_CAST, for_player, caster.instance_id, target_id, caster_slot, power, sp.id))
+	commands.append(VisualCommand.make(VisualCommand.Type.MANA_CHANGED, for_player, -1, -1, -1, rem_mana))
 
 	_resolve_unit_spell(for_player, caster, sp, target_id, power)
 	_advance_env_progress_for_side(for_player, ZoneEffect.ConditionType.SPELLS_CAST, 1)
@@ -599,11 +632,11 @@ func _resolve_unit_spell(for_player: bool, caster: CardInstance, sp: SpellDefini
 				_damage_hero(not for_player, effective_power)
 				total_dealt += effective_power
 				if total_dealt > 0 and caster.has_spell_lifesteal():
-					_heal_hero(for_player, total_dealt)
+					_heal_unit(caster, total_dealt, for_player)
 			else:
 				var dealt: int = _apply_spell_damage_to_target(for_player, caster, target_id, effective_power)
 				if dealt > 0 and caster.has_spell_lifesteal():
-					_heal_hero(for_player, dealt)
+					_heal_unit(caster, dealt, for_player)
 		SpellDefinition.EffectType.HEAL_LIFESTEAL:
 			var dealt_ls: int = _apply_spell_damage_to_target(for_player, caster, target_id, effective_power)
 			if dealt_ls > 0:
@@ -622,8 +655,6 @@ func _resolve_unit_spell(for_player: bool, caster: CardInstance, sp: SpellDefini
 				ally.current_attack += effective_power
 				ally.current_health += effective_power
 				ally.max_health += effective_power
-				if ally.current_health > ally.max_health:
-					_heal_unit(ally, 0, for_player)
 
 
 func _apply_spell_damage_to_target(for_player: bool, caster: CardInstance, target_id: int, amount: int) -> int:
@@ -654,6 +685,8 @@ func _apply_spell_damage_to_unit(for_player: bool, caster: CardInstance, unit: C
 ## ============================================================================
 
 func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
+	if state.game_over or state.is_player_turn != for_player:
+		return false
 	var my_board: Array[CardInstance] = state.player_board if for_player else state.enemy_board
 	var opp_board: Array[CardInstance] = state.enemy_board if for_player else state.player_board
 	if attacker_slot < 0 or attacker_slot >= my_board.size():
@@ -673,7 +706,7 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 			break
 
 	if target_slot < 0:
-		if has_taunt and not _has_prop(attacker, "flying"):
+		if has_taunt:
 			return false
 		_break_stealth(attacker, for_player)
 		attacker.actions_left -= 1
@@ -690,7 +723,7 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 	var defender: CardInstance = opp_board[target_slot]
 	if _is_unit_dormant(defender) or _is_unit_stealthed(defender):
 		return false
-	if has_taunt and not defender.has_taunt() and not _has_prop(attacker, "flying"):
+	if has_taunt and not defender.has_taunt():
 		return false
 
 	_break_stealth(attacker, for_player)
@@ -813,6 +846,8 @@ func _heal_unit(unit: CardInstance, amount: int, owner_is_player: bool) -> void:
 ## ============================================================================
 
 func activate_prepared_environment(for_player: bool) -> bool:
+	if state.game_over or state.is_player_turn != for_player:
+		return false
 	var prep: ZoneEffect = state.player_prepared_env if for_player else state.enemy_prepared_env
 	if prep == null or not prep.is_ready_to_activate():
 		return false
@@ -882,7 +917,7 @@ func run_death_reaper() -> void:
 					commands.append(VisualCommand.make(VisualCommand.Type.UNIT_DIED, side, u.instance_id, -1, i))
 					_trigger_deathrattle(u, side)
 
-	if state.player_hp <= 0 or state.enemy_hp <= 0:
+	if not state.game_over and (state.player_hp <= 0 or state.enemy_hp <= 0):
 		state.game_over = true
 		state.player_won = state.enemy_hp <= 0 and state.player_hp > 0
 		commands.append(VisualCommand.make(VisualCommand.Type.GAME_OVER, state.player_won))
