@@ -103,23 +103,31 @@ func get_table_capture_rect() -> Rect2:
 		return Rect2(Vector2.ZERO, fallback_sz)
 
 	var combined: Rect2 = Rect2(enemy_lane.global_position - global_position, enemy_lane.size)
-	combined = combined.merge(Rect2(player_lane.global_position - global_position, player_lane.size))
+	var player_local_pos: Vector2 = player_lane.global_position - global_position
+	var player_peek_bottom: float = player_local_pos.y + player_lane.size.y * 0.34
+	combined = combined.merge(Rect2(player_local_pos, Vector2(player_lane.size.x, player_lane.size.y * 0.34)))
+
 	if enemy_hero_btn != null:
 		combined = combined.merge(Rect2(enemy_hero_btn.global_position - global_position, enemy_hero_btn.size))
 	if enemy_env_indicator != null:
 		combined = combined.merge(Rect2(enemy_env_indicator.global_position - global_position, enemy_env_indicator.size))
 	if player_env_indicator != null:
-		combined = combined.merge(Rect2(player_env_indicator.global_position - global_position, player_env_indicator.size))
+		var p_ind_pos: Vector2 = player_env_indicator.global_position - global_position
+		combined = combined.merge(Rect2(p_ind_pos, Vector2(player_env_indicator.size.x, 1.0)))
 	if enemy_right_spacer != null:
 		combined = combined.merge(Rect2(enemy_right_spacer.global_position - global_position, enemy_right_spacer.size))
 	if player_right_spacer != null:
-		combined = combined.merge(Rect2(player_right_spacer.global_position - global_position, player_right_spacer.size))
+		var p_sp_pos: Vector2 = player_right_spacer.global_position - global_position
+		combined = combined.merge(Rect2(p_sp_pos, Vector2(player_right_spacer.size.x, 1.0)))
+
+	if player_peek_bottom > combined.position.y + 10.0:
+		combined.size.y = minf(combined.size.y, player_peek_bottom - combined.position.y)
 
 	var padded := combined.grow_individual(
 		TABLE_CAPTURE_PAD_X,
 		TABLE_CAPTURE_PAD_Y,
 		TABLE_CAPTURE_PAD_X,
-		TABLE_CAPTURE_PAD_Y
+		0.0
 	)
 	var max_w: float = size.x if size.x > 1.0 else 1920.0
 	var max_h: float = size.y if size.y > 1.0 else 1080.0

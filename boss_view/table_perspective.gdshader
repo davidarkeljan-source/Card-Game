@@ -24,7 +24,7 @@ void fragment() {
 				* smoothstep(0.0, edge, q.y)
 				* smoothstep(0.0, edge, 1.0 - q.y);
 			vec3 tinted = mix(tex.rgb, table_tint.rgb, table_tint.a);
-			COLOR = vec4(tinted, tex.a * mask);
+			COLOR = vec4(tinted, mask);
 		}
 	}
 }

@@ -108,6 +108,9 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_build_scene_layers()
+	if _scene_stage != null and _table_perspective_rect != null and _lighting_layer != null and _events_layer != null:
+		_scene_stage.move_child(_lighting_layer, _table_perspective_rect.get_index())
+		_scene_stage.move_child(_events_layer, _table_perspective_rect.get_index())
 	update_scene_layout()
 	if not EventBus.boss_mood_changed.is_connected(_on_mood_changed):
 		EventBus.boss_mood_changed.connect(_on_mood_changed)

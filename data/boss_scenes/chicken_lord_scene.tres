@@ -52,3 +52,7 @@ emotion_textures = {
 ambient_light_texture = ExtResource("6_cold")
 props = Array[ExtResource("2_prop")]([SubResource("Prop_Candle")])
 periodic_events = Array[ExtResource("4_ev")]([SubResource("Event_Lightning")])
+table_quad_tl = Vector2(0.14, 0.78)
+table_quad_tr = Vector2(0.86, 0.78)
+table_quad_br = Vector2(1.075, 1.03)
+table_quad_bl = Vector2(-0.075, 1.03)
