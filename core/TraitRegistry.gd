@@ -314,14 +314,6 @@ const TRAITS: Dictionary = {
 		"param": 0,
 		"is_bonus": false
 	},
-	"mirror": {
-		"short_key": "TAG_SHORT_MIRROR",
-		"card_key": "TAG_CARD_MIRROR",
-		"name_key": "TAG_MAGNETIC",
-		"desc_key": "TAG_DESC_MIRROR",
-		"param": 0,
-		"is_bonus": false
-	},
 	"sacrifice": {
 		"short_key": "TAG_SHORT_SACRIFICE",
 		"card_key": "TAG_CARD_SACRIFICE",

@@ -1,6 +1,8 @@
 class_name ActionSystem
 extends RefCounted
 
+const MAX_DEATH_REAPER_PASSES: int = 64
+
 var state: BattleState
 var spell_db: Dictionary = {}
 var commands: Array[VisualCommand] = []
@@ -98,12 +100,15 @@ func start_turn(for_player: bool) -> void:
 	_next_turn_bonus_mana[for_player] = 0
 
 	if for_player:
-		state.turn_number += 1
-		state.player_max_mana = mini(state.player_max_mana + 1, state.config.max_mana_cap) if state.turn_number > 1 else state.config.start_mana
+		state.player_turns_taken += 1
+		state.turn_number = maxi(state.player_turns_taken, state.enemy_turns_taken)
+		state.player_max_mana = mini(state.player_max_mana + 1, state.config.max_mana_cap) if state.player_turns_taken > 1 else state.config.start_mana
 		state.player_mana = clampi(state.player_max_mana - locked + bonus_next, 0, state.config.max_mana_cap)
 		state.player_locked_mana = 0
 	else:
-		state.enemy_max_mana = mini(state.enemy_max_mana + 1, state.config.max_mana_cap) if state.turn_number > 1 else state.config.start_mana
+		state.enemy_turns_taken += 1
+		state.turn_number = maxi(state.player_turns_taken, state.enemy_turns_taken)
+		state.enemy_max_mana = mini(state.enemy_max_mana + 1, state.config.max_mana_cap) if state.enemy_turns_taken > 1 else state.config.start_mana
 		state.enemy_mana = clampi(state.enemy_max_mana - locked + bonus_next, 0, state.config.max_mana_cap)
 		state.enemy_locked_mana = 0
 
@@ -482,8 +487,8 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, carried, "invest"))
 
 	## 6. Adj_buff (Усиление соседей — ключ TraitRegistry: "adj_buff")
-	if _has_prop(unit, "adj_buff") or _has_prop(unit, "adjacent_buff"):
-		var buff_val: int = maxi(1, _get_prop_value(unit, "adj_buff", _get_prop_value(unit, "adjacent_buff", 1)))
+	if _has_prop(unit, "adj_buff"):
+		var buff_val: int = maxi(1, _get_prop_value(unit, "adj_buff", 1))
 		var buffed_any: bool = false
 		for offset in [-1, 1]:
 			var adj_idx: int = slot_index + offset
@@ -497,8 +502,8 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 		if buffed_any:
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, buff_val, "adj_buff"))
 
-	## 7. Devour (Пожирание слабейшего врага — ключ TraitRegistry: "devour")
-	if _has_prop(unit, "devour") or _has_prop(unit, "devour_weaker"):
+	## 7. Devour (Пожирание врага с наименьшим ХП — ключ TraitRegistry: "devour")
+	if _has_prop(unit, "devour"):
 		var weakest_enemy: CardInstance = null
 		for enemy in opp_board:
 			if enemy != null and enemy.current_health > 0 and not _is_unit_dormant(enemy):
@@ -513,9 +518,9 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 			unit.max_health += gain_hp
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, weakest_enemy.instance_id, slot_index, gain_hp, "devour"))
 
-	## 8. Sacrifice (Жертвоприношение слабейшего союзника — ключ TraitRegistry: "sacrifice")
-	if _has_prop(unit, "sacrifice") or _has_prop(unit, "sacrifice_buff"):
-		var sac_bonus: int = maxi(1, _get_prop_value(unit, "sacrifice", _get_prop_value(unit, "sacrifice_buff", 2)))
+	## 8. Sacrifice (Жертвоприношение союзника с наименьшим ХП — ключ TraitRegistry: "sacrifice")
+	if _has_prop(unit, "sacrifice"):
+		var sac_bonus: int = maxi(1, _get_prop_value(unit, "sacrifice", 2))
 		var weakest_ally: CardInstance = null
 		for idx in range(my_board.size()):
 			if idx == slot_index:
@@ -534,7 +539,7 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, weakest_ally.instance_id, slot_index, sac_bonus, "sacrifice"))
 
 	## 9. Lucifer Pride (Гордыня Люцифера — ключ TraitRegistry: "lucifer_pride")
-	if _has_prop(unit, "lucifer_pride") or _has_prop(unit, "lucifer_absorb"):
+	if _has_prop(unit, "lucifer_pride"):
 		var pride_atk: int = 0
 		var pride_hp: int = 0
 		for idx in range(my_board.size()):
@@ -551,25 +556,7 @@ func _trigger_on_play(unit: CardInstance, for_player: bool, slot_index: int, was
 			unit.max_health += pride_hp
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, pride_atk, "lucifer_pride"))
 
-	## 10. Mirror (Зеркальная копия — ключ TraitRegistry: "mirror")
-	if _has_prop(unit, "mirror") or _has_prop(unit, "mirror_copy"):
-		var free_slot: int = -1
-		for idx in range(my_board.size()):
-			if my_board[idx] == null:
-				free_slot = idx
-				break
-		if free_slot >= 0:
-			var mirror_inst: CardInstance = unit.clone()
-			mirror_inst.instance_id = state.allocate_id()
-			mirror_inst.actions_left = 0
-			mirror_inst.remove_tag("mirror")
-			mirror_inst.remove_tag("mirror_copy")
-			my_board[free_slot] = mirror_inst
-			var mirror_def_id: String = mirror_inst.creature_def.id if mirror_inst.creature_def != null else ""
-			commands.append(VisualCommand.make(VisualCommand.Type.CREATURE_SUMMONED, for_player, mirror_inst.instance_id, -1, free_slot, 0, mirror_def_id))
-			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, mirror_inst.instance_id, free_slot, 0, "mirror"))
-
-	## 11. Stat Swap (Обмен атаки и здоровья)
+	## 10. Stat Swap (Обмен собственных атаки и здоровья)
 	if _has_prop(unit, "stat_swap"):
 		var old_atk: int = unit.current_attack
 		unit.current_attack = maxi(0, unit.current_health)
@@ -629,8 +616,7 @@ func _resolve_unit_spell(for_player: bool, caster: CardInstance, sp: SpellDefini
 				for enemy in opp_board:
 					if enemy != null and enemy.current_health > 0 and not _is_unit_dormant(enemy):
 						total_dealt += _apply_spell_damage_to_unit(for_player, caster, enemy, effective_power)
-				_damage_hero(not for_player, effective_power)
-				total_dealt += effective_power
+				total_dealt += _damage_hero(not for_player, effective_power)
 				if total_dealt > 0 and caster.has_spell_lifesteal():
 					_heal_unit(caster, total_dealt, for_player)
 			else:
@@ -659,8 +645,7 @@ func _resolve_unit_spell(for_player: bool, caster: CardInstance, sp: SpellDefini
 
 func _apply_spell_damage_to_target(for_player: bool, caster: CardInstance, target_id: int, amount: int) -> int:
 	if target_id < 0:
-		_damage_hero(not for_player, amount)
-		return amount
+		return _damage_hero(not for_player, amount)
 	var unit: CardInstance = state.find_unit_by_id(target_id)
 	if unit == null or _is_unit_dormant(unit):
 		return 0
@@ -712,9 +697,9 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 		attacker.actions_left -= 1
 		var hero_dmg: int = attacker.current_attack
 		commands.append(VisualCommand.make(VisualCommand.Type.ATTACK_EXECUTED, for_player, attacker.instance_id, -1, -1, hero_dmg))
-		_damage_hero(not for_player, hero_dmg)
-		if attacker.has_lifesteal() and hero_dmg > 0:
-			_heal_hero(for_player, hero_dmg)
+		var actual_hero_dmg: int = _damage_hero(not for_player, hero_dmg)
+		if attacker.has_lifesteal() and actual_hero_dmg > 0:
+			_heal_hero(for_player, actual_hero_dmg)
 		run_death_reaper()
 		return true
 
@@ -818,8 +803,8 @@ func _trigger_on_damage_survived(unit: CardInstance, owner_is_player: bool) -> v
 		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, owner_is_player, unit.instance_id, -1, -1, frenzy_bonus, "frenzy"))
 
 	## Enrage (Исступление — постоянный рост атаки от урона, ключ TraitRegistry: "enrage")
-	if _has_prop(unit, "enrage") or _has_prop(unit, "damage_grow"):
-		var enrage_bonus: int = maxi(1, _get_prop_value(unit, "enrage", _get_prop_value(unit, "damage_grow", 1)))
+	if _has_prop(unit, "enrage"):
+		var enrage_bonus: int = maxi(1, _get_prop_value(unit, "enrage", 1))
 		unit.current_attack += enrage_bonus
 		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, owner_is_player, unit.instance_id, -1, -1, enrage_bonus, "enrage"))
 
@@ -893,7 +878,12 @@ func _on_unit_killed(killer_is_player: bool) -> void:
 
 func run_death_reaper() -> void:
 	var any_died: bool = true
+	var passes: int = 0
 	while any_died:
+		if passes >= MAX_DEATH_REAPER_PASSES:
+			push_warning("ActionSystem.run_death_reaper: достигнут лимит проходов (%d), цикл остановлен." % MAX_DEATH_REAPER_PASSES)
+			break
+		passes += 1
 		any_died = false
 		for side in [true, false]:
 			var board: Array[CardInstance] = state.player_board if side else state.enemy_board
@@ -926,7 +916,7 @@ func run_death_reaper() -> void:
 func _on_friendly_unit_died(dead_unit: CardInstance, owner_is_player: bool) -> void:
 	_friendly_deaths_total[owner_is_player] = int(_friendly_deaths_total.get(owner_is_player, 0)) + 1
 
-	## Насыщение (Infuse) карт в руке владельца
+	## Насыщение (Infuse) карт в руке владельца (+3/+3)
 	var hand: Array[CardInstance] = state.player_hand if owner_is_player else state.enemy_hand
 	for c in hand:
 		if c == null or c.is_infused:
@@ -936,9 +926,9 @@ func _on_friendly_unit_died(dead_unit: CardInstance, owner_is_player: bool) -> v
 			c.infuse_progress += 1
 			if c.infuse_progress >= req:
 				c.is_infused = true
-				c.current_attack += 2
-				c.current_health += 2
-				c.max_health += 2
+				c.current_attack += 3
+				c.current_health += 3
+				c.max_health += 3
 				commands.append(VisualCommand.make(VisualCommand.Type.CARD_INFUSED, owner_is_player, c.instance_id, -1, -1, c.infuse_progress, "infused"))
 			else:
 				commands.append(VisualCommand.make(VisualCommand.Type.CARD_INFUSED, owner_is_player, c.instance_id, -1, -1, c.infuse_progress, "infuse"))
@@ -947,7 +937,7 @@ func _on_friendly_unit_died(dead_unit: CardInstance, owner_is_player: bool) -> v
 	var board: Array[CardInstance] = state.player_board if owner_is_player else state.enemy_board
 	for ally in board:
 		if ally != null and ally != dead_unit and ally.current_health > 0 and not _is_unit_dormant(ally):
-			if _has_prop(ally, "lucifer_pride") or _has_prop(ally, "lucifer_absorb"):
+			if _has_prop(ally, "lucifer_pride"):
 				ally.current_attack += 1
 				ally.current_health += 1
 				ally.max_health += 1
@@ -964,8 +954,8 @@ func _trigger_deathrattle(unit: CardInstance, owner_is_player: bool) -> void:
 			draw_card(owner_is_player)
 
 	## Предсмертный бафф стола (ключ TraitRegistry: "death_buff")
-	if _has_prop(unit, "death_buff") or _has_prop(unit, "death_buff_board"):
-		var buff_val: int = maxi(1, _get_prop_value(unit, "death_buff", _get_prop_value(unit, "death_buff_board", 1)))
+	if _has_prop(unit, "death_buff"):
+		var buff_val: int = maxi(1, _get_prop_value(unit, "death_buff", 1))
 		var board: Array[CardInstance] = state.player_board if owner_is_player else state.enemy_board
 		var buffed_any: bool = false
 		for ally in board:
@@ -982,14 +972,36 @@ func _trigger_deathrattle(unit: CardInstance, owner_is_player: bool) -> void:
 ## УРОН И ЛЕЧЕНИЕ ГЕРОЕВ + ПРОВЕРКА ЦЕЛЕЙ ЗАКЛИНАНИЙ
 ## ============================================================================
 
-func _damage_hero(target_is_player: bool, amount: int) -> void:
+func _damage_hero(target_is_player: bool, amount: int) -> int:
 	if amount <= 0:
-		return
+		return 0
+
+	var remaining: int = amount
+	var reduction: int = maxi(0, state.player_damage_reduction if target_is_player else state.enemy_damage_reduction)
+	if reduction > 0:
+		remaining = maxi(0, remaining - reduction)
+	if remaining <= 0:
+		return 0
+
+	var armor: int = maxi(0, state.player_armor if target_is_player else state.enemy_armor)
+	var absorbed_by_armor: int = mini(armor, remaining)
+	if absorbed_by_armor > 0:
+		if target_is_player:
+			state.player_armor = armor - absorbed_by_armor
+		else:
+			state.enemy_armor = armor - absorbed_by_armor
+		remaining -= absorbed_by_armor
+
+	if remaining <= 0:
+		commands.append(VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, not target_is_player, -1, -1, -1, 0, "armor"))
+		return 0
+
 	if target_is_player:
-		state.player_hp -= amount
+		state.player_hp -= remaining
 	else:
-		state.enemy_hp -= amount
-	commands.append(VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, not target_is_player, -1, -1, -1, amount))
+		state.enemy_hp -= remaining
+	commands.append(VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, not target_is_player, -1, -1, -1, remaining))
+	return remaining
 
 
 func _heal_hero(for_player: bool, amount: int) -> void:

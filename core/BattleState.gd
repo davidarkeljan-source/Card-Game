@@ -3,12 +3,16 @@ extends RefCounted
 
 var config: BattleConfig
 var turn_number: int = 0
+var player_turns_taken: int = 0
+var enemy_turns_taken: int = 0
 var is_player_turn: bool = true
 var game_over: bool = false
 var player_won: bool = false
 
 var player_hp: int = 30
 var player_max_hp: int = 30
+var player_armor: int = 0
+var player_damage_reduction: int = 0
 var player_mana: int = 0
 var player_max_mana: int = 0
 var player_locked_mana: int = 0
@@ -16,6 +20,8 @@ var player_next_turn_locked_mana: int = 0
 
 var enemy_hp: int = 30
 var enemy_max_hp: int = 30
+var enemy_armor: int = 0
+var enemy_damage_reduction: int = 0
 var enemy_mana: int = 0
 var enemy_max_mana: int = 0
 var enemy_locked_mana: int = 0
@@ -47,12 +53,16 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy_deck: Array[CardDefinition], p_enemy_hp: int = 30, p_seed: int = -1) -> void:
 	config = p_config
 	turn_number = 0
+	player_turns_taken = 0
+	enemy_turns_taken = 0
 	is_player_turn = true
 	game_over = false
 	player_won = false
 
 	player_hp = config.player_start_hp
 	player_max_hp = config.player_start_hp
+	player_armor = 0
+	player_damage_reduction = 0
 	player_mana = 0
 	player_max_mana = 0
 	player_locked_mana = 0
@@ -60,6 +70,8 @@ func setup(p_config: BattleConfig, p_player_deck: Array[CardDefinition], p_enemy
 
 	enemy_hp = p_enemy_hp
 	enemy_max_hp = p_enemy_hp
+	enemy_armor = 0
+	enemy_damage_reduction = 0
 	enemy_mana = 0
 	enemy_max_mana = 0
 	enemy_locked_mana = 0
@@ -159,12 +171,16 @@ func clone() -> BattleState:
 	var copy := BattleState.new()
 	copy.config = config
 	copy.turn_number = turn_number
+	copy.player_turns_taken = player_turns_taken
+	copy.enemy_turns_taken = enemy_turns_taken
 	copy.is_player_turn = is_player_turn
 	copy.game_over = game_over
 	copy.player_won = player_won
 
 	copy.player_hp = player_hp
 	copy.player_max_hp = player_max_hp
+	copy.player_armor = player_armor
+	copy.player_damage_reduction = player_damage_reduction
 	copy.player_mana = player_mana
 	copy.player_max_mana = player_max_mana
 	copy.player_locked_mana = player_locked_mana
@@ -172,6 +188,8 @@ func clone() -> BattleState:
 
 	copy.enemy_hp = enemy_hp
 	copy.enemy_max_hp = enemy_max_hp
+	copy.enemy_armor = enemy_armor
+	copy.enemy_damage_reduction = enemy_damage_reduction
 	copy.enemy_mana = enemy_mana
 	copy.enemy_max_mana = enemy_max_mana
 	copy.enemy_locked_mana = enemy_locked_mana
