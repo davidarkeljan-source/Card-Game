@@ -124,7 +124,7 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 			]
 		else:
 			text += tr("UI_INSPECT_SPELL_DELAYED") % [
-				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p1, p2, p3
+				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p0, p1, p2
 			]
 	else:
 		text += tr("UI_INSPECT_NO_SPELL")
@@ -139,10 +139,9 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 func _format_live_state(inst: CardInstance) -> String:
 	var cd_left_str: String = tr("UI_STATUS_READY") if inst.spell_cooldown_left <= 0 else (tr_n("PLURAL_TURNS", "PLURAL_TURNS", inst.spell_cooldown_left) % inst.spell_cooldown_left)
 	var statuses: Array[String] = []
-	var dormant_left: int = _get_inst_dormant_left(inst)
-	if dormant_left > 0:
-		statuses.append(tr("UI_STATUS_DORMANT") % dormant_left)
-	if _is_inst_stealthed(inst):
+	if inst.dormant_turns_left > 0:
+		statuses.append(tr("UI_STATUS_DORMANT") % inst.dormant_turns_left)
+	if inst.has_stealth:
 		statuses.append(tr("UI_STATUS_STEALTH"))
 	if inst.has_divine_shield:
 		statuses.append(tr("TAG_DIVINE_SHIELD"))
@@ -162,22 +161,6 @@ func _format_live_state(inst: CardInstance) -> String:
 		cd_left_str,
 		status_str
 	]
-
-
-func _is_inst_stealthed(inst: CardInstance) -> bool:
-	if inst == null:
-		return false
-	if inst.has_method("has_stealth") and bool(inst.call("has_stealth")):
-		return true
-	return inst.get("has_stealth") == true or inst.get("is_stealthed") == true
-
-
-func _get_inst_dormant_left(inst: CardInstance) -> int:
-	for prop_name in ["dormant_turns", "dormant_turns_left"]:
-		var val: Variant = inst.get(prop_name)
-		if val is int and int(val) > 0:
-			return int(val)
-	return 0
 
 
 func _calc_power(sp: SpellDefinition, host_turns: int, spell_level: int) -> int:

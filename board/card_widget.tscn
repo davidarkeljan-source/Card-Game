@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://cf4wjpjyvw7yy" path="res://board/Card_Widget.gd" id="1_6ed4y"]
 
 [node name="CardWidget" type="PanelContainer" unique_id=1511466067]
-custom_minimum_size = Vector2(130, 180)
+custom_minimum_size = Vector2(190, 278)
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("1_6ed4y")

@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://bwvb18paj8vs8" path="res://board/Board_Slot.gd" id="1_unyf1"]
 
 [node name="BoardSlot" type="PanelContainer" unique_id=1858605459]
-custom_minimum_size = Vector2(120, 130)
+custom_minimum_size = Vector2(196, 242)
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("1_unyf1")

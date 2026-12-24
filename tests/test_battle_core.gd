@@ -372,3 +372,9 @@ func test_data_contracts_and_enemy_ai_turn() -> void:
 	var ai_logs: Array[String] = EnemyAI.execute_turn(sys)
 	assert_gt(ai_logs.size(), 0, "EnemyAI выполнил действия на своём ходу")
 	assert_not_null(state.enemy_board[0], "EnemyAI призвал существо на стол")
+	var has_summon_code: bool = false
+	for entry in ai_logs:
+		if entry.begins_with("SUMMON:"):
+			has_summon_code = true
+			break
+	assert_true(has_summon_code, "Лог EnemyAI содержит нейтральный код события SUMMON:")
