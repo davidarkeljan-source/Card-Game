@@ -30,3 +30,11 @@ enum EffectType {
 @export var escalation_multiplier: float = 1.5
 @export var max_escalation_turns: int = 3
 @export var spell_level: int = 1
+
+func compute_power(turns_since_usable: int, p_spell_level: int = -1) -> int:
+	var resolved_level: int = spell_level if p_spell_level < 0 else p_spell_level
+	var effective_turns: int = clampi(turns_since_usable, 0, max_escalation_turns)
+	var level_bonus: int = maxi(0, resolved_level - 1)
+	var step_ratio: float = maxf(0.0, escalation_multiplier - 1.0)
+	var linear_bonus: int = roundi(float(base_power) * step_ratio * float(effective_turns))
+	return base_power + level_bonus + linear_bonus

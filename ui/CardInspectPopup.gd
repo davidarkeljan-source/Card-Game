@@ -1,15 +1,6 @@
 class_name CardInspectPopup
 extends ColorRect
 
-const SCHOOL_KEYS: Dictionary = {
-	CardDefinition.School.NONE: "SCHOOL_NONE",
-	CardDefinition.School.DESTRUCTION: "SCHOOL_DESTRUCTION",
-	CardDefinition.School.WRATH: "SCHOOL_WRATH",
-	CardDefinition.School.LUST: "SCHOOL_LUST",
-	CardDefinition.School.GREED: "SCHOOL_GREED",
-	CardDefinition.School.GLUTTONY: "SCHOOL_GLUTTONY"
-}
-
 var details_label: Label
 var close_btn: Button
 
@@ -103,7 +94,7 @@ static func format_tag_descriptions(tags: Array[String], live_inst: CardInstance
 
 func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, spell_level: int, tags: Array[String], live_inst: CardInstance = null) -> void:
 	close_btn.text = tr("UI_INSPECT_CLOSE")
-	var school_str: String = tr(SCHOOL_KEYS.get(def.school, "SCHOOL_NONE"))
+	var school_str: String = tr(SchoolMeta.get_name_key(def.school))
 	var tags_str: String = format_tag_descriptions(tags, live_inst)
 
 	var text: String = tr("UI_INSPECT_CREATURE") % [
@@ -111,12 +102,12 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 	]
 
 	if sp != null:
-		var sp_school: String = tr(SCHOOL_KEYS.get(sp.school, "SCHOOL_NONE"))
+		var sp_school: String = tr(SchoolMeta.get_name_key(sp.school))
 		var cd_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", sp.cooldown_turns) % sp.cooldown_turns
-		var p0: int = _calc_power(sp, 0, spell_level)
-		var p1: int = _calc_power(sp, 1, spell_level)
-		var p2: int = _calc_power(sp, 2, spell_level)
-		var p3: int = _calc_power(sp, 3, spell_level)
+		var p0: int = sp.compute_power(0, spell_level)
+		var p1: int = sp.compute_power(1, spell_level)
+		var p2: int = sp.compute_power(2, spell_level)
+		var p3: int = sp.compute_power(3, spell_level)
 		var has_quick_spell: bool = TraitRegistry.has_family(tags, "spell_rush") or TraitRegistry.has_family(tags, "rush_spell") or TraitRegistry.has_family(tags, "quickcast")
 		if has_quick_spell:
 			text += tr("UI_INSPECT_SPELL") % [
@@ -161,14 +152,6 @@ func _format_live_state(inst: CardInstance) -> String:
 		cd_left_str,
 		status_str
 	]
-
-
-func _calc_power(sp: SpellDefinition, host_turns: int, spell_level: int) -> int:
-	var eff_turns: int = clampi(host_turns, 0, sp.max_escalation_turns)
-	var lvl_bonus: int = maxi(0, spell_level - 1)
-	var step_ratio: float = maxf(0.0, sp.escalation_multiplier - 1.0)
-	var linear_bonus: int = roundi(float(sp.base_power) * step_ratio * float(eff_turns))
-	return sp.base_power + lvl_bonus + linear_bonus
 
 
 func _gui_input(event: InputEvent) -> void:

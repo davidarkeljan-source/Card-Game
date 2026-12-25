@@ -10,24 +10,6 @@ signal unit_spell_dropped(caster_slot: int, target_slot: BoardSlot)
 
 const DOUBLE_CLICK_MS: int = 340
 
-const SCHOOL_COLORS: Dictionary = {
-	CardDefinition.School.NONE: Color(0.24, 0.26, 0.30, 1.0),
-	CardDefinition.School.DESTRUCTION: Color(0.50, 0.18, 0.15, 1.0),
-	CardDefinition.School.WRATH: Color(0.54, 0.26, 0.11, 1.0),
-	CardDefinition.School.LUST: Color(0.46, 0.18, 0.38, 1.0),
-	CardDefinition.School.GREED: Color(0.48, 0.38, 0.12, 1.0),
-	CardDefinition.School.GLUTTONY: Color(0.17, 0.38, 0.24, 1.0)
-}
-
-const SCHOOL_ART_TINTS: Dictionary = {
-	CardDefinition.School.NONE: Color(0.32, 0.34, 0.38, 1.0),
-	CardDefinition.School.DESTRUCTION: Color(0.58, 0.28, 0.24, 1.0),
-	CardDefinition.School.WRATH: Color(0.62, 0.36, 0.22, 1.0),
-	CardDefinition.School.LUST: Color(0.56, 0.28, 0.48, 1.0),
-	CardDefinition.School.GREED: Color(0.60, 0.50, 0.24, 1.0),
-	CardDefinition.School.GLUTTONY: Color(0.26, 0.50, 0.34, 1.0)
-}
-
 var slot_index: int = 0
 var is_player_side: bool = true
 var unit: CardInstance = null
@@ -119,7 +101,7 @@ func _ensure_ui() -> void:
 
 	_art_placeholder = ColorRect.new()
 	_art_placeholder.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_art_placeholder.color = SCHOOL_ART_TINTS[CardDefinition.School.NONE]
+	_art_placeholder.color = SchoolMeta.get_slot_art_tint(CardDefinition.School.NONE)
 	_art_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_layer.add_child(_art_placeholder)
 
@@ -310,7 +292,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	var unit_name: String = tr(unit.creature_def.name_key)
 	_header_label.text = unit_name
 	_header_label.add_theme_font_size_override("font_size", 11 if unit_name.length() > 14 else 13)
-	_art_placeholder.color = SCHOOL_ART_TINTS.get(school, SCHOOL_ART_TINTS[CardDefinition.School.NONE])
+	_art_placeholder.color = SchoolMeta.get_slot_art_tint(school)
 	_art_panel.modulate = Color(0.72, 0.76, 0.86, 0.85) if unit.is_dormant() else Color.WHITE
 
 	var tex: Texture2D = CardWidget._resolve_card_texture(unit.creature_def)
@@ -417,7 +399,7 @@ func _apply_frame_style() -> void:
 		_panel_style.set_border_width_all(3 if is_valid_drop_target else 2)
 		return
 
-	_panel_style.bg_color = SCHOOL_COLORS.get(unit.creature_def.school, SCHOOL_COLORS[CardDefinition.School.NONE])
+	_panel_style.bg_color = SchoolMeta.get_color(unit.creature_def.school)
 
 	if is_highlighted:
 		_panel_style.border_color = Color(1.0, 0.52, 0.18, 1.0)

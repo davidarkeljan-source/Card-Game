@@ -7,24 +7,6 @@ signal card_double_clicked(widget: CardWidget)
 const CARD_ART_DIR: String = "res://assets/cards/"
 const ART_EXTENSIONS: Array[String] = ["png", "webp", "jpg"]
 
-const SCHOOL_KEYS: Dictionary = {
-	CardDefinition.School.NONE: "SCHOOL_NONE",
-	CardDefinition.School.DESTRUCTION: "SCHOOL_DESTRUCTION",
-	CardDefinition.School.WRATH: "SCHOOL_WRATH",
-	CardDefinition.School.LUST: "SCHOOL_LUST",
-	CardDefinition.School.GREED: "SCHOOL_GREED",
-	CardDefinition.School.GLUTTONY: "SCHOOL_GLUTTONY"
-}
-
-const SCHOOL_ART_TINTS: Dictionary = {
-	CardDefinition.School.NONE: Color(0.76, 0.75, 0.72, 1.0),
-	CardDefinition.School.DESTRUCTION: Color(0.84, 0.62, 0.58, 1.0),
-	CardDefinition.School.WRATH: Color(0.86, 0.68, 0.54, 1.0),
-	CardDefinition.School.LUST: Color(0.82, 0.62, 0.76, 1.0),
-	CardDefinition.School.GREED: Color(0.86, 0.78, 0.56, 1.0),
-	CardDefinition.School.GLUTTONY: Color(0.62, 0.78, 0.66, 1.0)
-}
-
 static var _art_cache: Dictionary = {}
 
 var hand_index: int = 0
@@ -153,7 +135,7 @@ func _ensure_ui() -> void:
 	art_wrapper.add_child(art_frame)
 
 	_art_placeholder = ColorRect.new()
-	_art_placeholder.color = SCHOOL_ART_TINTS[CardDefinition.School.NONE]
+	_art_placeholder.color = SchoolMeta.get_card_art_tint(CardDefinition.School.NONE)
 	_art_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_frame.add_child(_art_placeholder)
 
@@ -310,7 +292,7 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 		return
 
 	var school: CardDefinition.School = card.creature_def.school
-	_art_placeholder.color = SCHOOL_ART_TINTS.get(school, SCHOOL_ART_TINTS[CardDefinition.School.NONE])
+	_art_placeholder.color = SchoolMeta.get_card_art_tint(school)
 
 	var art_tex: Texture2D = _resolve_card_texture(card.creature_def)
 	if art_tex != null:
@@ -326,7 +308,7 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 	_mana_label.text = str(card.current_mana_cost)
 	_name_label.text = unit_name
 	_name_label.add_theme_font_size_override("font_size", 11 if unit_name.length() > 14 else 13)
-	_school_label.text = tr(SCHOOL_KEYS.get(school, "SCHOOL_NONE"))
+	_school_label.text = tr(SchoolMeta.get_name_key(school))
 
 	var tags: Array[String] = TraitRegistry.collect_unit_tags(card)
 	var trait_lines: Array[String] = TraitRegistry.format_card_trait_lines(card)
@@ -463,12 +445,3 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		"hand_index": hand_index,
 		"card": card
 	}
-
-
-func _get_int_prop(obj: Object, prop_name: String, default_val: int = 0) -> int:
-	if obj == null:
-		return default_val
-	var raw: Variant = obj.get(prop_name)
-	if raw == null:
-		return default_val
-	return int(raw)

@@ -283,18 +283,12 @@ func can_cast_bound_spell(available_mana: int) -> bool:
 		return false
 	return spell_cooldown_left <= 0 and bound_spell.mana_cost <= available_mana
 
-
 func get_bound_spell_power() -> int:
 	if bound_spell == null:
 		return 0
 	var usable_from_turn: int = 0 if has_spell_rush() else 1
 	var turns_since_usable: int = maxi(0, turns_on_board - usable_from_turn)
-	var effective_turns: int = clampi(turns_since_usable, 0, bound_spell.max_escalation_turns)
-	var level_bonus: int = maxi(0, bound_spell.spell_level - 1)
-	var step_ratio: float = maxf(0.0, bound_spell.escalation_multiplier - 1.0)
-	var linear_bonus: int = roundi(float(bound_spell.base_power) * step_ratio * float(effective_turns))
-	return bound_spell.base_power + level_bonus + linear_bonus
-
+	return bound_spell.compute_power(turns_since_usable, bound_spell.spell_level)
 
 func clone() -> CardInstance:
 	var copy := CardInstance.new()
