@@ -43,12 +43,12 @@ states = Array[ExtResource("3_state")]([SubResource("PropState_Lit"), SubResourc
 [resource]
 script = ExtResource("1_cfg")
 background_texture = ExtResource("5_bg")
-emotion_textures = {
+emotion_textures = Dictionary[String, Texture2D]({
 "AGGRESSIVE": ExtResource("8_em1"),
 "CALM": ExtResource("10_em3"),
 "NERVOUS": ExtResource("11_em4"),
 "SMUG": ExtResource("9_em2")
-}
+})
 ambient_light_texture = ExtResource("6_cold")
 props = Array[ExtResource("2_prop")]([SubResource("Prop_Candle")])
 periodic_events = Array[ExtResource("4_ev")]([SubResource("Event_Lightning")])

@@ -28,11 +28,14 @@ var victory_reward: Dictionary = {}
 var log_history: Array[String] = []
 var is_log_expanded: bool = false
 
+var _ui_built: bool = false
+
 var top_hud_label: Label
 var hint_label: Label
 var hand_count_label: Label
 var enemy_hero_btn: Button
 var return_hub_btn: Button
+var end_btn: Button
 var context_spell_btn: Button
 var log_last_label: Label
 var log_toggle_btn: Button
@@ -78,9 +81,24 @@ var hand_widgets: Array[CardWidget] = []
 
 func setup_view(p_sys: ActionSystem) -> void:
 	sys = p_sys
+	display_state = null
+	victory_reward.clear()
+	log_history.clear()
+	is_log_expanded = false
+	_clear_selection()
 	if not EventBus.battle_log_message.is_connected(_on_battle_log_message):
 		EventBus.battle_log_message.connect(_on_battle_log_message)
 	_build_ui()
+	if return_hub_btn != null:
+		return_hub_btn.visible = false
+	if log_drawer_panel != null:
+		log_drawer_panel.visible = false
+	if log_toggle_btn != null:
+		log_toggle_btn.text = tr("UI_LOG_HISTORY_SHOW")
+	if log_last_label != null:
+		log_last_label.text = tr("UI_LOG_EMPTY")
+	if log_history_label != null:
+		log_history_label.text = ""
 	refresh_all()
 
 
@@ -149,6 +167,10 @@ func get_unit_at_local_point(local_pt: Vector2) -> CardInstance:
 
 
 func _build_ui() -> void:
+	if _ui_built:
+		return
+	_ui_built = true
+
 	_build_table_surface()
 
 	var root_vbox := VBoxContainer.new()
@@ -194,7 +216,7 @@ func _build_ui() -> void:
 	)
 	top_bar.add_child(boss_view_btn)
 
-	var end_btn := Button.new()
+	end_btn = Button.new()
 	end_btn.text = tr("UI_BATTLE_END_TURN")
 	end_btn.custom_minimum_size = Vector2(180.0, 48.0)
 	end_btn.add_theme_font_size_override("font_size", 18)
@@ -273,6 +295,7 @@ func _build_ui() -> void:
 		var e_slot: BoardSlot = SLOT_SCENE.instantiate()
 		e_slot.slot_index = i
 		e_slot.is_player_side = false
+		e_slot.spell_drop_validator = can_spell_drop_on_slot
 		e_slot.slot_clicked.connect(_on_slot_clicked)
 		e_slot.slot_double_clicked.connect(_on_slot_double_clicked)
 		_connect_optional_drag_signals(e_slot)
@@ -282,6 +305,7 @@ func _build_ui() -> void:
 		var p_slot: BoardSlot = SLOT_SCENE.instantiate()
 		p_slot.slot_index = i
 		p_slot.is_player_side = true
+		p_slot.spell_drop_validator = can_spell_drop_on_slot
 		p_slot.slot_clicked.connect(_on_slot_clicked)
 		p_slot.slot_double_clicked.connect(_on_slot_double_clicked)
 		p_slot.spell_button_clicked.connect(_on_slot_spell_clicked)
@@ -465,11 +489,24 @@ func _build_enemy_hero_badge() -> void:
 func _refresh_enemy_hero_style(st: BattleState) -> void:
 	if enemy_hero_btn == null:
 		return
-	var is_targetable: bool = selected_player_slot != -1
-	if not is_targetable and selected_spell_caster_slot != -1 and selected_spell_caster_slot < st.player_board.size():
-		var caster: CardInstance = st.player_board[selected_spell_caster_slot]
-		if caster != null and caster.bound_spell != null and caster.bound_spell.target_type == SpellDefinition.TargetType.ENEMY_HERO:
-			is_targetable = true
+	var is_targetable: bool = false
+	if not st.game_over and st.is_player_turn:
+		if selected_player_slot != -1 and selected_player_slot < st.player_board.size():
+			var atk: CardInstance = st.player_board[selected_player_slot]
+			if atk != null and atk.actions_left > 0 and not atk.is_stunned and not atk.is_dormant() and atk.current_attack > 0:
+				var rush_blocks_hero: bool = atk.turns_on_board == 0 and atk.has_rush() and not atk.has_charge()
+				var opp_has_taunt: bool = false
+				for eu in st.enemy_board:
+					if eu != null and eu.has_taunt():
+						opp_has_taunt = true
+						break
+				is_targetable = (not rush_blocks_hero) and (not opp_has_taunt)
+		elif selected_spell_caster_slot != -1 and selected_spell_caster_slot < st.player_board.size():
+			var caster: CardInstance = st.player_board[selected_spell_caster_slot]
+			if caster != null and caster.bound_spell != null:
+				var tt: SpellDefinition.TargetType = caster.bound_spell.target_type
+				if tt == SpellDefinition.TargetType.ENEMY_HERO or tt == SpellDefinition.TargetType.ENEMY_UNIT:
+					is_targetable = sys._is_valid_spell_target(true, caster.bound_spell, -1)
 	enemy_hero_btn.add_theme_stylebox_override("normal", _enemy_hero_style_target if is_targetable else _enemy_hero_style_normal)
 
 
@@ -623,6 +660,8 @@ func refresh_all() -> void:
 	top_hud_label.text = tr("UI_BATTLE_HUD") % [
 		st.turn_number, st.player_hp, st.player_mana, st.player_max_mana, st.player_deck.size()
 	]
+	if end_btn != null:
+		end_btn.disabled = st.game_over or not st.is_player_turn
 	enemy_hero_btn.text = str(st.enemy_hp)
 	enemy_hero_btn.tooltip_text = tr("UI_BATTLE_TARGET_BOSS") % st.enemy_hp
 	_refresh_enemy_hero_style(st)
@@ -635,6 +674,9 @@ func refresh_all() -> void:
 	for i in range(player_slots.size()):
 		player_slots[i].set_unit(st.player_board[i], st.player_mana)
 		enemy_slots[i].set_unit(st.enemy_board[i], st.enemy_mana)
+
+	_refresh_drop_target_highlights(st)
+
 	if selected_player_slot >= 0 and selected_player_slot < player_slots.size():
 		player_slots[selected_player_slot].set_highlighted(true)
 	if selected_spell_caster_slot >= 0 and selected_spell_caster_slot < player_slots.size():
@@ -669,6 +711,45 @@ func refresh_all() -> void:
 		hint_label.text = tr("UI_HINT_IDLE")
 
 
+func _refresh_drop_target_highlights(st: BattleState) -> void:
+	if st.game_over or not st.is_player_turn:
+		return
+
+	if selected_hand_index != -1 and selected_hand_index < st.player_hand.size():
+		var hand_card: CardInstance = st.player_hand[selected_hand_index]
+		if hand_card == null or hand_card.current_mana_cost > st.player_mana:
+			return
+		var can_fuse: bool = hand_card.has_magnetic()
+		for p_slot in player_slots:
+			if p_slot.unit == null or (can_fuse and not p_slot.unit.is_dormant()):
+				p_slot.set_valid_drop_target(true)
+		return
+
+	if selected_spell_caster_slot != -1:
+		for p_slot in player_slots:
+			if can_spell_drop_on_slot(selected_spell_caster_slot, p_slot):
+				p_slot.set_valid_drop_target(true)
+		for e_slot in enemy_slots:
+			if can_spell_drop_on_slot(selected_spell_caster_slot, e_slot):
+				e_slot.set_valid_drop_target(true)
+		return
+
+	if selected_player_slot != -1 and selected_player_slot < st.player_board.size():
+		var atk: CardInstance = st.player_board[selected_player_slot]
+		if atk == null or atk.actions_left <= 0 or atk.is_stunned or atk.is_dormant() or atk.current_attack <= 0:
+			return
+		var opp_has_taunt: bool = false
+		for eu in st.enemy_board:
+			if eu != null and eu.has_taunt():
+				opp_has_taunt = true
+				break
+		for e_slot in enemy_slots:
+			if e_slot.unit == null or e_slot.unit.is_dormant() or e_slot.unit.has_stealth:
+				continue
+			if not opp_has_taunt or e_slot.unit.has_taunt():
+				e_slot.set_valid_drop_target(true)
+
+
 func _refresh_altar_square(st: BattleState) -> void:
 	if altar_square == null:
 		return
@@ -680,6 +761,7 @@ func _refresh_altar_square(st: BattleState) -> void:
 	altar_square.visible = true
 	var is_active_visual: bool = st.has_player_active_env()
 	var is_ready: bool = prep.is_ready_to_activate()
+	var can_activate_now: bool = is_ready and not st.game_over and st.is_player_turn
 	var tex: Texture2D = _resolve_env_texture(prep.id, is_active_visual)
 
 	if tex != null:
@@ -723,13 +805,34 @@ func _refresh_altar_square(st: BattleState) -> void:
 		_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
 		_altar_style.set_border_width_all(3)
 
+	if st.game_over or not st.is_player_turn:
+		altar_square.modulate = Color(0.62, 0.62, 0.68, 0.90)
+	elif is_ready or is_active_visual:
+		altar_square.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	else:
+		altar_square.modulate = Color(0.84, 0.84, 0.90, 0.95)
+	altar_square.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_activate_now else Control.CURSOR_ARROW
+
 	var tip_lines: Array[String] = [
 		tr("UI_ALTAR_CARD") % env_name,
-		tr("UI_ALTAR_CHARGE_DMG") % [prep.current_progress, prep.target_count]
+		_format_altar_charge_tip(prep)
 	]
 	if not st.can_accumulate_env_progress() and not is_ready:
 		tip_lines.append(tr("UI_ALTAR_WAITING"))
 	altar_square.tooltip_text = "\n".join(tip_lines)
+
+
+func _format_altar_charge_tip(prep: ZoneEffect) -> String:
+	var base_line: String = tr("UI_ALTAR_CHARGE") % [prep.current_progress, prep.target_count]
+	match prep.condition_type:
+		ZoneEffect.ConditionType.ENEMY_KILLS:
+			return "%s (%s)" % [base_line, tr_n("PLURAL_KILLS", "PLURAL_KILLS", prep.target_count) % prep.target_count]
+		ZoneEffect.ConditionType.TURNS_PASSED:
+			return "%s (%s)" % [base_line, tr_n("PLURAL_TURNS", "PLURAL_TURNS", prep.target_count) % prep.target_count]
+		ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS:
+			return "%s (%s)" % [base_line, tr_n("PLURAL_DAMAGE", "PLURAL_DAMAGE", prep.target_count) % prep.target_count]
+		_:
+			return base_line
 
 
 func _update_env_indicator(env: ZoneEffect, style: StyleBoxFlat, lbl: Label, panel: PanelContainer) -> void:
@@ -870,12 +973,6 @@ func _run_player_action(action_fn: Callable) -> void:
 func _on_player_action_done() -> void:
 	BossMoodEvaluator.evaluate(sys.state)
 	refresh_all()
-	if not sys.state.game_over:
-		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
-		if sys.state.enemy_hp <= low_hp_threshold:
-			EventBus.battle_event_triggered.emit("boss_low_hp")
-		if sys.state.has_player_active_env():
-			EventBus.battle_event_triggered.emit("player_env_activated")
 
 
 func _on_hand_card_clicked(widget: CardWidget) -> void:
@@ -948,19 +1045,19 @@ func _on_slot_spell_clicked(slot: BoardSlot) -> void:
 	refresh_all()
 
 
-func _can_spell_target_slot(slot: BoardSlot) -> bool:
-	var caster: CardInstance = sys.state.player_board[selected_spell_caster_slot]
+func can_spell_drop_on_slot(caster_slot: int, target_slot: BoardSlot) -> bool:
+	if sys == null or sys.state == null or target_slot == null or target_slot.unit == null:
+		return false
+	if caster_slot < 0 or caster_slot >= sys.state.player_board.size():
+		return false
+	var caster: CardInstance = sys.state.player_board[caster_slot]
 	if caster == null or caster.bound_spell == null:
 		return false
-	match caster.bound_spell.target_type:
-		SpellDefinition.TargetType.ENEMY_UNIT:
-			return not slot.is_player_side
-		SpellDefinition.TargetType.ALLY_UNIT:
-			return slot.is_player_side
-		SpellDefinition.TargetType.ANY_UNIT:
-			return true
-		_:
-			return false
+	return sys._is_valid_spell_target(true, caster.bound_spell, target_slot.unit.instance_id)
+
+
+func _can_spell_target_slot(slot: BoardSlot) -> bool:
+	return can_spell_drop_on_slot(selected_spell_caster_slot, slot)
 
 
 func _on_slot_clicked(slot: BoardSlot) -> void:
@@ -974,8 +1071,7 @@ func _on_slot_clicked(slot: BoardSlot) -> void:
 				can_play_here = true
 			elif selected_hand_index < sys.state.player_hand.size():
 				var hand_card: CardInstance = sys.state.player_hand[selected_hand_index]
-				var tags: Array[String] = TraitRegistry.collect_unit_tags(hand_card)
-				can_play_here = TraitRegistry.has_family(tags, "magnetic") or TraitRegistry.has_family(tags, "gluttony_absorb")
+				can_play_here = hand_card != null and hand_card.has_magnetic() and not slot.unit.is_dormant()
 		if can_play_here:
 			var hand_idx: int = selected_hand_index
 			await _run_player_action(func() -> bool:
@@ -1016,12 +1112,15 @@ func _on_enemy_hero_clicked() -> void:
 	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
 	if selected_spell_caster_slot != -1:
-		var caster: CardInstance = sys.state.player_board[selected_spell_caster_slot]
-		if caster != null and caster.bound_spell != null and caster.bound_spell.target_type == SpellDefinition.TargetType.ENEMY_HERO:
-			var caster_idx: int = selected_spell_caster_slot
-			await _run_player_action(func() -> bool:
-				return sys.cast_unit_spell(true, caster_idx, -1)
-			)
+		if selected_spell_caster_slot < sys.state.player_board.size():
+			var caster: CardInstance = sys.state.player_board[selected_spell_caster_slot]
+			if caster != null and caster.bound_spell != null:
+				var tt: SpellDefinition.TargetType = caster.bound_spell.target_type
+				if (tt == SpellDefinition.TargetType.ENEMY_HERO or tt == SpellDefinition.TargetType.ENEMY_UNIT) and sys._is_valid_spell_target(true, caster.bound_spell, -1):
+					var caster_idx: int = selected_spell_caster_slot
+					await _run_player_action(func() -> bool:
+						return sys.cast_unit_spell(true, caster_idx, -1)
+					)
 		return
 	if selected_player_slot != -1:
 		var atk_idx: int = selected_player_slot
@@ -1051,7 +1150,7 @@ func _on_unit_attack_dropped(attacker_slot: int, target_slot: BoardSlot) -> void
 func _on_unit_spell_dropped(caster_slot: int, target_slot: BoardSlot) -> void:
 	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
-	if target_slot != null and target_slot.unit != null:
+	if target_slot != null and can_spell_drop_on_slot(caster_slot, target_slot):
 		var target_uid: int = target_slot.unit.instance_id
 		await _run_player_action(func() -> bool:
 			return sys.cast_unit_spell(true, caster_slot, target_uid)
@@ -1059,7 +1158,7 @@ func _on_unit_spell_dropped(caster_slot: int, target_slot: BoardSlot) -> void:
 
 
 func _on_activate_altar_pressed() -> void:
-	if _is_interaction_blocked():
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
 		return
 	await _run_player_action(func() -> bool:
 		return sys.activate_prepared_environment(true)

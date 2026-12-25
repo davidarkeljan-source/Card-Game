@@ -54,7 +54,24 @@ func set_locale(new_locale: String) -> void:
 		locale = new_locale
 		TranslationServer.set_locale(locale)
 		save_game()
-
+		
+func ensure_creature_entry(creature_id: String) -> Dictionary:
+	if not owned_creatures.has(creature_id):
+		GameData.ensure_loaded()
+		var def: CardDefinition = GameData.get_creature(creature_id)
+		var def_spell: String = def.default_spell_id if def != null else ""
+		var unlocked_sp: Array[String] = []
+		if def_spell != "":
+			unlocked_sp.append(def_spell)
+		var is_starter: bool = get_starter_creature_ids().has(creature_id)
+		owned_creatures[creature_id] = {
+			"unlocked": is_starter,
+			"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0,
+			"equipped_spell_id": def_spell,
+			"unlocked_spells": unlocked_sp,
+			"spell_level": 1
+		}
+	return owned_creatures[creature_id] as Dictionary
 
 func get_starter_creature_ids() -> Array[String]:
 	GameData.ensure_loaded()

@@ -45,7 +45,7 @@ const TRAITS: Dictionary = {
 	"death_buff": {
 		"short_key": "TAG_SHORT_DEATH_BUFF",
 		"card_key": "TAG_CARD_DEATH_BUFF",
-		"name_key": "TAG_DEATHRATTLE_DRAW",
+		"name_key": "TAG_NAME_DEATH_BUFF",
 		"desc_key": "TAG_DESC_DEATH_BUFF",
 		"param": 1,
 		"is_bonus": false
@@ -141,7 +141,7 @@ const TRAITS: Dictionary = {
 	"phoenix_rebirth": {
 		"short_key": "TAG_SHORT_PHOENIX",
 		"card_key": "TAG_CARD_PHOENIX",
-		"name_key": "TAG_REBORN",
+		"name_key": "TAG_NAME_PHOENIX_REBIRTH",
 		"desc_key": "TAG_DESC_PHOENIX",
 		"param": 0,
 		"is_bonus": false
@@ -165,7 +165,7 @@ const TRAITS: Dictionary = {
 	"adj_buff": {
 		"short_key": "TAG_SHORT_ADJ_BUFF",
 		"card_key": "TAG_CARD_ADJ_BUFF",
-		"name_key": "TAG_CLEAVE",
+		"name_key": "TAG_NAME_ADJ_BUFF",
 		"desc_key": "TAG_DESC_ADJ_BUFF",
 		"param": 1,
 		"is_bonus": false
@@ -173,7 +173,7 @@ const TRAITS: Dictionary = {
 	"enrage": {
 		"short_key": "TAG_SHORT_ENRAGE",
 		"card_key": "TAG_CARD_ENRAGE",
-		"name_key": "TAG_FRENZY",
+		"name_key": "TAG_NAME_ENRAGE",
 		"desc_key": "TAG_DESC_ENRAGE",
 		"param": 1,
 		"is_bonus": false
@@ -245,7 +245,7 @@ const TRAITS: Dictionary = {
 	"unlock_mana": {
 		"short_key": "TAG_SHORT_UNLOCK_MANA",
 		"card_key": "TAG_CARD_UNLOCK_MANA",
-		"name_key": "TAG_OVERLOAD",
+		"name_key": "TAG_NAME_UNLOCK_MANA",
 		"desc_key": "TAG_DESC_UNLOCK_MANA",
 		"param": 0,
 		"is_bonus": false
@@ -253,7 +253,7 @@ const TRAITS: Dictionary = {
 	"invest": {
 		"short_key": "TAG_SHORT_INVEST",
 		"card_key": "TAG_CARD_INVEST",
-		"name_key": "TAG_MANATHIRST",
+		"name_key": "TAG_NAME_INVEST",
 		"desc_key": "TAG_DESC_INVEST",
 		"param": 1,
 		"is_bonus": false
@@ -261,7 +261,7 @@ const TRAITS: Dictionary = {
 	"future_mana": {
 		"short_key": "TAG_SHORT_INVEST",
 		"card_key": "TAG_CARD_INVEST",
-		"name_key": "TAG_MANATHIRST",
+		"name_key": "TAG_NAME_INVEST",
 		"desc_key": "TAG_DESC_INVEST",
 		"param": 1,
 		"is_bonus": false
@@ -309,7 +309,7 @@ const TRAITS: Dictionary = {
 	"stat_swap": {
 		"short_key": "TAG_SHORT_STAT_SWAP",
 		"card_key": "TAG_CARD_STAT_SWAP",
-		"name_key": "TAG_MAGNETIC",
+		"name_key": "TAG_NAME_STAT_SWAP",
 		"desc_key": "TAG_DESC_STAT_SWAP",
 		"param": 0,
 		"is_bonus": false
@@ -317,7 +317,7 @@ const TRAITS: Dictionary = {
 	"sacrifice": {
 		"short_key": "TAG_SHORT_SACRIFICE",
 		"card_key": "TAG_CARD_SACRIFICE",
-		"name_key": "TAG_INFUSE",
+		"name_key": "TAG_NAME_SACRIFICE",
 		"desc_key": "TAG_DESC_SACRIFICE",
 		"param": 0,
 		"is_bonus": false
@@ -325,7 +325,7 @@ const TRAITS: Dictionary = {
 	"devour": {
 		"short_key": "TAG_SHORT_DEVOUR",
 		"card_key": "TAG_CARD_DEVOUR",
-		"name_key": "TAG_INFUSE",
+		"name_key": "TAG_NAME_DEVOUR",
 		"desc_key": "TAG_DESC_DEVOUR",
 		"param": 0,
 		"is_bonus": false
@@ -333,7 +333,7 @@ const TRAITS: Dictionary = {
 	"lucifer_pride": {
 		"short_key": "TAG_SHORT_LUCIFER",
 		"card_key": "TAG_CARD_LUCIFER",
-		"name_key": "TAG_CORRUPT",
+		"name_key": "TAG_NAME_LUCIFER_PRIDE",
 		"desc_key": "TAG_DESC_LUCIFER",
 		"param": 0,
 		"is_bonus": false
@@ -341,7 +341,7 @@ const TRAITS: Dictionary = {
 	"fire_mage_charge": {
 		"short_key": "TAG_SHORT_FIRE_MAGE",
 		"card_key": "TAG_CARD_FIRE_MAGE",
-		"name_key": "TAG_SPELL_RUSH",
+		"name_key": "TAG_NAME_FIRE_MAGE_CHARGE",
 		"desc_key": "TAG_DESC_FIRE_MAGE",
 		"param": 0,
 		"is_bonus": false
@@ -349,7 +349,7 @@ const TRAITS: Dictionary = {
 	"abyssal_curse": {
 		"short_key": "TAG_SHORT_CURSE",
 		"card_key": "TAG_CARD_CURSE",
-		"name_key": "TAG_CORRUPT",
+		"name_key": "TAG_NAME_ABYSSAL_CURSE",
 		"desc_key": "TAG_DESC_CURSE",
 		"param": 2,
 		"is_bonus": false
@@ -357,7 +357,7 @@ const TRAITS: Dictionary = {
 	"cast_when_drawn": {
 		"short_key": "TAG_SHORT_TRAP",
 		"card_key": "TAG_CARD_TRAP",
-		"name_key": "TAG_DEATHRATTLE_DRAW",
+		"name_key": "TAG_NAME_CAST_WHEN_DRAWN",
 		"desc_key": "TAG_DESC_TRAP",
 		"param": 0,
 		"is_bonus": false

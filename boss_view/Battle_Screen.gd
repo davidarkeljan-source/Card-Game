@@ -1,6 +1,8 @@
 class_name BattleScreen
 extends Control
 
+signal _camera_transition_finished
+
 const PAN_DURATION: float = 0.42
 
 @onready var board_view: BoardView = $BoardView
@@ -17,6 +19,7 @@ var pending_timelines: Array[String] = []
 var is_timeline_playing: bool = false
 var is_boss_view_active: bool = false
 var _camera_tween: Tween = null
+var _camera_gen: int = 0
 var _is_exiting: bool = false
 
 
@@ -42,11 +45,37 @@ func _exit_tree() -> void:
 	disable_subviewport_input()
 
 
-func disable_subviewport_input() -> void:
-	_is_exiting = true
+func _cancel_camera_tween() -> void:
+	_camera_gen += 1
+	var had_tween: bool = _camera_tween != null
 	if _camera_tween != null and _camera_tween.is_valid():
 		_camera_tween.kill()
-		_camera_tween = null
+	_camera_tween = null
+	if had_tween:
+		_camera_transition_finished.emit()
+
+
+func _on_camera_tween_done(my_gen: int, show_boss: bool) -> void:
+	if my_gen != _camera_gen:
+		return
+	_camera_tween = null
+	if not _is_exiting and is_inside_tree():
+		if show_boss:
+			if is_boss_view_active:
+				boss_view.set_hud_visible(true)
+		else:
+			if not is_boss_view_active:
+				boss_view.visible = false
+				if board_vp_container != null:
+					board_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
+				if board_vp != null:
+					board_vp.gui_disable_input = false
+	_camera_transition_finished.emit()
+
+
+func disable_subviewport_input() -> void:
+	_is_exiting = true
+	_cancel_camera_tween()
 	if board_vp_container != null and is_instance_valid(board_vp_container):
 		board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		board_vp_container.set_process_input(false)
@@ -93,8 +122,7 @@ func _wrap_board_in_subviewport() -> void:
 func _apply_camera_layout(show_boss: bool) -> void:
 	if _is_exiting:
 		return
-	if _camera_tween != null and _camera_tween.is_valid():
-		_camera_tween.kill()
+	_cancel_camera_tween()
 
 	var w: float = size.x if size.x > 0.0 else 1920.0
 	var h: float = size.y if size.y > 0.0 else 1080.0
@@ -126,14 +154,23 @@ func _apply_camera_layout(show_boss: bool) -> void:
 func _pan_camera_to_boss(show_boss: bool) -> void:
 	if _is_exiting or not is_inside_tree():
 		return
-	if is_boss_view_active == show_boss and boss_view.visible == show_boss:
-		boss_view.set_hud_visible(show_boss)
-		if board_vp_container != null:
-			board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
-		if board_vp != null:
-			board_vp.gui_disable_input = show_boss
-		return
+	if is_boss_view_active == show_boss:
+		if _camera_tween != null and _camera_tween.is_valid():
+			var wait_gen: int = _camera_gen
+			await _camera_transition_finished
+			if wait_gen != _camera_gen or _is_exiting or not is_inside_tree():
+				return
+			return
+		if boss_view.visible == show_boss:
+			boss_view.set_hud_visible(show_boss)
+			if board_vp_container != null:
+				board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
+			if board_vp != null:
+				board_vp.gui_disable_input = show_boss
+			return
 
+	_cancel_camera_tween()
+	var my_gen: int = _camera_gen
 	is_boss_view_active = show_boss
 	var w: float = size.x if size.x > 0.0 else 1920.0
 	var h: float = size.y if size.y > 0.0 else 1080.0
@@ -143,9 +180,6 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 	boss_view.position = Vector2.ZERO
 	boss_view.size = Vector2(w, h)
 	boss_view.update_scene_layout()
-
-	if _camera_tween != null and _camera_tween.is_valid():
-		_camera_tween.kill()
 
 	if show_boss:
 		if board_vp_container != null:
@@ -164,32 +198,22 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		_camera_tween.tween_property(boss_view, "modulate:a", 1.0, PAN_DURATION)
 		_camera_tween.tween_property(boss_view, "table_morph", 1.0, PAN_DURATION)
-		await _camera_tween.finished
-		if _is_exiting or not is_inside_tree():
-			return
-		if is_boss_view_active:
-			boss_view.set_hud_visible(true)
 	else:
 		boss_view.set_hud_visible(false)
 		_camera_tween = create_tween().set_parallel(true)
 		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		_camera_tween.tween_property(boss_view, "modulate:a", 0.0, PAN_DURATION)
 		_camera_tween.tween_property(boss_view, "table_morph", 0.0, PAN_DURATION)
-		await _camera_tween.finished
-		if _is_exiting or not is_inside_tree():
-			return
-		if not is_boss_view_active:
-			boss_view.visible = false
-			if board_vp_container != null:
-				board_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
-			if board_vp != null:
-				board_vp.gui_disable_input = false
+
+	_camera_tween.finished.connect(_on_camera_tween_done.bind(my_gen, show_boss), CONNECT_ONE_SHOT)
+	await _camera_transition_finished
+	if my_gen != _camera_gen or _is_exiting or not is_inside_tree():
+		return
 
 
 func _start_campaign_battle() -> void:
 	GameData.ensure_loaded()
 	current_boss = GameDirector.get_current_boss()
-	boss_view.set_boss(current_boss)
 
 	var config := BattleConfig.new()
 	var player_deck: Array[CardDefinition] = SaveManager.build_player_deck()
@@ -213,6 +237,9 @@ func _start_campaign_battle() -> void:
 			boss_start_env.remaining_turns = boss_start_env.duration_turns
 			state.player_half_env = boss_start_env.clone_runtime()
 			state.enemy_half_env = boss_start_env.clone_runtime()
+
+	boss_view.current_state = state
+	boss_view.set_boss(current_boss)
 
 	sys = ActionSystem.new(state, GameData.spells)
 	for i in range(config.start_hand_size - 1):

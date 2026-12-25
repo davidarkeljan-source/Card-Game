@@ -18,7 +18,7 @@ extends Resource
 @export var boss_position: Vector2 = Vector2.ZERO
 @export var boss_scale: Vector2 = Vector2.ONE
 @export var boss_base_body: Texture2D = null
-@export var emotion_textures: Dictionary = {}
+@export var emotion_textures: Dictionary[String, Texture2D] = {}
 @export var emotion_is_overlay: bool = true
 
 @export_group("Lighting & Atmosphere")

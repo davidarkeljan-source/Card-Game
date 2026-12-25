@@ -46,8 +46,13 @@ var current_mood_id: String = "CALM"
 var is_dialogue_active: bool = false
 var table_morph: float = 1.0:
 	set(value):
-		table_morph = clampf(value, 0.0, 1.0)
-		sync_table_projection()
+		var clamped: float = clampf(value, 0.0, 1.0)
+		if is_equal_approx(table_morph, clamped):
+			return
+		table_morph = clamped
+		_projection_dirty = true
+		if is_node_ready() and visible:
+			sync_table_projection()
 
 var _board_view_ref: BoardView = null
 var _board_texture_ref: Texture2D = null
@@ -100,6 +105,9 @@ var _inv_r2: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _crop_rect: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
 var _last_quad_points: Array[Vector2] = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
 var _float_time: float = 0.0
+var _blend_material_cache: Dictionary = {}
+var _projection_dirty: bool = true
+var _last_capture_rect: Rect2 = Rect2()
 var _debug_last_rects: Dictionary = {}
 var _debug_last_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 
@@ -108,9 +116,6 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_build_scene_layers()
-	if _scene_stage != null and _table_perspective_rect != null and _lighting_layer != null and _events_layer != null:
-		_scene_stage.move_child(_lighting_layer, _table_perspective_rect.get_index())
-		_scene_stage.move_child(_events_layer, _table_perspective_rect.get_index())
 	update_scene_layout()
 	if not EventBus.boss_mood_changed.is_connected(_on_mood_changed):
 		EventBus.boss_mood_changed.connect(_on_mood_changed)
@@ -126,6 +131,7 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
 		update_scene_layout()
+		_projection_dirty = true
 		sync_table_projection()
 
 
@@ -135,6 +141,7 @@ func set_board_source(p_board_view: BoardView, p_texture: Texture2D) -> void:
 	if _table_perspective_rect != null:
 		_table_perspective_rect.texture = p_texture
 		_table_perspective_rect.visible = p_texture != null
+	_projection_dirty = true
 	sync_table_projection()
 
 
@@ -176,6 +183,7 @@ func sync_table_projection() -> void:
 
 	if _board_view_ref != null and _board_view_ref.size.x > 1.0 and _board_view_ref.size.y > 1.0:
 		var cap: Rect2 = _board_view_ref.get_table_capture_rect()
+		_last_capture_rect = cap
 		var bv_sz: Vector2 = _board_view_ref.size
 		var x0: float = clampf(cap.position.x / bv_sz.x, 0.0, 1.0)
 		var y0: float = clampf(cap.position.y / bv_sz.y, 0.0, 1.0)
@@ -183,10 +191,14 @@ func sync_table_projection() -> void:
 		var y1: float = clampf(cap.end.y / bv_sz.y, y0 + 0.01, 1.0)
 		_crop_rect = Rect2(x0, y0, x1 - x0, y1 - y0)
 	else:
+		_last_capture_rect = Rect2()
 		_crop_rect = Rect2(0.0, 0.0, 1.0, 1.0)
 
 	_table_shader_mat.set_shader_parameter("crop_rect", Vector4(_crop_rect.position.x, _crop_rect.position.y, _crop_rect.size.x, _crop_rect.size.y))
 	_table_shader_mat.set_shader_parameter("table_tint", _table_current_tint)
+	_projection_dirty = false
+	if debug_show_hit_rects and _debug_hit_rect_layer != null:
+		_debug_hit_rect_layer.queue_redraw()
 
 
 func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) -> void:
@@ -241,31 +253,7 @@ func _build_scene_layers() -> void:
 	_boss_emotion_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_boss_rig.add_child(_boss_emotion_rect)
 
-	# 3. Живая перспективная проекция BoardView (стол + ХП босса + индикаторы окружения + все 14 слотов)
-	_table_perspective_rect = TextureRect.new()
-	_table_perspective_rect.name = "TablePerspectiveView"
-	_table_perspective_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_table_perspective_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_table_perspective_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_table_perspective_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	if ResourceLoader.exists(TABLE_SHADER_PATH):
-		var sh: Shader = load(TABLE_SHADER_PATH) as Shader
-		if sh != null:
-			_table_shader_mat = ShaderMaterial.new()
-			_table_shader_mat.shader = sh
-			_table_perspective_rect.material = _table_shader_mat
-	_table_perspective_rect.texture = _board_texture_ref
-	_table_perspective_rect.visible = _board_texture_ref != null
-	_table_perspective_rect.gui_input.connect(_on_table_gui_input)
-	_scene_stage.add_child(_table_perspective_rect)
-
-	# 4. Интерактивные и анимированные пропы (поверх стола, чтобы свеча не обрезалась и кликалась первой)
-	_props_layer = Control.new()
-	_props_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_props_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scene_stage.add_child(_props_layer)
-
-	# 5. Освещение комнаты и объектов (поверх стола и карт)
+	# 3. Освещение комнаты и объектов (позади проекции стола; сам стол получает оттенок через uniform table_tint)
 	_lighting_layer = Control.new()
 	_lighting_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lighting_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -284,11 +272,35 @@ func _build_scene_layers() -> void:
 	_ambient_light_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_lighting_layer.add_child(_ambient_light_rect)
 
-	# 6. Периодические события (молния)
+	# 4. Периодические события (вспышка молнии позади стола; стол подсвечивается через table_flash_tint)
 	_events_layer = Control.new()
 	_events_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_events_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_stage.add_child(_events_layer)
+
+	# 5. Живая перспективная проекция BoardView (стол + ХП босса + индикаторы окружения + все 14 слотов)
+	_table_perspective_rect = TextureRect.new()
+	_table_perspective_rect.name = "TablePerspectiveView"
+	_table_perspective_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_table_perspective_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_table_perspective_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_table_perspective_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	if ResourceLoader.exists(TABLE_SHADER_PATH):
+		var sh: Shader = load(TABLE_SHADER_PATH) as Shader
+		if sh != null:
+			_table_shader_mat = ShaderMaterial.new()
+			_table_shader_mat.shader = sh
+			_table_perspective_rect.material = _table_shader_mat
+	_table_perspective_rect.texture = _board_texture_ref
+	_table_perspective_rect.visible = _board_texture_ref != null
+	_table_perspective_rect.gui_input.connect(_on_table_gui_input)
+	_scene_stage.add_child(_table_perspective_rect)
+
+	# 6. Интерактивные и анимированные пропы (поверх стола, чтобы свеча не обрезалась и кликалась первой)
+	_props_layer = Control.new()
+	_props_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_props_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene_stage.add_child(_props_layer)
 
 	# 7. Парящий веер карт в «руке» босса (старые дубли _enemy_board_row и _hp_badge удалены)
 	_board_overlay = Control.new()
@@ -480,6 +492,7 @@ func _apply_scene_config() -> void:
 		if _ambient_player.playing:
 			_ambient_player.stop()
 		update_scene_layout()
+		_projection_dirty = true
 		sync_table_projection()
 		_refresh_debug_hit_rects()
 		return
@@ -499,9 +512,7 @@ func _apply_scene_config() -> void:
 	_ambient_light_rect.texture = current_config.ambient_light_texture
 	_ambient_light_rect.visible = current_config.ambient_light_texture != null
 	if current_config.ambient_light_texture != null:
-		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = current_config.ambient_light_blend_mode
-		_ambient_light_rect.material = mat
+		_ambient_light_rect.material = _get_cached_blend_material(current_config.ambient_light_blend_mode)
 		_ambient_light_rect.modulate = Color(1.0, 1.0, 1.0, current_config.ambient_light_alpha)
 
 	_hand_fan_root.position = current_config.hand_anchor
@@ -525,22 +536,45 @@ func _apply_scene_config() -> void:
 		_build_periodic_event(ev)
 
 	update_scene_layout()
+	_projection_dirty = true
 	sync_table_projection()
 	_refresh_debug_hit_rects()
 
 
 func _clear_dynamic_nodes() -> void:
+	if _darkness_tween != null and _darkness_tween.is_valid():
+		_darkness_tween.kill()
+		_darkness_tween = null
+	if _table_tween != null and _table_tween.is_valid():
+		_table_tween.kill()
+		_table_tween = null
+	for key in _prop_runtime.keys():
+		var pdata: Dictionary = _prop_runtime[key]
+		var ptw: Tween = pdata.get("light_tween", null) as Tween
+		if ptw != null and ptw.is_valid():
+			ptw.kill()
+		var l: Node = pdata.get("light", null) as Node
+		if l != null:
+			l.queue_free()
+	for ev_key in _event_runtime.keys():
+		var edata: Dictionary = _event_runtime[ev_key]
+		var ftw: Tween = edata.get("flash_tween", null) as Tween
+		if ftw != null and ftw.is_valid():
+			ftw.kill()
+		var tftw: Tween = edata.get("table_flash_tween", null) as Tween
+		if tftw != null and tftw.is_valid():
+			tftw.kill()
+		var stimer: Timer = edata.get("sfx_timer", null) as Timer
+		if stimer != null and is_instance_valid(stimer):
+			stimer.stop()
 	for c in _props_layer.get_children():
 		c.queue_free()
 	for c in _events_layer.get_children():
 		c.queue_free()
-	for key in _prop_runtime.keys():
-		var data: Dictionary = _prop_runtime[key]
-		var l: Node = data.get("light", null) as Node
-		if l != null:
-			l.queue_free()
 	_prop_runtime.clear()
 	_event_runtime.clear()
+	_table_flash_alpha = 0.0
+	_update_table_tint()
 	_refresh_debug_hit_rects()
 
 
@@ -659,9 +693,7 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 	if st.lighting_texture != null:
 		light_rect.texture = st.lighting_texture
 		light_rect.visible = true
-		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = st.lighting_blend_mode
-		light_rect.material = mat
+		light_rect.material = _get_cached_blend_material(st.lighting_blend_mode)
 		var target_a: float = st.lighting_modulate.a
 		data["base_light_alpha"] = target_a
 		light_rect.modulate = Color(st.lighting_modulate.r, st.lighting_modulate.g, st.lighting_modulate.b, target_a if instant else light_rect.modulate.a)
@@ -715,15 +747,23 @@ func _build_periodic_event(ev: PeriodicEventConfig) -> void:
 	light_rect.visible = ev.flash_texture != null
 	light_rect.modulate = Color(ev.flash_modulate.r, ev.flash_modulate.g, ev.flash_modulate.b, 0.0)
 	if ev.flash_texture != null:
-		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = ev.flash_blend_mode
-		light_rect.material = mat
+		light_rect.material = _get_cached_blend_material(ev.flash_blend_mode)
 	_events_layer.add_child(light_rect)
+
+	var sfx_timer := Timer.new()
+	sfx_timer.name = "EventSfxTimer_" + ev.id
+	sfx_timer.one_shot = true
+	sfx_timer.timeout.connect(_on_event_sfx_timeout.bind(ev.id))
+	_events_layer.add_child(sfx_timer)
 
 	_event_runtime[ev.id] = {
 		"config": ev,
 		"light": light_rect,
-		"timer": randf_range(ev.min_interval_sec, maxf(ev.min_interval_sec, ev.max_interval_sec))
+		"timer": randf_range(ev.min_interval_sec, maxf(ev.min_interval_sec, ev.max_interval_sec)),
+		"flash_tween": null,
+		"table_flash_tween": null,
+		"sfx_timer": sfx_timer,
+		"pending_sfx": null
 	}
 
 
@@ -733,32 +773,58 @@ func trigger_periodic_event(event_id: String) -> void:
 	var data: Dictionary = _event_runtime[event_id]
 	var ev: PeriodicEventConfig = data["config"] as PeriodicEventConfig
 	var light_rect: TextureRect = data["light"] as TextureRect
-	if light_rect.texture != null:
+
+	var prev_tw: Tween = data.get("flash_tween", null) as Tween
+	if prev_tw != null and prev_tw.is_valid():
+		prev_tw.kill()
+	data["flash_tween"] = null
+	if light_rect != null and light_rect.texture != null:
 		var peak_a: float = ev.flash_modulate.a
 		var tw := create_tween()
 		tw.tween_property(light_rect, "modulate:a", peak_a, 0.06)
 		tw.tween_property(light_rect, "modulate:a", peak_a * 0.15, 0.07)
 		tw.tween_property(light_rect, "modulate:a", peak_a * 0.85, 0.05)
 		tw.tween_property(light_rect, "modulate:a", 0.0, 0.42)
+		data["flash_tween"] = tw
 
+	var prev_ft: Tween = data.get("table_flash_tween", null) as Tween
+	if prev_ft != null and prev_ft.is_valid():
+		prev_ft.kill()
 	var ft := create_tween()
 	ft.tween_method(func(a: float) -> void:
 		_table_flash_alpha = a
 		_update_table_tint()
-	, 0.0, ev.table_flash_strength, 0.06)
+	, _table_flash_alpha, ev.table_flash_strength, 0.06)
 	ft.tween_method(func(a: float) -> void:
 		_table_flash_alpha = a
 		_update_table_tint()
 	, ev.table_flash_strength, 0.0, 0.45)
+	data["table_flash_tween"] = ft
 
+	var sfx_timer: Timer = data.get("sfx_timer", null) as Timer
+	if sfx_timer != null and is_instance_valid(sfx_timer):
+		sfx_timer.stop()
+	data["pending_sfx"] = null
 	if not ev.sfx_variants.is_empty():
 		var chosen: AudioStream = ev.sfx_variants[randi() % ev.sfx_variants.size()]
 		if chosen != null:
-			if ev.sfx_delay_sec > 0.0:
-				await get_tree().create_timer(ev.sfx_delay_sec).timeout
-			if is_inside_tree():
+			if ev.sfx_delay_sec > 0.0 and sfx_timer != null and is_instance_valid(sfx_timer):
+				data["pending_sfx"] = chosen
+				sfx_timer.start(ev.sfx_delay_sec)
+			elif is_inside_tree():
 				_sfx_player.stream = chosen
 				_sfx_player.play()
+
+
+func _on_event_sfx_timeout(event_id: String) -> void:
+	if not _event_runtime.has(event_id) or not is_inside_tree():
+		return
+	var data: Dictionary = _event_runtime[event_id]
+	var chosen: AudioStream = data.get("pending_sfx", null) as AudioStream
+	data["pending_sfx"] = null
+	if chosen != null:
+		_sfx_player.stream = chosen
+		_sfx_player.play()
 
 
 func _update_table_tint() -> void:
@@ -778,7 +844,11 @@ func _process(delta: float) -> void:
 	_float_time += delta
 
 	if visible:
-		sync_table_projection()
+		if not _projection_dirty and _board_view_ref != null and _board_view_ref.size.x > 1.0 and _board_view_ref.size.y > 1.0:
+			if _board_view_ref.get_table_capture_rect() != _last_capture_rect:
+				_projection_dirty = true
+		if _projection_dirty:
+			sync_table_projection()
 
 	if _debug_hit_rect_layer != null:
 		if _debug_hit_rect_layer.visible != debug_show_hit_rects:
@@ -790,8 +860,6 @@ func _process(delta: float) -> void:
 			var mpos: Vector2 = _debug_hit_rect_layer.get_local_mouse_position()
 			if not mpos.is_equal_approx(_debug_last_mouse_pos):
 				_debug_last_mouse_pos = mpos
-				_debug_hit_rect_layer.queue_redraw()
-			elif visible:
 				_debug_hit_rect_layer.queue_redraw()
 
 	for prop_id in _prop_runtime.keys():
@@ -830,10 +898,11 @@ func _process(delta: float) -> void:
 			else:
 				data["timer"] = rem
 
-	for i in range(_fan_cards.size()):
-		var c: Control = _fan_cards[i]
-		c.offset_transform_enabled = true
-		c.offset_transform_position = Vector2(0.0, sin(_float_time * 2.2 + float(i) * 0.7) * 6.0)
+	if visible:
+		for i in range(_fan_cards.size()):
+			var c: Control = _fan_cards[i]
+			c.offset_transform_enabled = true
+			c.offset_transform_position = Vector2(0.0, sin(_float_time * 2.2 + float(i) * 0.7) * 6.0)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -964,7 +1033,9 @@ func refresh_stats(state: BattleState) -> void:
 			stats_label.text = "%d/%d | %d" % [state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
 
 	_rebuild_enemy_hand_fan(state.enemy_hand.size())
-	sync_table_projection()
+	_projection_dirty = true
+	if visible:
+		sync_table_projection()
 
 
 func _rebuild_enemy_hand_fan(card_count: int) -> void:
@@ -1030,6 +1101,20 @@ func _hide_dialogic_portraits() -> void:
 		var p: Object = Dialogic.get("Portraits")
 		if p != null and p.has_method("leave_all_characters"):
 			p.call("leave_all_characters", "")
+
+
+func mark_projection_dirty() -> void:
+	_projection_dirty = true
+
+
+func _get_cached_blend_material(blend_mode: CanvasItemMaterial.BlendMode) -> CanvasItemMaterial:
+	var key: int = int(blend_mode)
+	if _blend_material_cache.has(key):
+		return _blend_material_cache[key] as CanvasItemMaterial
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = blend_mode
+	_blend_material_cache[key] = mat
+	return mat
 
 
 func _make_fullscreen_tex_rect(mf: Control.MouseFilter) -> TextureRect:

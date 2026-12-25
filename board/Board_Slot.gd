@@ -10,13 +10,6 @@ signal unit_spell_dropped(caster_slot: int, target_slot: BoardSlot)
 
 const DOUBLE_CLICK_MS: int = 340
 
-const SHORT_TAG_KEYS: Dictionary = {
-	"divine_shield": "TAG_SHORT_SHIELD",
-	"taunt": "TAG_SHORT_TAUNT",
-	"lifesteal": "TAG_SHORT_LIFESTEAL",
-	"deathrattle_draw": "TAG_SHORT_DEATHRATTLE"
-}
-
 const SCHOOL_COLORS: Dictionary = {
 	CardDefinition.School.NONE: Color(0.24, 0.26, 0.30, 1.0),
 	CardDefinition.School.DESTRUCTION: Color(0.50, 0.18, 0.15, 1.0),
@@ -41,6 +34,7 @@ var unit: CardInstance = null
 var last_available_mana: int = 0
 var is_highlighted: bool = false
 var is_valid_drop_target: bool = false
+var spell_drop_validator: Callable = Callable()
 
 var _ui_built: bool = false
 var _last_click_msec: int = 0
@@ -139,7 +133,8 @@ func _ensure_ui() -> void:
 
 	var status_pill := PanelContainer.new()
 	status_pill.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	status_pill.offset_left = -82.0
+	status_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	status_pill.offset_left = -112.0
 	status_pill.offset_top = 4.0
 	status_pill.offset_right = -4.0
 	status_pill.offset_bottom = 24.0
@@ -161,6 +156,7 @@ func _ensure_ui() -> void:
 
 	_badges_panel = PanelContainer.new()
 	_badges_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_badges_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_badges_panel.offset_left = 4.0
 	_badges_panel.offset_right = -4.0
 	_badges_panel.offset_top = -24.0
@@ -172,20 +168,24 @@ func _ensure_ui() -> void:
 	badge_style.set_corner_radius_all(4)
 	badge_style.content_margin_left = 4
 	badge_style.content_margin_right = 4
+	badge_style.content_margin_top = 2
+	badge_style.content_margin_bottom = 2
 	_badges_panel.add_theme_stylebox_override("panel", badge_style)
 	art_layer.add_child(_badges_panel)
 
 	_badges_label = Label.new()
 	_badges_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_badges_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_badges_label.clip_text = true
-	_badges_label.add_theme_font_size_override("font_size", 11)
+	_badges_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_badges_label.clip_text = false
+	_badges_label.add_theme_font_size_override("font_size", 10)
+	_badges_label.add_theme_constant_override("line_spacing", -3)
 	_badges_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56, 1.0))
 	_badges_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badges_panel.add_child(_badges_label)
 
 	var bottom_hbox := HBoxContainer.new()
-	bottom_hbox.custom_minimum_size = Vector2(0.0, 40.0)
+	bottom_hbox.custom_minimum_size = Vector2(0.0, 42.0)
 	bottom_hbox.add_theme_constant_override("separation", 4)
 	bottom_hbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	vbox.add_child(bottom_hbox)
@@ -218,9 +218,10 @@ func _ensure_ui() -> void:
 
 	_spell_btn = Button.new()
 	_spell_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_spell_btn.custom_minimum_size = Vector2(0.0, 38.0)
-	_spell_btn.clip_text = true
-	_spell_btn.add_theme_font_size_override("font_size", 12)
+	_spell_btn.custom_minimum_size = Vector2(0.0, 40.0)
+	_spell_btn.clip_text = false
+	_spell_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_spell_btn.add_theme_font_size_override("font_size", 11)
 	_spell_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	_spell_btn.pressed.connect(func() -> void:
 		spell_button_clicked.emit(self)
@@ -289,6 +290,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	if unit == null or unit.creature_def == null:
 		_header_label.text = tr("UI_SLOT_EMPTY")
 		_header_label.add_theme_font_size_override("font_size", 13)
+		_art_panel.modulate = Color.WHITE
 		_art_placeholder.color = Color(0.16, 0.18, 0.20, 0.50)
 		_art_placeholder.visible = true
 		_art_texture.texture = null
@@ -309,6 +311,7 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 	_header_label.text = unit_name
 	_header_label.add_theme_font_size_override("font_size", 11 if unit_name.length() > 14 else 13)
 	_art_placeholder.color = SCHOOL_ART_TINTS.get(school, SCHOOL_ART_TINTS[CardDefinition.School.NONE])
+	_art_panel.modulate = Color(0.72, 0.76, 0.86, 0.85) if unit.is_dormant() else Color.WHITE
 
 	var tex: Texture2D = CardWidget._resolve_card_texture(unit.creature_def)
 	if tex != null:
@@ -320,11 +323,19 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 		_art_texture.visible = false
 		_art_placeholder.visible = true
 
-	var status_key: String = "UI_STATUS_READY" if (unit.actions_left > 0 and not unit.is_stunned) else "UI_STATUS_WAIT"
-	if unit.is_stunned:
-		status_key = "UI_STATUS_STUNNED"
+	var status_text: String = ""
+	if unit.is_dormant():
+		status_text = tr("UI_STATUS_DORMANT") % unit.dormant_turns_left
+	elif unit.has_stealth:
+		status_text = tr("UI_STATUS_STEALTH")
+	elif unit.is_stunned:
+		status_text = tr("UI_STATUS_STUNNED")
+	elif unit.actions_left > 0:
+		status_text = tr("UI_STATUS_READY")
+	else:
+		status_text = tr("UI_STATUS_WAIT")
 	_status_label.get_parent().visible = true
-	_status_label.text = "%d • %s" % [unit.turns_on_board, tr(status_key)]
+	_status_label.text = "%d • %s" % [unit.turns_on_board, status_text]
 
 	var badges: Array[String] = _collect_short_badges(unit)
 	if not badges.is_empty():
@@ -345,13 +356,17 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 		var pwr: int = unit.get_bound_spell_power()
 		if unit.spell_cooldown_left > 0:
 			var turns_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", unit.spell_cooldown_left) % unit.spell_cooldown_left
-			_spell_btn.text = "%d | %s" % [unit.spell_cooldown_left, sp_name]
+			var cd_text: String = "%d | %s" % [unit.spell_cooldown_left, sp_name]
+			_spell_btn.text = cd_text
+			_spell_btn.add_theme_font_size_override("font_size", 9 if cd_text.length() > 10 else 10)
 			_spell_btn.tooltip_text = tr("UI_SLOT_CD_TIP") % [sp_name, turns_str]
 			_spell_btn.disabled = true
 			_update_cd_wheel(unit.spell_cooldown_left, unit.bound_spell.cooldown_turns)
 			_cd_wheel_wrap.visible = true
 		else:
-			_spell_btn.text = "%d|%d %s" % [unit.bound_spell.mana_cost, pwr, sp_name]
+			var sp_text: String = "%d|%d %s" % [unit.bound_spell.mana_cost, pwr, sp_name]
+			_spell_btn.text = sp_text
+			_spell_btn.add_theme_font_size_override("font_size", 9 if sp_text.length() > 16 else (10 if sp_text.length() > 11 else 11))
 			_spell_btn.tooltip_text = tr("UI_SLOT_SPELL_TIP") % [sp_name, unit.bound_spell.mana_cost, pwr]
 			_spell_btn.disabled = not (is_player_side and unit.can_cast_bound_spell(available_mana))
 			_cd_wheel_wrap.visible = false
@@ -364,16 +379,8 @@ func set_unit(p_unit: CardInstance, available_mana: int = 0) -> void:
 
 
 func _collect_short_badges(inst: CardInstance) -> Array[String]:
-	var result: Array[String] = []
-	if inst.has_divine_shield:
-		result.append(tr("TAG_SHORT_SHIELD"))
-	if inst.has_taunt():
-		result.append(tr("TAG_SHORT_TAUNT"))
-	if inst.has_lifesteal():
-		result.append(tr("TAG_SHORT_LIFESTEAL"))
-	if inst.has_deathrattle():
-		result.append(tr("TAG_SHORT_DEATHRATTLE"))
-	return result
+	var tags: Array[String] = TraitRegistry.collect_unit_tags(inst)
+	return TraitRegistry.format_short_badges(tags, inst)
 
 
 func _update_cd_wheel(cd_left: int, cd_max: int) -> void:
@@ -396,6 +403,11 @@ func set_highlighted(active: bool) -> void:
 	_apply_frame_style()
 
 
+func set_valid_drop_target(active: bool) -> void:
+	is_valid_drop_target = active
+	_apply_frame_style()
+
+
 func _apply_frame_style() -> void:
 	if _panel_style == null:
 		return
@@ -413,6 +425,9 @@ func _apply_frame_style() -> void:
 	elif is_valid_drop_target:
 		_panel_style.border_color = Color(0.32, 0.96, 0.88, 1.0)
 		_panel_style.set_border_width_all(3)
+	elif unit.is_dormant():
+		_panel_style.border_color = Color(0.42, 0.46, 0.56, 0.82)
+		_panel_style.set_border_width_all(2)
 	elif unit.has_divine_shield:
 		_panel_style.border_color = Color(1.0, 0.88, 0.30, 1.0)
 		_panel_style.set_border_width_all(3)
@@ -442,7 +457,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if not is_player_side or unit == null or unit.actions_left <= 0 or unit.is_stunned:
+	if not is_player_side or unit == null or unit.actions_left <= 0 or unit.is_stunned or unit.is_dormant():
 		return null
 	var preview := Label.new()
 	preview.text = tr(unit.creature_def.name_key)
@@ -464,15 +479,18 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 				return false
 			if unit == null:
 				return true
+			if unit.is_dormant():
+				return false
 			var dropped_card: CardInstance = d.get("card", null) as CardInstance
-			if dropped_card != null and dropped_card.creature_def != null:
-				var tags: Array[String] = TraitRegistry.collect_unit_tags(dropped_card)
-				return TraitRegistry.has_family(tags, "magnetic") or TraitRegistry.has_family(tags, "gluttony_absorb")
-			return false
+			return dropped_card != null and dropped_card.has_magnetic()
 		"board_attack":
-			return (not is_player_side) and unit != null
+			if is_player_side or unit == null:
+				return false
+			return not unit.is_dormant() and not unit.has_stealth
 		"board_spell":
-			return unit != null
+			if unit == null or not spell_drop_validator.is_valid():
+				return false
+			return bool(spell_drop_validator.call(int(d.get("caster_slot", -1)), self))
 		_:
 			return false
 
@@ -488,13 +506,3 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 			unit_attack_dropped.emit(int(d.get("attacker_slot", -1)), self)
 		"board_spell":
 			unit_spell_dropped.emit(int(d.get("caster_slot", -1)), self)
-
-
-static func _is_unit_stealthed(inst: CardInstance) -> bool:
-	if inst == null:
-		return false
-	var stealthed_prop: Variant = inst.get("is_stealthed")
-	if stealthed_prop != null and bool(stealthed_prop):
-		return true
-	var tags: Array[String] = TraitRegistry.collect_unit_tags(inst)
-	return TraitRegistry.has_family(tags, "stealth") and inst.turns_on_board == 0

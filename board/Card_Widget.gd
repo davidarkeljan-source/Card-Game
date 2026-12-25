@@ -400,12 +400,12 @@ func _apply_card_frame(tags: Array[String]) -> void:
 		_panel_style.border_color = Color(1.0, 0.78, 0.18, 1.0)
 		_panel_style.set_border_width_all(4)
 		return
-	var corrupt_val: int = _get_int_prop(card, "corrupt_count", 0)
-	var infuse_val: int = _get_int_prop(card, "infuse_progress", 0)
+	var is_corrupted_card: bool = card != null and card.is_corrupted
+	var is_infused_card: bool = card != null and (card.is_infused or card.infuse_progress > 0)
 	if TraitRegistry.has_family(tags, "abyssal_curse"):
 		_panel_style.border_color = Color(0.86, 0.20, 0.44, 1.0)
 		_panel_style.set_border_width_all(4)
-	elif corrupt_val > 0 or infuse_val > 0:
+	elif is_corrupted_card or is_infused_card:
 		_panel_style.border_color = Color(0.22, 0.82, 0.52, 1.0)
 		_panel_style.set_border_width_all(4)
 	else:
