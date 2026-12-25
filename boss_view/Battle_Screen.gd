@@ -45,6 +45,21 @@ func _exit_tree() -> void:
 	disable_subviewport_input()
 
 
+func _sync_board_vp_update_mode() -> void:
+	if board_vp == null or not is_instance_valid(board_vp):
+		return
+	if _is_exiting:
+		board_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	var can_pause_vp: bool = (
+		is_boss_view_active
+		and is_timeline_playing
+		and _camera_tween == null
+		and (visual_queue == null or not visual_queue.is_playing)
+	)
+	board_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if can_pause_vp else SubViewport.UPDATE_ALWAYS
+
+
 func _cancel_camera_tween() -> void:
 	_camera_gen += 1
 	var had_tween: bool = _camera_tween != null
@@ -70,6 +85,7 @@ func _on_camera_tween_done(my_gen: int, show_boss: bool) -> void:
 					board_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
 				if board_vp != null:
 					board_vp.gui_disable_input = false
+		_sync_board_vp_update_mode()
 	_camera_transition_finished.emit()
 
 
@@ -88,6 +104,7 @@ func disable_subviewport_input() -> void:
 		board_vp.set_process_unhandled_key_input(false)
 		if board_vp.is_inside_tree():
 			board_vp.gui_release_focus()
+	_sync_board_vp_update_mode()
 
 
 func _notification(what: int) -> void:
@@ -149,6 +166,7 @@ func _apply_camera_layout(show_boss: bool) -> void:
 		boss_view.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		boss_view.set_hud_visible(false)
 		boss_view.visible = false
+	_sync_board_vp_update_mode()
 
 
 func _pan_camera_to_boss(show_boss: bool) -> void:
@@ -156,10 +174,7 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		return
 	if is_boss_view_active == show_boss:
 		if _camera_tween != null and _camera_tween.is_valid():
-			var wait_gen: int = _camera_gen
 			await _camera_transition_finished
-			if wait_gen != _camera_gen or _is_exiting or not is_inside_tree():
-				return
 			return
 		if boss_view.visible == show_boss:
 			boss_view.set_hud_visible(show_boss)
@@ -167,6 +182,7 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 				board_vp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE if show_boss else Control.MOUSE_FILTER_STOP
 			if board_vp != null:
 				board_vp.gui_disable_input = show_boss
+			_sync_board_vp_update_mode()
 			return
 
 	_cancel_camera_tween()
@@ -205,6 +221,7 @@ func _pan_camera_to_boss(show_boss: bool) -> void:
 		_camera_tween.tween_property(boss_view, "modulate:a", 0.0, PAN_DURATION)
 		_camera_tween.tween_property(boss_view, "table_morph", 0.0, PAN_DURATION)
 
+	_sync_board_vp_update_mode()
 	_camera_tween.finished.connect(_on_camera_tween_done.bind(my_gen, show_boss), CONNECT_ONE_SHOT)
 	await _camera_transition_finished
 	if my_gen != _camera_gen or _is_exiting or not is_inside_tree():
@@ -262,7 +279,14 @@ func _start_campaign_battle() -> void:
 
 
 func _on_player_end_turn() -> void:
-	if _is_exiting or sys.state.game_over or Dialogic.current_timeline != null or visual_queue.is_playing or is_timeline_playing:
+	if (
+		_is_exiting
+		or sys.state.game_over
+		or not sys.state.is_player_turn
+		or Dialogic.current_timeline != null
+		or visual_queue.is_playing
+		or is_timeline_playing
+	):
 		return
 
 	var pre_state: BattleState = sys.state.clone()
@@ -284,6 +308,7 @@ func _on_player_end_turn() -> void:
 func _on_visual_queue_finished() -> void:
 	if _is_exiting or not is_inside_tree() or sys == null or sys.state == null:
 		return
+	_sync_board_vp_update_mode()
 	_check_battle_completion()
 	if not sys.state.game_over:
 		var low_hp_threshold: int = ceili(float(sys.state.enemy_max_hp) * 0.5)
@@ -346,6 +371,7 @@ func _play_next_timeline() -> void:
 		return
 	if pending_timelines.is_empty():
 		is_timeline_playing = false
+		_sync_board_vp_update_mode()
 		boss_view.set_dialogue_mode(false)
 		await _pan_camera_to_boss(false)
 		return
@@ -361,6 +387,7 @@ func _play_next_timeline() -> void:
 	await _pan_camera_to_boss(true)
 	if _is_exiting or not is_inside_tree():
 		return
+	_sync_board_vp_update_mode()
 	Dialogic.start(next_path)
 	if not Dialogic.timeline_ended.is_connected(_on_timeline_finished):
 		Dialogic.timeline_ended.connect(_on_timeline_finished, CONNECT_ONE_SHOT)
@@ -373,5 +400,6 @@ func _on_timeline_finished() -> void:
 		_play_next_timeline()
 	else:
 		is_timeline_playing = false
+		_sync_board_vp_update_mode()
 		boss_view.set_dialogue_mode(false)
 		await _pan_camera_to_boss(false)

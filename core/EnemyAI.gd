@@ -251,11 +251,10 @@ static func _pick_spell_target(sys: ActionSystem, caster: CardInstance, sp: Spel
 
 			if best_enemy != null:
 				return best_enemy.instance_id
-			if sp.target_type == SpellDefinition.TargetType.ENEMY_UNIT and sp.effect_type != SpellDefinition.EffectType.HEAL_LIFESTEAL:
+			if sp.target_type == SpellDefinition.TargetType.ENEMY_UNIT:
 				return -1
 			return -999
 	return -999
-
 
 static func _pick_attack_target(sys: ActionSystem, attacker: CardInstance) -> int:
 	var state: BattleState = sys.state
