@@ -97,6 +97,7 @@ var _inv_r1: Vector3 = Vector3(0.0, 1.0, 0.0)
 var _inv_r2: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _crop_rect: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
 var _last_quad_points: Array[Vector2] = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
+var _debug_quad_override: Array[Vector2] = []
 var _float_time: float = 0.0
 var _blend_material_cache: Dictionary = {}
 var _projection_dirty: bool = true
@@ -156,10 +157,20 @@ func sync_table_projection() -> void:
 	if _table_perspective_rect == null or _table_shader_mat == null:
 		return
 
-	var target_tl: Vector2 = current_config.table_quad_tl if current_config != null else DEFAULT_QUAD_TL
-	var target_tr: Vector2 = current_config.table_quad_tr if current_config != null else DEFAULT_QUAD_TR
-	var target_br: Vector2 = current_config.table_quad_br if current_config != null else DEFAULT_QUAD_BR
-	var target_bl: Vector2 = current_config.table_quad_bl if current_config != null else DEFAULT_QUAD_BL
+	var target_tl: Vector2
+	var target_tr: Vector2
+	var target_br: Vector2
+	var target_bl: Vector2
+	if _debug_quad_override.size() == 4:
+		target_tl = _debug_quad_override[0]
+		target_tr = _debug_quad_override[1]
+		target_br = _debug_quad_override[2]
+		target_bl = _debug_quad_override[3]
+	else:
+		target_tl = current_config.table_quad_tl if current_config != null else DEFAULT_QUAD_TL
+		target_tr = current_config.table_quad_tr if current_config != null else DEFAULT_QUAD_TR
+		target_br = current_config.table_quad_br if current_config != null else DEFAULT_QUAD_BR
+		target_bl = current_config.table_quad_bl if current_config != null else DEFAULT_QUAD_BL
 
 	var p0: Vector2 = OPEN_QUAD_TL.lerp(target_tl, table_morph)
 	var p1: Vector2 = OPEN_QUAD_TR.lerp(target_tr, table_morph)
@@ -218,6 +229,24 @@ func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vect
 	_inv_r0 = Vector3(e - f * h, c * h - b, b * f - c * e)
 	_inv_r1 = Vector3(f * g - d, a - c * g, c * d - a * f)
 	_inv_r2 = Vector3(d * h - e * g, b * g - a * h, a * e - b * d)
+
+
+func _on_debug_quad_corner_changed(index: int, normalized_pos: Vector2) -> void:
+	if index < 0 or index >= 4 or table_morph < 0.999:
+		return
+	if _debug_quad_override.size() != 4:
+		if current_config != null:
+			_debug_quad_override = [
+				current_config.table_quad_tl,
+				current_config.table_quad_tr,
+				current_config.table_quad_br,
+				current_config.table_quad_bl
+			]
+		else:
+			_debug_quad_override = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
+	_debug_quad_override[index] = normalized_pos
+	_projection_dirty = true
+	sync_table_projection()
 
 
 func _build_scene_layers() -> void:
@@ -304,11 +333,12 @@ func _build_scene_layers() -> void:
 	_hand_fan_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_overlay.add_child(_hand_fan_root)
 
-	# Отключаемый debug-оверлей (F3): hit_rect пропов, 4 угла трапеции и копирование в буфер
+	# Отключаемый debug-оверлей (F3): hit_rect пропов, перетаскивание 4 углов трапеции и копирование в буфер
 	_debug_overlay = BossDebugOverlay.new()
 	_scene_stage.add_child(_debug_overlay)
 	_debug_overlay.setup(_prop_runtime)
 	_debug_overlay.set_context(current_boss.id if current_boss != null else "", table_morph)
+	_debug_overlay.quad_corner_changed.connect(_on_debug_quad_corner_changed)
 	_debug_overlay.set_enabled(debug_show_hit_rects)
 
 	# Заглушка (если конфиг сцены не задан)
@@ -442,6 +472,7 @@ func set_boss(boss: BossDefinition) -> void:
 	current_boss = boss
 	current_mood_id = "CALM"
 	current_config = null
+	_debug_quad_override.clear()
 	if current_boss != null and current_boss.scene_config_path != "" and ResourceLoader.exists(current_boss.scene_config_path):
 		current_config = load(current_boss.scene_config_path) as BossSceneConfig
 

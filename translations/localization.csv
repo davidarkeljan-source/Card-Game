@@ -390,3 +390,4 @@ UI_BOSS_DEBUG_COPY_COORDS,,"Скопировать углы и hit_rect","Copy q
 UI_BOSS_DEBUG_COPIED,,"Скопировано в буфер (4 угла + %d проп.)","Copied to clipboard (4 corners + %d props)","Copié dans le presse-papiers (4 angles + %d props)"
 UI_BOSS_DEBUG_COPIED_MORPH,,"Скопировано (4 угла + %d проп., morph=%.2f)","Copied (4 corners + %d props, morph=%.2f)","Copié (4 angles + %d props, morph=%.2f)"
 UI_BOSS_DEBUG_NO_CLIPBOARD,,"Буфер недоступен — выведено в Output","Clipboard unavailable — printed to Output","Presse-papiers indisponible — affiché dans Output"
+UI_BOSS_DEBUG_DRAG_LOCKED,,"Дождитесь раскрытия стола (morph=1.00)","Wait for table settle (morph=1.00)","Attendez que la table se stabilise (morph=1.00)"

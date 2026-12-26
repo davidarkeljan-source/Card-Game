@@ -2,9 +2,15 @@ class_name BossDebugOverlay
 extends Control
 
 signal layout_copied(payload: String)
+signal quad_corner_changed(index: int, normalized_pos: Vector2)
 
 const BASE_SIZE: Vector2 = Vector2(1920.0, 1080.0)
 const FONT_SIZE: int = 18
+const HANDLE_SIZE: float = 34.0
+const HANDLE_MARGIN: float = 21.0
+const MIN_CROSS_AREA: float = 0.002
+const QUAD_MIN: Vector2 = Vector2(-0.50, -0.25)
+const QUAD_MAX: Vector2 = Vector2(1.50, 1.50)
 const QUAD_LABELS: Array[String] = ["TL", "TR", "BR", "BL"]
 const QUAD_FIELDS: Array[String] = ["table_quad_tl", "table_quad_tr", "table_quad_br", "table_quad_bl"]
 const HIT_RECT_COLORS: Array[Color] = [
@@ -15,6 +21,7 @@ const KEY_COPY_COORDS: String = "UI_BOSS_DEBUG_COPY_COORDS"
 const KEY_COPIED: String = "UI_BOSS_DEBUG_COPIED"
 const KEY_COPIED_MORPH: String = "UI_BOSS_DEBUG_COPIED_MORPH"
 const KEY_NO_CLIPBOARD: String = "UI_BOSS_DEBUG_NO_CLIPBOARD"
+const KEY_DRAG_LOCKED: String = "UI_BOSS_DEBUG_DRAG_LOCKED"
 
 var debug_enabled: bool = false
 var _prop_runtime: Dictionary = {}
@@ -27,12 +34,18 @@ var _controls_layer: CanvasLayer = null
 var _copy_btn: Button = null
 var _status_label: Label = null
 var _feedback_timer: Timer = null
+var _quad_handles: Array[Control] = []
+var _hover_index: int = -1
+var _drag_index: int = -1
+var _drag_start_mouse: Vector2 = Vector2.ZERO
+var _drag_start_quad: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	name = "BossDebugOverlay"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	z_index = 100
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_quad_handles()
 	_build_controls_layer()
 	draw.connect(_on_draw_overlay)
 	visible = debug_enabled
@@ -41,7 +54,12 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not is_visible_in_tree():
+			_cancel_drag()
+			_hover_index = -1
 		_sync_visibility()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel_drag()
 	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and _copy_btn != null:
 		_copy_btn.text = tr(KEY_COPY_COORDS)
 
@@ -52,10 +70,15 @@ func setup(p_prop_runtime: Dictionary) -> void:
 func set_context(p_boss_id: String, p_table_morph: float) -> void:
 	_boss_id = p_boss_id
 	_table_morph = clampf(p_table_morph, 0.0, 1.0)
+	if _table_morph < 0.999 and _drag_index != -1:
+		_cancel_drag()
 
 func set_quad_points(p_points: Array[Vector2], p_table_morph: float) -> void:
-	_quad_points = p_points.duplicate()
+	_quad_points.assign(p_points)
 	_table_morph = clampf(p_table_morph, 0.0, 1.0)
+	if _table_morph < 0.999 and _drag_index != -1:
+		_cancel_drag()
+	_sync_handle_positions()
 	if debug_enabled:
 		queue_redraw()
 
@@ -64,6 +87,8 @@ func set_enabled(enabled: bool) -> void:
 	visible = enabled
 	set_process(enabled)
 	if not enabled:
+		_cancel_drag()
+		_hover_index = -1
 		if _feedback_timer != null:
 			_feedback_timer.stop()
 		if _status_label != null:
@@ -74,6 +99,7 @@ func refresh() -> void:
 	_last_rects.clear()
 	visible = debug_enabled
 	_sync_visibility()
+	_sync_handle_positions()
 	if debug_enabled:
 		_sync_hit_rects()
 		queue_redraw()
@@ -82,11 +108,27 @@ func _process(_delta: float) -> void:
 	_sync_visibility()
 	if not debug_enabled or not is_visible_in_tree():
 		return
+	if _drag_index != -1 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_cancel_drag()
 	_sync_hit_rects()
 	var mpos: Vector2 = get_local_mouse_position()
 	if not mpos.is_equal_approx(_last_mouse_pos):
 		_last_mouse_pos = mpos
 		queue_redraw()
+
+func _build_quad_handles() -> void:
+	for i in range(4):
+		var h := Control.new()
+		h.name = "QuadHandle_" + QUAD_LABELS[i]
+		h.size = Vector2(HANDLE_SIZE, HANDLE_SIZE)
+		h.visible = false
+		h.mouse_filter = Control.MOUSE_FILTER_STOP
+		h.mouse_default_cursor_shape = Control.CURSOR_MOVE
+		h.gui_input.connect(_on_handle_gui_input.bind(i, h))
+		h.mouse_entered.connect(_on_handle_mouse_entered.bind(i))
+		h.mouse_exited.connect(_on_handle_mouse_exited.bind(i))
+		add_child(h)
+		_quad_handles.append(h)
 
 func _build_controls_layer() -> void:
 	_controls_layer = CanvasLayer.new()
@@ -136,6 +178,80 @@ func _build_controls_layer() -> void:
 	_feedback_timer.wait_time = 2.8
 	_feedback_timer.timeout.connect(func() -> void: _status_label.visible = false)
 	add_child(_feedback_timer)
+
+func _get_handle_screen_pos(index: int) -> Vector2:
+	return (_quad_points[index] * BASE_SIZE).clamp(Vector2(HANDLE_MARGIN, HANDLE_MARGIN), BASE_SIZE - Vector2(HANDLE_MARGIN, HANDLE_MARGIN))
+
+func _sync_handle_positions() -> void:
+	var active: bool = debug_enabled and _quad_points.size() == 4
+	for i in range(_quad_handles.size()):
+		var h: Control = _quad_handles[i]
+		h.visible = active
+		if active:
+			h.position = _get_handle_screen_pos(i) - Vector2(HANDLE_SIZE, HANDLE_SIZE) * 0.5
+
+func _on_handle_mouse_entered(index: int) -> void:
+	_hover_index = index
+	if debug_enabled:
+		queue_redraw()
+
+func _on_handle_mouse_exited(index: int) -> void:
+	if _hover_index == index:
+		_hover_index = -1
+		if debug_enabled:
+			queue_redraw()
+
+func _on_handle_gui_input(event: InputEvent, index: int, handle: Control) -> void:
+	if not debug_enabled or _quad_points.size() != 4:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			if _table_morph < 0.999:
+				_show_status(tr(KEY_DRAG_LOCKED), Color(1.0, 0.72, 0.25))
+				handle.accept_event()
+				return
+			_drag_index = index
+			_drag_start_mouse = get_local_mouse_position()
+			_drag_start_quad = _quad_points[index]
+			queue_redraw()
+			handle.accept_event()
+		elif _drag_index == index:
+			_cancel_drag()
+			handle.accept_event()
+	elif event is InputEventMouseMotion and _drag_index == index:
+		if _table_morph < 0.999:
+			_cancel_drag()
+			handle.accept_event()
+			return
+		var target: Vector2 = (_drag_start_quad + (get_local_mouse_position() - _drag_start_mouse) / BASE_SIZE).clamp(QUAD_MIN, QUAD_MAX)
+		var candidate: Array[Vector2] = []
+		candidate.assign(_quad_points)
+		candidate[index] = target
+		if _is_convex_quad(candidate):
+			_quad_points[index] = target
+			_sync_handle_positions()
+			queue_redraw()
+			quad_corner_changed.emit(index, target)
+		handle.accept_event()
+
+func _cancel_drag() -> void:
+	if _drag_index != -1:
+		_drag_index = -1
+		if debug_enabled:
+			queue_redraw()
+
+func _is_convex_quad(pts: Array[Vector2]) -> bool:
+	if pts.size() != 4:
+		return false
+	for i in range(4):
+		var e1: Vector2 = pts[(i + 1) % 4] - pts[i]
+		var e2: Vector2 = pts[(i + 2) % 4] - pts[(i + 1) % 4]
+		if e1.cross(e2) <= MIN_CROSS_AREA:
+			return false
+	return true
 
 func _sync_visibility() -> void:
 	if _controls_layer != null:
@@ -224,11 +340,26 @@ func _on_draw_overlay() -> void:
 	if _quad_points.size() == 4:
 		var q_col := Color(0.20, 0.90, 1.0, 0.95)
 		for i in range(4):
-			var a: Vector2 = _quad_points[i] * BASE_SIZE
-			draw_line(a, _quad_points[(i + 1) % 4] * BASE_SIZE, q_col, 3.0)
-			draw_circle(a, 7.0, q_col)
+			draw_line(_quad_points[i] * BASE_SIZE, _quad_points[(i + 1) % 4] * BASE_SIZE, q_col, 3.0)
+		for i in range(4):
+			var actual: Vector2 = _quad_points[i] * BASE_SIZE
+			var hp: Vector2 = _get_handle_screen_pos(i)
+			var offscreen: bool = not actual.is_equal_approx(hp)
+			var is_active: bool = _drag_index == i or _hover_index == i
+			var h_col: Color = Color(1.0, 0.62, 0.16) if _drag_index == i else (Color(1.0, 0.95, 0.45) if _hover_index == i or offscreen else q_col)
+			var rad: float = 13.0 if is_active else 10.0
+			if offscreen:
+				draw_dashed_line(hp, actual, Color(1.0, 0.80, 0.30, 0.75), 2.0, 6.0)
+			draw_circle(hp, rad, Color(0.05, 0.08, 0.12, 0.75))
+			draw_arc(hp, rad, 0.0, TAU, 24, h_col, 3.0 if _drag_index == i else 2.5)
+			draw_circle(hp, 4.0, h_col)
 			if font != null:
-				draw_string(font, a + Vector2(10.0, -10.0 if i < 2 else -18.0), "%s (%.3f, %.3f)" % [QUAD_LABELS[i], _quad_points[i].x, _quad_points[i].y], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, q_col)
+				var qt: String = "%s (%.3f, %.3f)" % [QUAD_LABELS[i], _quad_points[i].x, _quad_points[i].y]
+				var qsz: Vector2 = font.get_string_size(qt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE)
+				var lx: float = hp.x + 14.0 if i % 3 == 0 else hp.x - qsz.x - 14.0
+				var ly: float = hp.y + 18.0 if hp.y < 60.0 else hp.y - qsz.y - 14.0
+				var lp := Vector2(clampf(lx, 8.0, BASE_SIZE.x - qsz.x - 8.0), clampf(ly, 8.0, BASE_SIZE.y - qsz.y - 8.0))
+				_draw_badge(font, lp, qt, h_col)
 	var idx: int = 0
 	for prop_key in _get_interactive_prop_keys():
 		var cfg: ScenePropConfig = (_prop_runtime[prop_key] as Dictionary).get("config", null) as ScenePropConfig
