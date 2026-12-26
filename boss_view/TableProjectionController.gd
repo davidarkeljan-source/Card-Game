@@ -27,6 +27,7 @@ var _inv_r2: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _crop_rect: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
 var _last_capture_rect: Rect2 = Rect2()
 var _last_quad_points: Array[Vector2] = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
+var _debug_quad_override: Array[Vector2] = []
 
 var _base_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 var _current_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
@@ -61,8 +62,34 @@ func set_board_source(p_board_view: BoardView, p_texture: Texture2D) -> void:
 
 func set_config(p_config: BossSceneConfig) -> void:
 	_config = p_config
+	_debug_quad_override.clear()
 	_dirty = true
 	_update_tint()
+
+
+func set_debug_quad_corner(index: int, normalized_pos: Vector2) -> bool:
+	if index < 0 or index >= 4 or _morph < 0.999:
+		return false
+	if _debug_quad_override.size() != 4:
+		if _config != null:
+			_debug_quad_override = [
+				_config.table_quad_tl,
+				_config.table_quad_tr,
+				_config.table_quad_br,
+				_config.table_quad_bl
+			]
+		else:
+			_debug_quad_override = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
+	_debug_quad_override[index] = normalized_pos
+	_dirty = true
+	return true
+
+
+func clear_debug_quad_override() -> void:
+	if _debug_quad_override.is_empty():
+		return
+	_debug_quad_override.clear()
+	_dirty = true
 
 
 func set_morph(value: float) -> void:
@@ -121,10 +148,20 @@ func sync() -> bool:
 	if _table_rect == null or _shader_mat == null:
 		return false
 
-	var target_tl: Vector2 = _config.table_quad_tl if _config != null else DEFAULT_QUAD_TL
-	var target_tr: Vector2 = _config.table_quad_tr if _config != null else DEFAULT_QUAD_TR
-	var target_br: Vector2 = _config.table_quad_br if _config != null else DEFAULT_QUAD_BR
-	var target_bl: Vector2 = _config.table_quad_bl if _config != null else DEFAULT_QUAD_BL
+	var target_tl: Vector2
+	var target_tr: Vector2
+	var target_br: Vector2
+	var target_bl: Vector2
+	if _debug_quad_override.size() == 4:
+		target_tl = _debug_quad_override[0]
+		target_tr = _debug_quad_override[1]
+		target_br = _debug_quad_override[2]
+		target_bl = _debug_quad_override[3]
+	else:
+		target_tl = _config.table_quad_tl if _config != null else DEFAULT_QUAD_TL
+		target_tr = _config.table_quad_tr if _config != null else DEFAULT_QUAD_TR
+		target_br = _config.table_quad_br if _config != null else DEFAULT_QUAD_BR
+		target_bl = _config.table_quad_bl if _config != null else DEFAULT_QUAD_BL
 
 	var p0: Vector2 = OPEN_QUAD_TL.lerp(target_tl, _morph)
 	var p1: Vector2 = OPEN_QUAD_TR.lerp(target_tr, _morph)

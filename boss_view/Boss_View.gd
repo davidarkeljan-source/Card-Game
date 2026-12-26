@@ -2,17 +2,7 @@ class_name BossView
 extends Control
 
 const BASE_SIZE: Vector2 = Vector2(1920.0, 1080.0)
-const TABLE_SHADER_PATH: String = "res://boss_view/table_perspective.gdshader"
-
-const DEFAULT_QUAD_TL: Vector2 = Vector2(0.145, 0.590)
-const DEFAULT_QUAD_TR: Vector2 = Vector2(0.855, 0.590)
-const DEFAULT_QUAD_BR: Vector2 = Vector2(0.985, 0.995)
-const DEFAULT_QUAD_BL: Vector2 = Vector2(0.015, 0.995)
-
-const OPEN_QUAD_TL: Vector2 = Vector2(0.030, 0.440)
-const OPEN_QUAD_TR: Vector2 = Vector2(0.970, 0.440)
-const OPEN_QUAD_BR: Vector2 = Vector2(1.000, 1.000)
-const OPEN_QUAD_BL: Vector2 = Vector2(0.000, 1.000)
+const HAND_FAN_INITIAL_POOL: int = 8
 
 const DIALOGIC_TO_MOOD: Dictionary = {
 	"DEFAULT": "CALM",
@@ -43,12 +33,11 @@ var table_morph: float = 1.0:
 		if is_equal_approx(table_morph, clamped):
 			return
 		table_morph = clamped
-		_projection_dirty = true
+		_projection.set_morph(clamped)
 		if is_node_ready() and visible:
 			sync_table_projection()
 
-var _board_view_ref: BoardView = null
-var _board_texture_ref: Texture2D = null
+var _projection: TableProjectionController = TableProjectionController.new()
 
 # Логическая сцена 1920x1080 (cover-масштабирование) и её слои
 var _scene_stage: Control
@@ -57,7 +46,6 @@ var _boss_rig: Control
 var _boss_body_rect: TextureRect
 var _boss_emotion_rect: TextureRect
 var _table_perspective_rect: TextureRect
-var _table_shader_mat: ShaderMaterial = null
 var _props_layer: Control
 var _lighting_layer: Control
 var _room_darkness_rect: ColorRect
@@ -83,25 +71,16 @@ var _inspect_popup: CardInspectPopup
 var _ambient_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
 
-# Рантайм-состояние пропов, событий и проекции стола
+# Рантайм-состояние пропов, событий и пула карт руки босса
 var _prop_runtime: Dictionary = {}
 var _event_runtime: Dictionary = {}
-var _fan_cards: Array[Control] = []
+var _fan_pool: Array[PanelContainer] = []
+var _active_fan_count: int = 0
+var _fan_card_style: StyleBoxFlat = null
 var _darkness_tween: Tween = null
 var _table_tween: Tween = null
-var _table_base_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
-var _table_current_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
-var _table_flash_alpha: float = 0.0
-var _inv_r0: Vector3 = Vector3(1.0, 0.0, 0.0)
-var _inv_r1: Vector3 = Vector3(0.0, 1.0, 0.0)
-var _inv_r2: Vector3 = Vector3(0.0, 0.0, 1.0)
-var _crop_rect: Rect2 = Rect2(0.0, 0.0, 1.0, 1.0)
-var _last_quad_points: Array[Vector2] = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
-var _debug_quad_override: Array[Vector2] = []
 var _float_time: float = 0.0
 var _blend_material_cache: Dictionary = {}
-var _projection_dirty: bool = true
-var _last_capture_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -123,17 +102,12 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
 		update_scene_layout()
-		_projection_dirty = true
+		_projection.mark_dirty()
 		sync_table_projection()
 
 
 func set_board_source(p_board_view: BoardView, p_texture: Texture2D) -> void:
-	_board_view_ref = p_board_view
-	_board_texture_ref = p_texture
-	if _table_perspective_rect != null:
-		_table_perspective_rect.texture = p_texture
-		_table_perspective_rect.visible = p_texture != null
-	_projection_dirty = true
+	_projection.set_board_source(p_board_view, p_texture)
 	sync_table_projection()
 
 
@@ -154,99 +128,13 @@ func update_scene_layout() -> void:
 
 
 func sync_table_projection() -> void:
-	if _table_perspective_rect == null or _table_shader_mat == null:
-		return
-
-	var target_tl: Vector2
-	var target_tr: Vector2
-	var target_br: Vector2
-	var target_bl: Vector2
-	if _debug_quad_override.size() == 4:
-		target_tl = _debug_quad_override[0]
-		target_tr = _debug_quad_override[1]
-		target_br = _debug_quad_override[2]
-		target_bl = _debug_quad_override[3]
-	else:
-		target_tl = current_config.table_quad_tl if current_config != null else DEFAULT_QUAD_TL
-		target_tr = current_config.table_quad_tr if current_config != null else DEFAULT_QUAD_TR
-		target_br = current_config.table_quad_br if current_config != null else DEFAULT_QUAD_BR
-		target_bl = current_config.table_quad_bl if current_config != null else DEFAULT_QUAD_BL
-
-	var p0: Vector2 = OPEN_QUAD_TL.lerp(target_tl, table_morph)
-	var p1: Vector2 = OPEN_QUAD_TR.lerp(target_tr, table_morph)
-	var p2: Vector2 = OPEN_QUAD_BR.lerp(target_br, table_morph)
-	var p3: Vector2 = OPEN_QUAD_BL.lerp(target_bl, table_morph)
-	_last_quad_points = [p0, p1, p2, p3]
-
-	_compute_inverse_homography(p0, p1, p2, p3)
-	_table_shader_mat.set_shader_parameter("inv_r0", _inv_r0)
-	_table_shader_mat.set_shader_parameter("inv_r1", _inv_r1)
-	_table_shader_mat.set_shader_parameter("inv_r2", _inv_r2)
-
-	if _board_view_ref != null and _board_view_ref.size.x > 1.0 and _board_view_ref.size.y > 1.0:
-		var cap: Rect2 = _board_view_ref.get_table_capture_rect()
-		_last_capture_rect = cap
-		var bv_sz: Vector2 = _board_view_ref.size
-		var x0: float = clampf(cap.position.x / bv_sz.x, 0.0, 1.0)
-		var y0: float = clampf(cap.position.y / bv_sz.y, 0.0, 1.0)
-		var x1: float = clampf(cap.end.x / bv_sz.x, x0 + 0.01, 1.0)
-		var y1: float = clampf(cap.end.y / bv_sz.y, y0 + 0.01, 1.0)
-		_crop_rect = Rect2(x0, y0, x1 - x0, y1 - y0)
-	else:
-		_last_capture_rect = Rect2()
-		_crop_rect = Rect2(0.0, 0.0, 1.0, 1.0)
-
-	_table_shader_mat.set_shader_parameter("crop_rect", Vector4(_crop_rect.position.x, _crop_rect.position.y, _crop_rect.size.x, _crop_rect.size.y))
-	_table_shader_mat.set_shader_parameter("table_tint", _table_current_tint)
-	_projection_dirty = false
-	if _debug_overlay != null:
-		_debug_overlay.set_quad_points(_last_quad_points, table_morph)
-
-
-func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) -> void:
-	var dx1: float = p1.x - p2.x
-	var dy1: float = p1.y - p2.y
-	var dx2: float = p3.x - p2.x
-	var dy2: float = p3.y - p2.y
-	var sx: float = p0.x - p1.x + p2.x - p3.x
-	var sy: float = p0.y - p1.y + p2.y - p3.y
-	var denom: float = dx1 * dy2 - dx2 * dy1
-	if absf(denom) < 0.000001:
-		_inv_r0 = Vector3(1.0, 0.0, 0.0)
-		_inv_r1 = Vector3(0.0, 1.0, 0.0)
-		_inv_r2 = Vector3(0.0, 0.0, 1.0)
-		return
-
-	var g: float = (sx * dy2 - dx2 * sy) / denom
-	var h: float = (dx1 * sy - sx * dy1) / denom
-	var a: float = p1.x - p0.x + g * p1.x
-	var b: float = p3.x - p0.x + h * p3.x
-	var c: float = p0.x
-	var d: float = p1.y - p0.y + g * p1.y
-	var e: float = p3.y - p0.y + h * p3.y
-	var f: float = p0.y
-
-	_inv_r0 = Vector3(e - f * h, c * h - b, b * f - c * e)
-	_inv_r1 = Vector3(f * g - d, a - c * g, c * d - a * f)
-	_inv_r2 = Vector3(d * h - e * g, b * g - a * h, a * e - b * d)
+	if _projection.sync() and _debug_overlay != null:
+		_debug_overlay.set_quad_points(_projection.get_quad_points(), table_morph)
 
 
 func _on_debug_quad_corner_changed(index: int, normalized_pos: Vector2) -> void:
-	if index < 0 or index >= 4 or table_morph < 0.999:
-		return
-	if _debug_quad_override.size() != 4:
-		if current_config != null:
-			_debug_quad_override = [
-				current_config.table_quad_tl,
-				current_config.table_quad_tr,
-				current_config.table_quad_br,
-				current_config.table_quad_bl
-			]
-		else:
-			_debug_quad_override = [DEFAULT_QUAD_TL, DEFAULT_QUAD_TR, DEFAULT_QUAD_BR, DEFAULT_QUAD_BL]
-	_debug_quad_override[index] = normalized_pos
-	_projection_dirty = true
-	sync_table_projection()
+	if _projection.set_debug_quad_corner(index, normalized_pos):
+		sync_table_projection()
 
 
 func _build_scene_layers() -> void:
@@ -305,16 +193,9 @@ func _build_scene_layers() -> void:
 	_table_perspective_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_table_perspective_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	_table_perspective_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	if ResourceLoader.exists(TABLE_SHADER_PATH):
-		var sh: Shader = load(TABLE_SHADER_PATH) as Shader
-		if sh != null:
-			_table_shader_mat = ShaderMaterial.new()
-			_table_shader_mat.shader = sh
-			_table_perspective_rect.material = _table_shader_mat
-	_table_perspective_rect.texture = _board_texture_ref
-	_table_perspective_rect.visible = _board_texture_ref != null
 	_table_perspective_rect.gui_input.connect(_on_table_gui_input)
 	_scene_stage.add_child(_table_perspective_rect)
+	_projection.attach_view(_table_perspective_rect)
 
 	# 6. Интерактивные и анимированные пропы (поверх стола, чтобы свеча не обрезалась и кликалась первой)
 	_props_layer = Control.new()
@@ -322,7 +203,7 @@ func _build_scene_layers() -> void:
 	_props_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_stage.add_child(_props_layer)
 
-	# 7. Парящий веер карт в «руке» босса (старые дубли _enemy_board_row и _hp_badge удалены)
+	# 7. Парящий веер карт в «руке» босса (с пулингом панелей)
 	_board_overlay = Control.new()
 	_board_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_board_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -332,6 +213,8 @@ func _build_scene_layers() -> void:
 	_hand_fan_root.position = Vector2(960.0, 560.0)
 	_hand_fan_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_overlay.add_child(_hand_fan_root)
+
+	_init_enemy_hand_pool()
 
 	# Отключаемый debug-оверлей (F3): hit_rect пропов, перетаскивание 4 углов трапеции и копирование в буфер
 	_debug_overlay = BossDebugOverlay.new()
@@ -351,7 +234,7 @@ func _build_scene_layers() -> void:
 	_placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_placeholder_label)
 
-	# 8. Верхний HUD на отдельном CanvasLayer (без старого ХП в строке stats_label)
+	# 8. Верхний HUD на отдельном CanvasLayer
 	_hud_layer = CanvasLayer.new()
 	_hud_layer.layer = 20
 	_hud_layer.visible = false
@@ -439,30 +322,38 @@ func _build_scene_layers() -> void:
 		_debug_overlay.refresh()
 
 
+func _init_enemy_hand_pool() -> void:
+	if _fan_card_style == null:
+		_fan_card_style = StyleBoxFlat.new()
+		_fan_card_style.bg_color = Color(0.22, 0.16, 0.30, 0.96)
+		_fan_card_style.border_color = Color(0.84, 0.68, 0.34, 1.0)
+		_fan_card_style.set_border_width_all(2)
+		_fan_card_style.set_corner_radius_all(6)
+	_ensure_enemy_hand_pool_size(HAND_FAN_INITIAL_POOL)
+
+
+func _ensure_enemy_hand_pool_size(needed: int) -> void:
+	while _fan_pool.size() < needed:
+		var card := PanelContainer.new()
+		card.size = Vector2(68.0, 98.0)
+		card.pivot_offset = Vector2(34.0, 98.0)
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.visible = false
+		card.add_theme_stylebox_override("panel", _fan_card_style)
+		_hand_fan_root.add_child(card)
+		_fan_pool.append(card)
+
+
 func _on_table_gui_input(event: InputEvent) -> void:
 	if is_dialogue_active or Dialogic.current_timeline != null:
 		return
-	if _board_view_ref == null or not (event is InputEventMouseButton):
+	if not (event is InputEventMouseButton):
 		return
 	var mb := event as InputEventMouseButton
 	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
 		return
 
-	var uv := Vector2(
-		mb.position.x / maxf(1.0, _table_perspective_rect.size.x),
-		mb.position.y / maxf(1.0, _table_perspective_rect.size.y)
-	)
-	var p := Vector3(uv.x, uv.y, 1.0)
-	var qz: float = _inv_r2.dot(p)
-	if absf(qz) < 0.0001:
-		return
-	var q := Vector2(_inv_r0.dot(p) / qz, _inv_r1.dot(p) / qz)
-	if q.x < 0.0 or q.x > 1.0 or q.y < 0.0 or q.y > 1.0:
-		return
-
-	var board_uv: Vector2 = _crop_rect.position + q * _crop_rect.size
-	var board_pt: Vector2 = board_uv * _board_view_ref.size
-	var unit: CardInstance = _board_view_ref.get_unit_at_local_point(board_pt)
+	var unit: CardInstance = _projection.pick_unit_at_local_pos(mb.position)
 	if unit != null:
 		_inspect_popup.show_card_instance(unit)
 		_table_perspective_rect.accept_event()
@@ -472,9 +363,9 @@ func set_boss(boss: BossDefinition) -> void:
 	current_boss = boss
 	current_mood_id = "CALM"
 	current_config = null
-	_debug_quad_override.clear()
 	if current_boss != null and current_boss.scene_config_path != "" and ResourceLoader.exists(current_boss.scene_config_path):
 		current_config = load(current_boss.scene_config_path) as BossSceneConfig
+	_projection.set_config(current_config)
 
 	if title_label != null:
 		if current_boss != null and current_boss.name_key != "":
@@ -514,7 +405,7 @@ func _apply_scene_config() -> void:
 		if _ambient_player.playing:
 			_ambient_player.stop()
 		update_scene_layout()
-		_projection_dirty = true
+		_projection.mark_dirty()
 		sync_table_projection()
 		if _debug_overlay != null:
 			_debug_overlay.refresh()
@@ -559,7 +450,7 @@ func _apply_scene_config() -> void:
 		_build_periodic_event(ev)
 
 	update_scene_layout()
-	_projection_dirty = true
+	_projection.mark_dirty()
 	sync_table_projection()
 	if _debug_overlay != null:
 		_debug_overlay.refresh()
@@ -597,8 +488,7 @@ func _clear_dynamic_nodes() -> void:
 		c.queue_free()
 	_prop_runtime.clear()
 	_event_runtime.clear()
-	_table_flash_alpha = 0.0
-	_update_table_tint()
+	_projection.reset_flash()
 	if _debug_overlay != null:
 		_debug_overlay.refresh()
 
@@ -747,11 +637,10 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 		var dark_a: float = clampf(st.darkness_alpha, 0.0, 1.0)
 		var target_dark := Color(current_config.room_darkness_color.r, current_config.room_darkness_color.g, current_config.room_darkness_color.b, dark_a * current_config.room_darkness_color.a)
 		var target_table: Color = current_config.table_dark_tint if dark_a > 0.25 else current_config.table_lit_tint
-		_table_base_tint = target_table
 		if instant:
 			_room_darkness_rect.color = target_dark
 			_room_darkness_tex.modulate.a = dark_a
-			_update_table_tint()
+			_projection.set_base_tint(target_table)
 		else:
 			if _darkness_tween != null and _darkness_tween.is_valid():
 				_darkness_tween.kill()
@@ -761,10 +650,12 @@ func _apply_prop_state(prop_id: String, state_id: String, instant: bool) -> void
 			if _table_tween != null and _table_tween.is_valid():
 				_table_tween.kill()
 			_table_tween = create_tween()
-			_table_tween.tween_method(func(c: Color) -> void:
-				_table_base_tint = c
-				_update_table_tint()
-			, _table_current_tint, target_table, st.transition_duration)
+			_table_tween.tween_method(
+				func(c: Color) -> void: _projection.set_base_tint(c),
+				_projection.get_current_tint(),
+				target_table,
+				st.transition_duration
+			)
 
 
 func _build_periodic_event(ev: PeriodicEventConfig) -> void:
@@ -817,14 +708,18 @@ func trigger_periodic_event(event_id: String) -> void:
 	if prev_ft != null and prev_ft.is_valid():
 		prev_ft.kill()
 	var ft := create_tween()
-	ft.tween_method(func(a: float) -> void:
-		_table_flash_alpha = a
-		_update_table_tint()
-	, _table_flash_alpha, ev.table_flash_strength, 0.06)
-	ft.tween_method(func(a: float) -> void:
-		_table_flash_alpha = a
-		_update_table_tint()
-	, ev.table_flash_strength, 0.0, 0.45)
+	ft.tween_method(
+		func(a: float) -> void: _projection.set_flash_alpha(a),
+		_projection.get_flash_alpha(),
+		ev.table_flash_strength,
+		0.06
+	)
+	ft.tween_method(
+		func(a: float) -> void: _projection.set_flash_alpha(a),
+		ev.table_flash_strength,
+		0.0,
+		0.45
+	)
 	data["table_flash_tween"] = ft
 
 	var sfx_timer: Timer = data.get("sfx_timer", null) as Timer
@@ -853,28 +748,11 @@ func _on_event_sfx_timeout(event_id: String) -> void:
 		_sfx_player.play()
 
 
-func _update_table_tint() -> void:
-	if current_config == null:
-		_table_current_tint = Color(0.0, 0.0, 0.0, 0.0)
-	else:
-		var flash_c: Color = current_config.table_flash_tint
-		_table_current_tint = _table_base_tint.lerp(
-			Color(flash_c.r, flash_c.g, flash_c.b, maxf(_table_base_tint.a, flash_c.a)),
-			clampf(_table_flash_alpha, 0.0, 1.0)
-		)
-	if _table_shader_mat != null:
-		_table_shader_mat.set_shader_parameter("table_tint", _table_current_tint)
-
-
 func _process(delta: float) -> void:
 	_float_time += delta
 
-	if visible:
-		if not _projection_dirty and _board_view_ref != null and _board_view_ref.size.x > 1.0 and _board_view_ref.size.y > 1.0:
-			if _board_view_ref.get_table_capture_rect() != _last_capture_rect:
-				_projection_dirty = true
-		if _projection_dirty:
-			sync_table_projection()
+	if visible and _projection.sync_if_dirty() and _debug_overlay != null:
+		_debug_overlay.set_quad_points(_projection.get_quad_points(), table_morph)
 
 	if _debug_overlay != null and _debug_overlay.debug_enabled != debug_show_hit_rects:
 		_debug_overlay.set_enabled(debug_show_hit_rects)
@@ -915,9 +793,8 @@ func _process(delta: float) -> void:
 			else:
 				data["timer"] = rem
 
-	if visible:
-		for i in range(_fan_cards.size()):
-			var c: Control = _fan_cards[i]
+		for i in range(_active_fan_count):
+			var c: PanelContainer = _fan_pool[i]
 			c.offset_transform_enabled = true
 			c.offset_transform_position = Vector2(0.0, sin(_float_time * 2.2 + float(i) * 0.7) * 6.0)
 
@@ -951,34 +828,25 @@ func refresh_stats(state: BattleState) -> void:
 			stats_label.text = "%d/%d | %d" % [state.enemy_mana, state.enemy_max_mana, state.enemy_hand.size()]
 
 	_rebuild_enemy_hand_fan(state.enemy_hand.size())
-	_projection_dirty = true
+	_projection.mark_dirty()
 	if visible:
 		sync_table_projection()
 
 
 func _rebuild_enemy_hand_fan(card_count: int) -> void:
-	for c in _hand_fan_root.get_children():
-		c.queue_free()
-	_fan_cards.clear()
-	if card_count <= 0:
-		return
-	var center: float = float(card_count - 1) * 0.5
-	for i in range(card_count):
-		var t: float = (float(i) - center) / maxf(center, 1.0) if card_count > 1 else 0.0
-		var card := PanelContainer.new()
-		card.size = Vector2(68.0, 98.0)
-		card.position = Vector2(t * minf(260.0, float(card_count) * 42.0) - 34.0, absf(t) * 18.0 - 49.0)
-		card.pivot_offset = Vector2(34.0, 98.0)
-		card.rotation = deg_to_rad(t * 14.0)
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.22, 0.16, 0.30, 0.96)
-		st.border_color = Color(0.84, 0.68, 0.34, 1.0)
-		st.set_border_width_all(2)
-		st.set_corner_radius_all(6)
-		card.add_theme_stylebox_override("panel", st)
-		_hand_fan_root.add_child(card)
-		_fan_cards.append(card)
+	var count: int = maxi(0, card_count)
+	_ensure_enemy_hand_pool_size(count)
+	_active_fan_count = count
+	var center: float = float(count - 1) * 0.5
+	for i in range(_fan_pool.size()):
+		var card: PanelContainer = _fan_pool[i]
+		if i < count:
+			var t: float = (float(i) - center) / maxf(center, 1.0) if count > 1 else 0.0
+			card.position = Vector2(t * minf(260.0, float(count) * 42.0) - 34.0, absf(t) * 18.0 - 49.0)
+			card.rotation = deg_to_rad(t * 14.0)
+			card.visible = true
+		else:
+			card.visible = false
 
 
 func _apply_emotion_texture(mood_id: String) -> void:
@@ -1022,7 +890,7 @@ func _hide_dialogic_portraits() -> void:
 
 
 func mark_projection_dirty() -> void:
-	_projection_dirty = true
+	_projection.mark_dirty()
 
 
 func _get_cached_blend_material(blend_mode: CanvasItemMaterial.BlendMode) -> CanvasItemMaterial:
