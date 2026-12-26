@@ -38,28 +38,44 @@ static func process_environment_turn(state: BattleState, commands: Array[VisualC
 
 	if target_half_env != null and target_half_env.owner_is_player == for_player:
 		var dmg: int = maxi(1, target_half_env.power)
-		var hit_any: bool = false
+		var damaged_ids: Array[int] = []
 		for u: CardInstance in target_board:
 			if u != null and u.current_health > 0 and not u.is_dormant():
-				hit_any = true
-				AbilityResolver.deal_damage_to_unit(state, commands, null, u, dmg, for_player, false)
-		if hit_any:
-			commands.append(VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, dmg, target_half_env.id))
+				damaged_ids.append(u.instance_id)
+				AbilityResolver.deal_damage_to_unit(state, commands, null, u, dmg, for_player, true)
+		if not damaged_ids.is_empty():
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, dmg, target_half_env.id)
+					.with_affected_ids(damaged_ids)
+			)
 			if run_death_reaper_cb.is_valid():
 				run_death_reaper_cb.call()
 
 	if own_half_env != null and own_half_env.owner_is_player == for_player:
 		var pwr: int = maxi(1, own_half_env.power)
 		if own_half_env.effect_id == "ally_heal" or own_half_env.effect_id == "gluttony_feast":
+			var healed_ids: Array[int] = []
 			for u: CardInstance in own_board:
 				if u != null and u.current_health > 0 and not u.is_dormant():
 					AbilityResolver.heal_unit(commands, u, pwr, for_player)
-			commands.append(VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, pwr, own_half_env.id))
+					healed_ids.append(u.instance_id)
+			if not healed_ids.is_empty():
+				commands.append(
+					VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, pwr, own_half_env.id)
+						.with_affected_ids(healed_ids)
+				)
 		elif own_half_env.effect_id == "ally_buff" or own_half_env.effect_id == "wrath_surge":
+			var buffed_ids: Array[int] = []
 			for u: CardInstance in own_board:
 				if u != null and u.current_health > 0 and not u.is_dormant():
 					AbilityResolver.add_stats(u, pwr, pwr)
-			commands.append(VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, pwr, own_half_env.id))
+					buffed_ids.append(u.instance_id)
+			if not buffed_ids.is_empty():
+				commands.append(
+					VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, pwr, own_half_env.id)
+						.with_affected_ids(buffed_ids)
+						.with_unit_deltas(pwr, pwr, pwr)
+				)
 
 	if state.player_half_env != null and state.player_half_env.owner_is_player == for_player:
 		state.player_half_env.remaining_turns -= 1

@@ -58,6 +58,92 @@ func _build_visual_spell(def: CardDefinition) -> SpellDefinition:
 	return sp_copy
 
 
+func _build_visual_spell_from_cmd(def: CardDefinition, cmd: VisualCommand) -> SpellDefinition:
+	if cmd != null and cmd.spell_id != "":
+		var snap_sp: SpellDefinition = GameData.get_spell(cmd.spell_id)
+		if snap_sp != null:
+			var snap_copy: SpellDefinition = snap_sp.duplicate()
+			snap_copy.spell_level = maxi(1, cmd.spell_level)
+			return snap_copy
+	return _build_visual_spell(def)
+
+
+func _apply_unit_deltas(u: CardInstance, cmd: VisualCommand) -> void:
+	if u == null or not cmd.has_explicit_deltas:
+		return
+	u.current_attack += cmd.atk_delta
+	u.current_health += cmd.hp_delta
+	u.max_health += cmd.max_hp_delta
+
+
+func _apply_hero_deltas(v_state: BattleState, target_is_player: bool, cmd: VisualCommand) -> void:
+	if v_state == null or not cmd.has_explicit_deltas:
+		return
+	if target_is_player:
+		v_state.player_armor = maxi(0, v_state.player_armor + cmd.armor_delta)
+		v_state.player_hp += cmd.hp_delta
+	else:
+		v_state.enemy_armor = maxi(0, v_state.enemy_armor + cmd.armor_delta)
+		v_state.enemy_hp += cmd.hp_delta
+
+
+func _apply_mana_deltas(v_state: BattleState, is_player: bool, cmd: VisualCommand) -> void:
+	if v_state == null or not cmd.has_explicit_deltas:
+		return
+	var max_cap: int = v_state.config.max_mana_cap if v_state.config != null else 10
+	if is_player:
+		if cmd.max_mana_delta != 0:
+			v_state.player_max_mana = clampi(v_state.player_max_mana + cmd.max_mana_delta, 0, max_cap)
+		if cmd.locked_mana_delta != 0:
+			v_state.player_locked_mana = maxi(0, v_state.player_locked_mana + cmd.locked_mana_delta)
+		if cmd.mana_delta != 0:
+			v_state.player_mana = clampi(v_state.player_mana + cmd.mana_delta, 0, max_cap)
+	else:
+		if cmd.max_mana_delta != 0:
+			v_state.enemy_max_mana = clampi(v_state.enemy_max_mana + cmd.max_mana_delta, 0, max_cap)
+		if cmd.locked_mana_delta != 0:
+			v_state.enemy_locked_mana = maxi(0, v_state.enemy_locked_mana + cmd.locked_mana_delta)
+		if cmd.mana_delta != 0:
+			v_state.enemy_mana = clampi(v_state.enemy_mana + cmd.mana_delta, 0, max_cap)
+
+
+func _apply_status_overrides(u: CardInstance, cmd: VisualCommand) -> void:
+	if u == null or not cmd.has_explicit_deltas:
+		return
+	if cmd.cooldown_override >= 0:
+		u.spell_cooldown_left = cmd.cooldown_override
+	if cmd.stun_turns_override >= 0:
+		u.stun_turns_left = cmd.stun_turns_override
+	if cmd.actions_left_override >= 0:
+		u.actions_left = cmd.actions_left_override
+
+
+func _pop_deck_def(deck: Array[CardDefinition], def_id: String) -> CardDefinition:
+	if deck.is_empty():
+		return null
+	var top: CardDefinition = deck[deck.size() - 1]
+	if def_id == "" or (top != null and top.id == def_id):
+		return deck.pop_back()
+	for i in range(deck.size() - 1, -1, -1):
+		var candidate: CardDefinition = deck[i]
+		if candidate != null and candidate.id == def_id:
+			deck.remove_at(i)
+			return candidate
+	return null
+
+
+func _remove_hand_card_by_id(v_state: BattleState, card_id: int, is_player: bool) -> CardInstance:
+	if v_state == null or card_id < 0:
+		return null
+	var hand: Array[CardInstance] = v_state.player_hand if is_player else v_state.enemy_hand
+	for i in range(hand.size()):
+		if hand[i] != null and hand[i].instance_id == card_id:
+			var removed: CardInstance = hand[i]
+			hand.remove_at(i)
+			return removed
+	return null
+
+
 func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 	match cmd.type:
 		VisualCommand.Type.TURN_STARTED:
@@ -65,16 +151,24 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			v_state.cards_played_this_turn = 0
 			v_state.spells_cast_this_turn = 0
 			v_state.turn_number = cmd.value
+			var max_cap: int = v_state.config.max_mana_cap if v_state.config != null else 10
+			var start_mana: int = v_state.config.start_mana if v_state.config != null else 1
 			if cmd.is_player:
 				v_state.player_turns_taken += 1
-				v_state.player_max_mana = mini(v_state.player_max_mana + 1, v_state.config.max_mana_cap) if v_state.player_turns_taken > 1 else v_state.config.start_mana
-				v_state.player_mana = v_state.player_max_mana
-				v_state.player_locked_mana = 0
+				if cmd.has_explicit_deltas:
+					_apply_mana_deltas(v_state, true, cmd)
+				else:
+					v_state.player_max_mana = mini(v_state.player_max_mana + 1, max_cap) if v_state.player_turns_taken > 1 else start_mana
+					v_state.player_mana = v_state.player_max_mana
+					v_state.player_locked_mana = 0
 			else:
 				v_state.enemy_turns_taken += 1
-				v_state.enemy_max_mana = mini(v_state.enemy_max_mana + 1, v_state.config.max_mana_cap) if v_state.enemy_turns_taken > 1 else v_state.config.start_mana
-				v_state.enemy_mana = v_state.enemy_max_mana
-				v_state.enemy_locked_mana = 0
+				if cmd.has_explicit_deltas:
+					_apply_mana_deltas(v_state, false, cmd)
+				else:
+					v_state.enemy_max_mana = mini(v_state.enemy_max_mana + 1, max_cap) if v_state.enemy_turns_taken > 1 else start_mana
+					v_state.enemy_mana = v_state.enemy_max_mana
+					v_state.enemy_locked_mana = 0
 
 			var ended_board: Array[CardInstance] = v_state.enemy_board if cmd.is_player else v_state.player_board
 			for u in ended_board:
@@ -87,8 +181,10 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 					u.turns_on_board += 1
 					if u.dormant_turns_left > 0:
 						u.dormant_turns_left -= 1
-						u.actions_left = 0
-					elif u.fire_mage_spent:
+						if u.dormant_turns_left > 0:
+							u.actions_left = 0
+							continue
+					if u.fire_mage_spent:
 						u.actions_left = 0
 					else:
 						u.actions_left = 0 if u.is_stunned else u.get_max_actions_per_turn()
@@ -98,32 +194,50 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			await _wait_step(0.5)
 
 		VisualCommand.Type.MANA_CHANGED:
-			if cmd.is_player:
-				v_state.player_mana = cmd.value
+			if cmd.has_explicit_deltas:
+				_apply_mana_deltas(v_state, cmd.is_player, cmd)
+			elif cmd.is_player:
+				v_state.player_mana = maxi(0, cmd.value)
 			else:
-				v_state.enemy_mana = cmd.value
+				v_state.enemy_mana = maxi(0, cmd.value)
 			_sync_views(v_state)
 
 		VisualCommand.Type.MANA_LOCKED_CHANGED:
-			if cmd.is_player:
-				v_state.player_locked_mana = cmd.value
+			if cmd.has_explicit_deltas:
+				_apply_mana_deltas(v_state, cmd.is_player, cmd)
+			elif cmd.is_player:
+				v_state.player_locked_mana = maxi(0, cmd.value)
 			else:
-				v_state.enemy_locked_mana = cmd.value
+				v_state.enemy_locked_mana = maxi(0, cmd.value)
+			_sync_views(v_state)
+			await _wait_step(0.3)
+
+		VisualCommand.Type.DECK_RESHUFFLED:
+			var r_deck: Array[CardDefinition] = v_state.player_deck if cmd.is_player else v_state.enemy_deck
+			var r_discard: Array[CardDefinition] = v_state.player_discard if cmd.is_player else v_state.enemy_discard
+			r_deck.append_array(r_discard)
+			r_discard.clear()
+			_sync_views(v_state)
+
+		VisualCommand.Type.CARD_BURNED:
+			var b_deck: Array[CardDefinition] = v_state.player_deck if cmd.is_player else v_state.enemy_deck
+			var b_discard: Array[CardDefinition] = v_state.player_discard if cmd.is_player else v_state.enemy_discard
+			var burned_def: CardDefinition = _pop_deck_def(b_deck, cmd.tag)
+			if burned_def == null and cmd.tag != "":
+				burned_def = GameData.get_creature(cmd.tag)
+			if burned_def != null:
+				b_discard.append(burned_def)
 			_sync_views(v_state)
 			await _wait_step(0.3)
 
 		VisualCommand.Type.CARD_DRAWN:
 			var deck: Array[CardDefinition] = v_state.player_deck if cmd.is_player else v_state.enemy_deck
 			var hand: Array[CardInstance] = v_state.player_hand if cmd.is_player else v_state.enemy_hand
-			var drawn_def: CardDefinition = null
-			if not deck.is_empty():
-				var popped: CardDefinition = deck.pop_back()
-				if popped != null and popped.id == cmd.tag:
-					drawn_def = popped
+			var drawn_def: CardDefinition = _pop_deck_def(deck, cmd.tag)
 			if drawn_def == null:
 				drawn_def = GameData.get_creature(cmd.tag)
 			if drawn_def != null:
-				var sp: SpellDefinition = _build_visual_spell(drawn_def)
+				var sp: SpellDefinition = _build_visual_spell_from_cmd(drawn_def, cmd)
 				hand.append(CardInstance.create_creature(cmd.source_id, drawn_def, cmd.is_player, sp))
 			_sync_views(v_state)
 
@@ -145,6 +259,8 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			await _wait_step(0.45)
 
 		VisualCommand.Type.TRAP_TRIGGERED:
+			var t_deck: Array[CardDefinition] = v_state.player_deck if cmd.is_player else v_state.enemy_deck
+			_pop_deck_def(t_deck, cmd.tag)
 			_sync_views(v_state)
 			if board_view != null:
 				var target_ctrl: Control = (board_view.top_hud_label as Control) if cmd.is_player else (board_view.enemy_hero_btn as Control)
@@ -156,10 +272,13 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			var corrupt_card: CardInstance = _find_hand_card_by_id(v_state, cmd.source_id)
 			if corrupt_card != null:
 				corrupt_card.is_corrupted = true
-				var bonus: int = maxi(2, cmd.value)
-				corrupt_card.current_attack += bonus
-				corrupt_card.current_health += bonus
-				corrupt_card.max_health += bonus
+				if cmd.has_explicit_deltas:
+					_apply_unit_deltas(corrupt_card, cmd)
+				else:
+					var bonus: int = maxi(2, cmd.value)
+					corrupt_card.current_attack += bonus
+					corrupt_card.current_health += bonus
+					corrupt_card.max_health += bonus
 			_sync_views(v_state)
 			await _wait_step(0.35)
 
@@ -169,9 +288,12 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 				infuse_card.infuse_progress = cmd.value
 				if cmd.tag == "infused" and not infuse_card.is_infused:
 					infuse_card.is_infused = true
-					infuse_card.current_attack += 3
-					infuse_card.current_health += 3
-					infuse_card.max_health += 3
+					if cmd.has_explicit_deltas:
+						_apply_unit_deltas(infuse_card, cmd)
+					else:
+						infuse_card.current_attack += 3
+						infuse_card.current_health += 3
+						infuse_card.max_health += 3
 			_sync_views(v_state)
 			await _wait_step(0.35)
 
@@ -197,12 +319,16 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			if summoned_inst == null:
 				var def: CardDefinition = GameData.get_creature(cmd.tag)
 				if def != null:
-					var sp: SpellDefinition = _build_visual_spell(def)
+					var sp: SpellDefinition = _build_visual_spell_from_cmd(def, cmd)
 					summoned_inst = CardInstance.create_creature(cmd.source_id, def, cmd.is_player, sp)
 
 			if summoned_inst != null and cmd.slot_index >= 0 and cmd.slot_index < board.size():
 				summoned_inst.turns_on_board = 0
-				if summoned_inst.bound_spell == null and summoned_inst.creature_def != null and summoned_inst.creature_def.default_spell_id != "":
+				if cmd.spell_id != "":
+					var need_snap: bool = summoned_inst.bound_spell == null or summoned_inst.bound_spell.id != cmd.spell_id or summoned_inst.bound_spell.spell_level != maxi(1, cmd.spell_level)
+					if need_snap:
+						summoned_inst.bound_spell = _build_visual_spell_from_cmd(summoned_inst.creature_def, cmd)
+				elif summoned_inst.bound_spell == null and summoned_inst.creature_def != null and summoned_inst.creature_def.default_spell_id != "":
 					summoned_inst.bound_spell = _build_visual_spell(summoned_inst.creature_def)
 				summoned_inst.spell_cooldown_left = 0
 				var has_immediate_atk: bool = summoned_inst.has_charge() or summoned_inst.has_rush()
@@ -217,20 +343,33 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 		VisualCommand.Type.SPELL_CAST:
 			var caster_slot: BoardSlot = _get_slot(cmd.is_player, cmd.slot_index)
 			var board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
-			if cmd.slot_index >= 0 and cmd.slot_index < board.size() and board[cmd.slot_index] != null:
-				var caster: CardInstance = board[cmd.slot_index]
-				if caster.bound_spell != null:
+			var caster: CardInstance = null
+			if cmd.slot_index >= 0 and cmd.slot_index < board.size():
+				caster = board[cmd.slot_index]
+			if caster == null and cmd.source_id >= 0:
+				caster = v_state.find_unit_by_id(cmd.source_id)
+			if caster != null:
+				if cmd.has_explicit_deltas and cmd.cooldown_override >= 0:
+					caster.spell_cooldown_left = cmd.cooldown_override
+				elif caster.bound_spell != null:
 					caster.spell_cooldown_left = maxi(1, caster.bound_spell.cooldown_turns)
-					if cmd.target_id >= 0:
-						var target_u: CardInstance = v_state.find_unit_by_id(cmd.target_id)
-						if target_u != null:
-							if caster.bound_spell.effect_type == SpellDefinition.EffectType.BUFF_STATS:
-								target_u.current_attack += cmd.value
-								target_u.current_health += cmd.value
-								target_u.max_health += cmd.value
-							elif caster.bound_spell.effect_type == SpellDefinition.EffectType.STUN_CONTROL:
-								target_u.stun_turns_left = maxi(target_u.stun_turns_left, 1)
-								target_u.actions_left = 0
+			if cmd.target_id >= 0:
+				var target_u: CardInstance = v_state.find_unit_by_id(cmd.target_id)
+				if target_u != null:
+					if cmd.has_explicit_deltas:
+						_apply_unit_deltas(target_u, cmd)
+						if cmd.stun_turns_override >= 0:
+							target_u.stun_turns_left = cmd.stun_turns_override
+						if cmd.actions_left_override >= 0:
+							target_u.actions_left = cmd.actions_left_override
+					elif caster != null and caster.bound_spell != null:
+						if caster.bound_spell.effect_type == SpellDefinition.EffectType.BUFF_STATS:
+							target_u.current_attack += cmd.value
+							target_u.current_health += cmd.value
+							target_u.max_health += cmd.value
+						elif caster.bound_spell.effect_type == SpellDefinition.EffectType.STUN_CONTROL:
+							target_u.stun_turns_left = maxi(target_u.stun_turns_left, 1)
+							target_u.actions_left = 0
 			_sync_views(v_state)
 			var dir_y: float = -16.0 if cmd.is_player else 16.0
 			await _pulse_control(caster_slot, Vector2(0.0, dir_y))
@@ -238,27 +377,34 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 		VisualCommand.Type.ATTACK_EXECUTED:
 			var atk_unit: CardInstance = v_state.find_unit_by_id(cmd.source_id)
 			if atk_unit != null:
-				atk_unit.actions_left = maxi(0, atk_unit.actions_left - 1)
+				if cmd.has_explicit_deltas and cmd.actions_left_override >= 0:
+					atk_unit.actions_left = cmd.actions_left_override
+				else:
+					atk_unit.actions_left = maxi(0, atk_unit.actions_left - 1)
 			var atk_slot: BoardSlot = _find_slot_by_unit_id(cmd.source_id)
 			var dir_y: float = -22.0 if cmd.is_player else 22.0
 			await _pulse_control(atk_slot, Vector2(0.0, dir_y))
 
 		VisualCommand.Type.DAMAGE_DEALT:
 			if cmd.target_id < 0:
-				if cmd.is_player:
+				var target_is_player: bool = not cmd.is_player
+				if cmd.has_explicit_deltas:
+					_apply_hero_deltas(v_state, target_is_player, cmd)
+				elif cmd.is_player:
 					v_state.enemy_hp -= cmd.value
-					_sync_views(v_state)
-					if board_view != null:
-						await _shake_control(board_view.enemy_hero_btn)
 				else:
 					v_state.player_hp -= cmd.value
-					_sync_views(v_state)
-					if board_view != null:
-						await _shake_control(board_view.top_hud_label)
+				_sync_views(v_state)
+				if board_view != null:
+					var hero_ctrl: Control = (board_view.enemy_hero_btn as Control) if cmd.is_player else (board_view.top_hud_label as Control)
+					await _shake_control(hero_ctrl)
 			else:
 				var target_u: CardInstance = v_state.find_unit_by_id(cmd.target_id)
 				if target_u != null:
-					target_u.current_health -= cmd.value
+					if cmd.has_explicit_deltas:
+						_apply_unit_deltas(target_u, cmd)
+					else:
+						target_u.current_health -= cmd.value
 				_sync_views(v_state)
 				var def_slot: BoardSlot = _find_slot_by_unit_id(cmd.target_id)
 				await _shake_control(def_slot)
@@ -286,9 +432,15 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			if cmd.target_id >= 0:
 				var healed_u: CardInstance = v_state.find_unit_by_id(cmd.target_id)
 				if healed_u != null:
-					healed_u.current_health = mini(healed_u.current_health + cmd.value, healed_u.max_health)
+					if cmd.has_explicit_deltas:
+						_apply_unit_deltas(healed_u, cmd)
+					else:
+						healed_u.current_health = mini(healed_u.current_health + cmd.value, healed_u.max_health)
+			elif cmd.has_explicit_deltas:
+				_apply_hero_deltas(v_state, cmd.is_player, cmd)
 			elif cmd.is_player:
-				v_state.player_hp = mini(v_state.player_hp + cmd.value, v_state.config.player_start_hp)
+				var p_cap: int = maxi(v_state.player_max_hp, v_state.config.player_start_hp) if v_state.config != null else v_state.player_max_hp
+				v_state.player_hp = mini(v_state.player_hp + cmd.value, p_cap)
 			else:
 				v_state.enemy_hp = mini(v_state.enemy_hp + cmd.value, v_state.enemy_max_hp)
 			_sync_views(v_state)
@@ -297,7 +449,11 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			var dead_slot: BoardSlot = _get_slot(cmd.is_player, cmd.slot_index)
 			await _fade_out_slot(dead_slot)
 			var board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
+			var discard: Array[CardDefinition] = v_state.player_discard if cmd.is_player else v_state.enemy_discard
 			if cmd.slot_index >= 0 and cmd.slot_index < board.size():
+				var dead_u: CardInstance = board[cmd.slot_index]
+				if dead_u != null and dead_u.creature_def != null:
+					discard.append(dead_u.creature_def)
 				board[cmd.slot_index] = null
 			if dead_slot != null and is_instance_valid(dead_slot):
 				dead_slot.modulate = Color.WHITE
@@ -328,8 +484,37 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 				await _wait_step(0.35)
 
 		VisualCommand.Type.ABILITY_TRIGGERED:
+			if cmd.has_explicit_deltas:
+				if cmd.tag == "absorb" or cmd.tag == "magnetic":
+					var merged_target: CardInstance = v_state.find_unit_by_id(cmd.source_id)
+					var merged_card: CardInstance = _remove_hand_card_by_id(v_state, cmd.target_id, cmd.is_player)
+					if merged_target != null:
+						_apply_unit_deltas(merged_target, cmd)
+						if merged_card != null:
+							merged_target.merge_tags_from(merged_card.active_tags)
+				elif cmd.tag == "adj_buff" or cmd.tag == "death_buff":
+					for uid: int in cmd.affected_ids:
+						var aoe_u: CardInstance = v_state.find_unit_by_id(uid)
+						if aoe_u != null:
+							_apply_unit_deltas(aoe_u, cmd)
+							_apply_status_overrides(aoe_u, cmd)
+				else:
+					if cmd.tag == "devour" or cmd.tag == "sacrifice" or cmd.tag == "lucifer_pride":
+						for victim_id: int in cmd.affected_ids:
+							var victim_u: CardInstance = v_state.find_unit_by_id(victim_id)
+							if victim_u != null:
+								victim_u.current_health = 0
+					var src_u: CardInstance = v_state.find_unit_by_id(cmd.source_id)
+					if src_u != null:
+						if cmd.tag == "fire_mage_charge":
+							src_u.fire_mage_charging = false
+							src_u.fire_mage_spent = true
+						_apply_unit_deltas(src_u, cmd)
+						_apply_status_overrides(src_u, cmd)
 			_sync_views(v_state)
 			var ab_slot: BoardSlot = _find_slot_by_unit_id(cmd.source_id)
+			if ab_slot == null and cmd.slot_index >= 0:
+				ab_slot = _get_slot(cmd.is_player, cmd.slot_index)
 			if ab_slot != null:
 				await _pulse_control(ab_slot, Vector2(0.0, -10.0))
 
@@ -342,7 +527,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 		VisualCommand.Type.ENV_ACTIVATED:
 			var prep_act: ZoneEffect = v_state.player_prepared_env if cmd.is_player else v_state.enemy_prepared_env
 			var env_copy: ZoneEffect = null
-			if prep_act != null:
+			if prep_act != null and (cmd.tag == "" or prep_act.id == cmd.tag):
 				prep_act.current_progress = 0
 				env_copy = prep_act.clone_runtime()
 			elif cmd.tag != "":
@@ -369,7 +554,13 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 
 		VisualCommand.Type.ENV_TICKED:
 			var own_half: ZoneEffect = v_state.player_half_env if cmd.is_player else v_state.enemy_half_env
-			if own_half != null and own_half.id == cmd.tag and own_half.owner_is_player == cmd.is_player:
+			if cmd.has_explicit_deltas:
+				if cmd.has_unit_stat_delta():
+					for uid: int in cmd.affected_ids:
+						var env_u: CardInstance = v_state.find_unit_by_id(uid)
+						if env_u != null:
+							_apply_unit_deltas(env_u, cmd)
+			elif own_half != null and own_half.id == cmd.tag and own_half.owner_is_player == cmd.is_player:
 				if own_half.effect_id == "ally_buff" or own_half.effect_id == "wrath_surge":
 					var pwr: int = maxi(1, cmd.value)
 					var own_board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
@@ -534,12 +725,12 @@ func _format_command(cmd: VisualCommand, state: BattleState) -> String:
 			return _format_safe_0("LOG_DEATHRATTLE")
 		VisualCommand.Type.ABILITY_TRIGGERED:
 			var ab_name_key: String = TraitRegistry.get_name_key(cmd.tag)
-			var ab_name: String = cmd.tag
-			if ab_name_key != "":
-				var localized_ab: String = tr(ab_name_key)
-				if localized_ab != ab_name_key:
-					ab_name = localized_ab
-			return _format_safe_1("LOG_ABILITY_TRIGGERED", ab_name)
+			if ab_name_key == "":
+				return ""
+			var localized_ab: String = tr(ab_name_key)
+			if localized_ab == ab_name_key:
+				return ""
+			return _format_safe_1("LOG_ABILITY_TRIGGERED", localized_ab)
 		VisualCommand.Type.CARD_CORRUPTED:
 			return _format_safe_0("LOG_CARD_CORRUPTED")
 		VisualCommand.Type.CARD_INFUSED:
