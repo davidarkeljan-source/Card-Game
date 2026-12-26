@@ -5,17 +5,10 @@ signal end_turn_pressed
 
 const SLOT_SCENE: PackedScene = preload("res://board/board_slot.tscn")
 const CARD_SCENE: PackedScene = preload("res://board/card_widget.tscn")
-const ENV_ART_DIR: String = "res://assets/environments/"
-const ENV_ART_EXTENSIONS: Array[String] = ["png", "webp", "jpg"]
-const MAX_LOG_ENTRIES: int = 35
-const ALTAR_SQUARE_SIZE: float = 190.0
-const ALTAR_MARGIN: float = 16.0
 const HAND_CARD_WIDTH: float = 190.0
 const TABLE_CAPTURE_PAD_X: float = 34.0
 const TABLE_CAPTURE_PAD_Y: float = 18.0
 const HERO_BADGE_SIZE: Vector2 = Vector2(78.0, 42.0)
-
-static var _env_art_cache: Dictionary = {}
 
 var sys: ActionSystem
 var visual_queue: VisualQueue = null
@@ -25,9 +18,6 @@ var selected_player_slot: int = -1
 var selected_spell_caster_slot: int = -1
 var last_inspected_card: CardInstance = null
 var victory_reward: Dictionary = {}
-var log_history: Array[String] = []
-var is_log_expanded: bool = false
-
 var _ui_built: bool = false
 
 var top_hud_label: Label
@@ -39,8 +29,7 @@ var end_btn: Button
 var context_spell_btn: Button
 var log_last_label: Label
 var log_toggle_btn: Button
-var log_drawer_panel: PanelContainer
-var log_history_label: Label
+var log_drawer: BattleLogDrawer
 var lanes_vbox: VBoxContainer
 var enemy_lane: HBoxContainer
 var player_lane: HBoxContainer
@@ -57,15 +46,7 @@ var _enemy_hero_style_normal: StyleBoxFlat
 var _enemy_hero_style_hover: StyleBoxFlat
 var _enemy_hero_style_target: StyleBoxFlat
 
-var altar_square: PanelContainer
-var _altar_style: StyleBoxFlat
-var _altar_bg_rect: ColorRect
-var _altar_image: TextureRect
-var _altar_fill_rect: ColorRect
-var _altar_name_panel: PanelContainer
-var _altar_name_label: Label
-var _altar_charge_panel: PanelContainer
-var _altar_charge_label: Label
+var altar_square: AltarPanel
 
 var enemy_env_indicator: PanelContainer
 var _enemy_env_style: StyleBoxFlat
@@ -83,22 +64,12 @@ func setup_view(p_sys: ActionSystem) -> void:
 	sys = p_sys
 	display_state = null
 	victory_reward.clear()
-	log_history.clear()
-	is_log_expanded = false
 	_clear_selection()
-	if not EventBus.battle_log_message.is_connected(_on_battle_log_message):
-		EventBus.battle_log_message.connect(_on_battle_log_message)
 	_build_ui()
 	if return_hub_btn != null:
 		return_hub_btn.visible = false
-	if log_drawer_panel != null:
-		log_drawer_panel.visible = false
-	if log_toggle_btn != null:
-		log_toggle_btn.text = tr("UI_LOG_HISTORY_SHOW")
-	if log_last_label != null:
-		log_last_label.text = tr("UI_LOG_EMPTY")
-	if log_history_label != null:
-		log_history_label.text = ""
+	if log_drawer != null:
+		log_drawer.reset()
 	refresh_all()
 
 
@@ -251,7 +222,7 @@ func _build_ui() -> void:
 	enemy_lane.mouse_filter = Control.MOUSE_FILTER_PASS
 	lanes_vbox.add_child(enemy_lane)
 
-	var e_ind: Dictionary = _build_env_indicator()
+	var e_ind: Dictionary = AltarPanel.create_env_indicator()
 	enemy_env_indicator = e_ind["panel"] as PanelContainer
 	_enemy_env_style = e_ind["style"] as StyleBoxFlat
 	_enemy_env_label = e_ind["label"] as Label
@@ -274,7 +245,7 @@ func _build_ui() -> void:
 	player_lane.mouse_filter = Control.MOUSE_FILTER_PASS
 	lanes_vbox.add_child(player_lane)
 
-	var p_ind: Dictionary = _build_env_indicator()
+	var p_ind: Dictionary = AltarPanel.create_env_indicator()
 	player_env_indicator = p_ind["panel"] as PanelContainer
 	_player_env_style = p_ind["style"] as StyleBoxFlat
 	_player_env_label = p_ind["label"] as Label
@@ -333,13 +304,8 @@ func _build_ui() -> void:
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_bar.add_child(hint_label)
 
-	log_last_label = Label.new()
-	log_last_label.text = tr("UI_LOG_EMPTY")
-	log_last_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	log_last_label.clip_text = true
-	log_last_label.add_theme_font_size_override("font_size", 16)
-	log_last_label.modulate = Color(0.76, 0.89, 1.0, 0.92)
-	log_last_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_drawer = BattleLogDrawer.new()
+	log_last_label = log_drawer.create_last_label()
 	bottom_bar.add_child(log_last_label)
 
 	context_spell_btn = Button.new()
@@ -349,11 +315,7 @@ func _build_ui() -> void:
 	context_spell_btn.pressed.connect(_on_context_spell_pressed)
 	bottom_bar.add_child(context_spell_btn)
 
-	log_toggle_btn = Button.new()
-	log_toggle_btn.text = tr("UI_LOG_HISTORY_SHOW")
-	log_toggle_btn.custom_minimum_size = Vector2(160.0, 44.0)
-	log_toggle_btn.add_theme_font_size_override("font_size", 16)
-	log_toggle_btn.pressed.connect(_on_toggle_log_drawer)
+	log_toggle_btn = log_drawer.create_toggle_button()
 	bottom_bar.add_child(log_toggle_btn)
 
 	# 4. Увеличенная зона руки (слева оставлено место под квадрат Алтаря)
@@ -364,7 +326,7 @@ func _build_ui() -> void:
 	root_vbox.add_child(bottom_area)
 
 	var altar_spacer := Control.new()
-	altar_spacer.custom_minimum_size = Vector2(ALTAR_SQUARE_SIZE + ALTAR_MARGIN, 0.0)
+	altar_spacer.custom_minimum_size = Vector2(AltarPanel.SQUARE_SIZE + AltarPanel.MARGIN, 0.0)
 	altar_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_area.add_child(altar_spacer)
 
@@ -380,29 +342,12 @@ func _build_ui() -> void:
 		hand_widgets.append(_create_hand_widget())
 
 	# 5. Квадрат Алтаря окружения в нижнем левом углу
-	_build_altar_square()
+	altar_square = AltarPanel.new()
+	altar_square.activate_requested.connect(_on_altar_activate_requested)
+	add_child(altar_square)
 
 	# 6. Выдвижная история боя над нижней панелью
-	log_drawer_panel = PanelContainer.new()
-	log_drawer_panel.visible = false
-	log_drawer_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	log_drawer_panel.offset_left = -620.0
-	log_drawer_panel.offset_top = -590.0
-	log_drawer_panel.offset_right = -18.0
-	log_drawer_panel.offset_bottom = -360.0
-	log_drawer_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(log_drawer_panel)
-
-	var scroll := ScrollContainer.new()
-	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	log_drawer_panel.add_child(scroll)
-
-	log_history_label = Label.new()
-	log_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	log_history_label.custom_minimum_size = Vector2(580.0, 0.0)
-	log_history_label.add_theme_font_size_override("font_size", 16)
-	log_history_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scroll.add_child(log_history_label)
+	add_child(log_drawer)
 
 	inspect_popup = CardInspectPopup.new()
 	add_child(inspect_popup)
@@ -510,130 +455,6 @@ func _refresh_enemy_hero_style(st: BattleState) -> void:
 	enemy_hero_btn.add_theme_stylebox_override("normal", _enemy_hero_style_target if is_targetable else _enemy_hero_style_normal)
 
 
-func _build_env_indicator() -> Dictionary:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(42.0, 88.0)
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.14, 0.17, 0.18, 0.55)
-	style.border_color = Color(0.32, 0.36, 0.38, 0.55)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	panel.add_theme_stylebox_override("panel", style)
-
-	var lbl := Label.new()
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 16)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(lbl)
-
-	return {
-		"panel": panel,
-		"style": style,
-		"label": lbl
-	}
-
-
-func _build_altar_square() -> void:
-	altar_square = PanelContainer.new()
-	altar_square.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	altar_square.offset_left = ALTAR_MARGIN
-	altar_square.offset_bottom = -ALTAR_MARGIN
-	altar_square.offset_right = ALTAR_MARGIN + ALTAR_SQUARE_SIZE
-	altar_square.offset_top = -(ALTAR_MARGIN + ALTAR_SQUARE_SIZE)
-	altar_square.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	altar_square.mouse_filter = Control.MOUSE_FILTER_STOP
-	altar_square.gui_input.connect(_on_altar_square_gui_input)
-
-	_altar_style = StyleBoxFlat.new()
-	_altar_style.bg_color = Color(0.18, 0.16, 0.24, 0.96)
-	_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
-	_altar_style.set_border_width_all(3)
-	_altar_style.set_corner_radius_all(12)
-	altar_square.add_theme_stylebox_override("panel", _altar_style)
-	add_child(altar_square)
-
-	var layer := Control.new()
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	altar_square.add_child(layer)
-
-	_altar_bg_rect = ColorRect.new()
-	_altar_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_altar_bg_rect.color = Color(0.22, 0.20, 0.28, 1.0)
-	_altar_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_altar_bg_rect)
-
-	_altar_image = TextureRect.new()
-	_altar_image.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_altar_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_altar_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_altar_image.visible = false
-	_altar_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_altar_image)
-
-	_altar_fill_rect = ColorRect.new()
-	_altar_fill_rect.anchor_left = 0.0
-	_altar_fill_rect.anchor_right = 1.0
-	_altar_fill_rect.anchor_top = 1.0
-	_altar_fill_rect.anchor_bottom = 1.0
-	_altar_fill_rect.color = Color(0.45, 0.65, 0.96, 0.26)
-	_altar_fill_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_altar_fill_rect)
-
-	_altar_name_panel = PanelContainer.new()
-	_altar_name_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_altar_name_panel.offset_left = 8.0
-	_altar_name_panel.offset_right = -8.0
-	_altar_name_panel.offset_top = 8.0
-	_altar_name_panel.offset_bottom = 54.0
-	_altar_name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name_style := StyleBoxFlat.new()
-	name_style.bg_color = Color(0.06, 0.06, 0.10, 0.78)
-	name_style.set_corner_radius_all(6)
-	name_style.content_margin_left = 4
-	name_style.content_margin_right = 4
-	name_style.content_margin_top = 3
-	name_style.content_margin_bottom = 3
-	_altar_name_panel.add_theme_stylebox_override("panel", name_style)
-	layer.add_child(_altar_name_panel)
-
-	_altar_name_label = Label.new()
-	_altar_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_altar_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_altar_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_altar_name_label.max_lines_visible = 2
-	_altar_name_label.add_theme_font_size_override("font_size", 14)
-	_altar_name_label.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88, 1.0))
-	_altar_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_altar_name_panel.add_child(_altar_name_label)
-
-	_altar_charge_panel = PanelContainer.new()
-	_altar_charge_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_altar_charge_panel.offset_left = 14.0
-	_altar_charge_panel.offset_right = -14.0
-	_altar_charge_panel.offset_top = -46.0
-	_altar_charge_panel.offset_bottom = -8.0
-	_altar_charge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var charge_style := StyleBoxFlat.new()
-	charge_style.bg_color = Color(0.06, 0.08, 0.10, 0.82)
-	charge_style.set_corner_radius_all(8)
-	charge_style.content_margin_left = 6
-	charge_style.content_margin_right = 6
-	_altar_charge_panel.add_theme_stylebox_override("panel", charge_style)
-	layer.add_child(_altar_charge_panel)
-
-	_altar_charge_label = Label.new()
-	_altar_charge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_altar_charge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_altar_charge_label.add_theme_font_size_override("font_size", 20)
-	_altar_charge_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	_altar_charge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_altar_charge_panel.add_child(_altar_charge_label)
-
-
 func _create_hand_widget() -> CardWidget:
 	var widget: CardWidget = CARD_SCENE.instantiate()
 	widget.visible = false
@@ -667,9 +488,10 @@ func refresh_all() -> void:
 	_refresh_enemy_hero_style(st)
 	hand_count_label.text = tr("UI_BATTLE_HAND") % [st.player_hand.size(), st.config.hand_limit]
 
-	_refresh_altar_square(st)
-	_update_env_indicator(st.enemy_half_env, _enemy_env_style, _enemy_env_label, enemy_env_indicator)
-	_update_env_indicator(st.player_half_env, _player_env_style, _player_env_label, player_env_indicator)
+	if altar_square != null:
+		altar_square.refresh(st)
+	AltarPanel.update_env_indicator(st.enemy_half_env, _enemy_env_style, _enemy_env_label, enemy_env_indicator)
+	AltarPanel.update_env_indicator(st.player_half_env, _player_env_style, _player_env_label, player_env_indicator)
 
 	for i in range(player_slots.size()):
 		player_slots[i].set_unit(st.player_board[i], st.player_mana)
@@ -750,133 +572,6 @@ func _refresh_drop_target_highlights(st: BattleState) -> void:
 				e_slot.set_valid_drop_target(true)
 
 
-func _refresh_altar_square(st: BattleState) -> void:
-	if altar_square == null:
-		return
-	var prep: ZoneEffect = st.player_prepared_env
-	if prep == null:
-		altar_square.visible = false
-		return
-
-	altar_square.visible = true
-	var is_active_visual: bool = st.has_player_active_env()
-	var is_ready: bool = prep.is_ready_to_activate()
-	var can_activate_now: bool = is_ready and not st.game_over and st.is_player_turn
-	var tex: Texture2D = _resolve_env_texture(prep.id, is_active_visual)
-
-	if tex != null:
-		_altar_image.texture = tex
-		_altar_image.visible = true
-		_altar_bg_rect.visible = false
-	else:
-		_altar_image.texture = null
-		_altar_image.visible = false
-		_altar_bg_rect.visible = true
-		if is_active_visual:
-			_altar_bg_rect.color = Color(0.16, 0.44, 0.34, 1.0)
-		elif is_ready:
-			_altar_bg_rect.color = Color(0.56, 0.40, 0.14, 1.0)
-		else:
-			_altar_bg_rect.color = Color(0.22, 0.20, 0.28, 1.0)
-
-	var env_name: String = tr(prep.name_key) if prep.name_key != "" else prep.id
-	_altar_name_panel.visible = not is_active_visual
-	_altar_name_label.text = env_name
-
-	_altar_charge_panel.visible = true
-	_altar_charge_label.text = "%d/%d" % [prep.current_progress, prep.target_count]
-
-	var ratio: float = clampf(float(prep.current_progress) / float(maxi(1, prep.target_count)), 0.0, 1.0)
-	_altar_fill_rect.anchor_top = 1.0 - ratio
-	if is_active_visual:
-		_altar_fill_rect.color = Color(0.24, 0.84, 0.56, 0.24)
-	elif is_ready:
-		_altar_fill_rect.color = Color(1.0, 0.82, 0.24, 0.34)
-	else:
-		_altar_fill_rect.color = Color(0.45, 0.65, 0.96, 0.26)
-
-	if is_ready:
-		_altar_style.border_color = Color(1.0, 0.82, 0.22, 1.0)
-		_altar_style.set_border_width_all(4)
-	elif is_active_visual:
-		_altar_style.border_color = Color(0.26, 0.88, 0.56, 1.0)
-		_altar_style.set_border_width_all(4)
-	else:
-		_altar_style.border_color = Color(0.48, 0.44, 0.52, 1.0)
-		_altar_style.set_border_width_all(3)
-
-	if st.game_over or not st.is_player_turn:
-		altar_square.modulate = Color(0.62, 0.62, 0.68, 0.90)
-	elif is_ready or is_active_visual:
-		altar_square.modulate = Color(1.0, 1.0, 1.0, 1.0)
-	else:
-		altar_square.modulate = Color(0.84, 0.84, 0.90, 0.95)
-	altar_square.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_activate_now else Control.CURSOR_ARROW
-
-	var tip_lines: Array[String] = [
-		tr("UI_ALTAR_CARD") % env_name,
-		_format_altar_charge_tip(prep)
-	]
-	if not st.can_accumulate_env_progress() and not is_ready:
-		tip_lines.append(tr("UI_ALTAR_WAITING"))
-	altar_square.tooltip_text = "\n".join(tip_lines)
-
-
-func _format_altar_charge_tip(prep: ZoneEffect) -> String:
-	var base_line: String = tr("UI_ALTAR_CHARGE") % [prep.current_progress, prep.target_count]
-	match prep.condition_type:
-		ZoneEffect.ConditionType.ENEMY_KILLS:
-			return "%s (%s)" % [base_line, tr_n("PLURAL_KILLS", "PLURAL_KILLS", prep.target_count) % prep.target_count]
-		ZoneEffect.ConditionType.TURNS_PASSED:
-			return "%s (%s)" % [base_line, tr_n("PLURAL_TURNS", "PLURAL_TURNS", prep.target_count) % prep.target_count]
-		ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS:
-			return "%s (%s)" % [base_line, tr_n("PLURAL_DAMAGE", "PLURAL_DAMAGE", prep.target_count) % prep.target_count]
-		_:
-			return base_line
-
-
-func _update_env_indicator(env: ZoneEffect, style: StyleBoxFlat, lbl: Label, panel: PanelContainer) -> void:
-	if env == null:
-		style.bg_color = Color(0.14, 0.17, 0.18, 0.55)
-		style.border_color = Color(0.32, 0.36, 0.38, 0.55)
-		style.set_border_width_all(2)
-		lbl.text = "–"
-		lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.60, 0.70))
-		panel.tooltip_text = tr("UI_ALTAR_EMPTY")
-		return
-
-	if env.owner_is_player:
-		style.bg_color = Color(0.14, 0.52, 0.34, 0.96)
-		style.border_color = Color(0.42, 0.96, 0.68, 1.0)
-	else:
-		style.bg_color = Color(0.58, 0.18, 0.16, 0.96)
-		style.border_color = Color(1.0, 0.48, 0.38, 1.0)
-	style.set_border_width_all(2)
-	lbl.text = "●\n%d" % env.remaining_turns
-	lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	var env_name: String = tr(env.name_key) if env.name_key != "" else env.id
-	panel.tooltip_text = tr("UI_ALTAR_HALF_FMT") % [env_name, env.remaining_turns]
-
-
-static func _resolve_env_texture(env_id: String, active_variant: bool) -> Texture2D:
-	if env_id == "":
-		return null
-	var suffix: String = "_active" if active_variant else ""
-	var cache_key: String = env_id + suffix
-	if _env_art_cache.has(cache_key):
-		return _env_art_cache[cache_key] as Texture2D
-
-	var resolved: Texture2D = null
-	for ext in ENV_ART_EXTENSIONS:
-		var candidate: String = "%s%s%s.%s" % [ENV_ART_DIR, env_id, suffix, ext]
-		if ResourceLoader.exists(candidate):
-			resolved = load(candidate) as Texture2D
-			break
-
-	_env_art_cache[cache_key] = resolved
-	return resolved
-
-
 func _refresh_hand_widgets(st: BattleState) -> void:
 	var hand_count: int = st.player_hand.size()
 	while hand_widgets.size() < hand_count:
@@ -886,7 +581,7 @@ func _refresh_hand_widgets(st: BattleState) -> void:
 		var viewport_w: float = get_viewport_rect().size.x
 		if viewport_w <= 0.0:
 			viewport_w = 1920.0
-		var avail_w: float = maxf(900.0, viewport_w - (ALTAR_SQUARE_SIZE + ALTAR_MARGIN + 36.0))
+		var avail_w: float = maxf(900.0, viewport_w - (AltarPanel.SQUARE_SIZE + AltarPanel.MARGIN + 36.0))
 		var ideal_sep: float = 8.0
 		var needed_w: float = HAND_CARD_WIDTH * float(hand_count) + ideal_sep * float(hand_count - 1)
 		if needed_w > avail_w:
@@ -1000,15 +695,13 @@ func _on_slot_double_clicked(slot: BoardSlot) -> void:
 	inspect_popup.show_card_instance(slot.unit)
 
 
-func _on_altar_square_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			accept_event()
-			if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
-				return
-			if sys.state.player_prepared_env != null and sys.state.player_prepared_env.is_ready_to_activate():
-				_on_activate_altar_pressed()
+func _on_altar_activate_requested() -> void:
+	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
+		return
+	if sys.state.player_prepared_env != null and sys.state.player_prepared_env.is_ready_to_activate():
+		await _run_player_action(func() -> bool:
+			return sys.activate_prepared_environment(true)
+		)
 
 
 func _on_context_spell_pressed() -> void:
@@ -1155,34 +848,6 @@ func _on_unit_spell_dropped(caster_slot: int, target_slot: BoardSlot) -> void:
 		await _run_player_action(func() -> bool:
 			return sys.cast_unit_spell(true, caster_slot, target_uid)
 		)
-
-
-func _on_activate_altar_pressed() -> void:
-	if _is_interaction_blocked() or sys.state.game_over or not sys.state.is_player_turn:
-		return
-	await _run_player_action(func() -> bool:
-		return sys.activate_prepared_environment(true)
-	)
-
-
-func _on_battle_log_message(text: String) -> void:
-	if text == "":
-		return
-	log_history.append(text)
-	if log_history.size() > MAX_LOG_ENTRIES:
-		log_history.pop_front()
-	if log_last_label != null:
-		log_last_label.text = text
-	if log_history_label != null:
-		log_history_label.text = "\n".join(log_history)
-
-
-func _on_toggle_log_drawer() -> void:
-	is_log_expanded = not is_log_expanded
-	if log_drawer_panel != null:
-		log_drawer_panel.visible = is_log_expanded
-	if log_toggle_btn != null:
-		log_toggle_btn.text = tr("UI_LOG_HISTORY_HIDE" if is_log_expanded else "UI_LOG_HISTORY_SHOW")
 
 
 func _clear_selection() -> void:

@@ -14,14 +14,6 @@ const OPEN_QUAD_TR: Vector2 = Vector2(0.970, 0.440)
 const OPEN_QUAD_BR: Vector2 = Vector2(1.000, 1.000)
 const OPEN_QUAD_BL: Vector2 = Vector2(0.000, 1.000)
 
-const DEBUG_HIT_RECT_COLORS: Array[Color] = [
-	Color(0.18, 0.92, 0.45, 1.0),
-	Color(1.0, 0.72, 0.16, 1.0),
-	Color(0.28, 0.78, 1.0, 1.0),
-	Color(1.0, 0.34, 0.62, 1.0),
-	Color(0.76, 0.48, 1.0, 1.0)
-]
-
 const DIALOGIC_TO_MOOD: Dictionary = {
 	"DEFAULT": "CALM",
 	"CALM": "CALM",
@@ -36,7 +28,8 @@ const DIALOGIC_TO_MOOD: Dictionary = {
 @export var debug_show_hit_rects: bool = false:
 	set(value):
 		debug_show_hit_rects = value
-		_refresh_debug_hit_rects()
+		if _debug_overlay != null:
+			_debug_overlay.set_enabled(debug_show_hit_rects)
 @export var debug_hit_rects_key: Key = KEY_F3
 
 var current_boss: BossDefinition = null
@@ -73,7 +66,7 @@ var _ambient_light_rect: TextureRect
 var _events_layer: Control
 var _board_overlay: Control
 var _hand_fan_root: Control
-var _debug_hit_rect_layer: Control
+var _debug_overlay: BossDebugOverlay = null
 var _placeholder_label: Label
 
 # HUD и попап на отдельных CanvasLayer (не затемняются и не засвечиваются)
@@ -90,7 +83,7 @@ var _inspect_popup: CardInspectPopup
 var _ambient_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
 
-# Рантайм-состояние пропов, событий, проекции стола и дебага
+# Рантайм-состояние пропов, событий и проекции стола
 var _prop_runtime: Dictionary = {}
 var _event_runtime: Dictionary = {}
 var _fan_cards: Array[Control] = []
@@ -108,8 +101,6 @@ var _float_time: float = 0.0
 var _blend_material_cache: Dictionary = {}
 var _projection_dirty: bool = true
 var _last_capture_rect: Rect2 = Rect2()
-var _debug_last_rects: Dictionary = {}
-var _debug_last_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
@@ -197,8 +188,8 @@ func sync_table_projection() -> void:
 	_table_shader_mat.set_shader_parameter("crop_rect", Vector4(_crop_rect.position.x, _crop_rect.position.y, _crop_rect.size.x, _crop_rect.size.y))
 	_table_shader_mat.set_shader_parameter("table_tint", _table_current_tint)
 	_projection_dirty = false
-	if debug_show_hit_rects and _debug_hit_rect_layer != null:
-		_debug_hit_rect_layer.queue_redraw()
+	if _debug_overlay != null:
+		_debug_overlay.set_quad_points(_last_quad_points, table_morph)
 
 
 func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) -> void:
@@ -313,15 +304,12 @@ func _build_scene_layers() -> void:
 	_hand_fan_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_overlay.add_child(_hand_fan_root)
 
-	# Отключаемый debug-слой (F3): hit_rect пропов + 4 угла трапеции стола
-	_debug_hit_rect_layer = Control.new()
-	_debug_hit_rect_layer.name = "DebugHitRectLayer"
-	_debug_hit_rect_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_debug_hit_rect_layer.z_index = 100
-	_debug_hit_rect_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_debug_hit_rect_layer.visible = debug_show_hit_rects
-	_debug_hit_rect_layer.draw.connect(_on_debug_hit_rect_layer_draw)
-	_scene_stage.add_child(_debug_hit_rect_layer)
+	# Отключаемый debug-оверлей (F3): hit_rect пропов, 4 угла трапеции и копирование в буфер
+	_debug_overlay = BossDebugOverlay.new()
+	_scene_stage.add_child(_debug_overlay)
+	_debug_overlay.setup(_prop_runtime)
+	_debug_overlay.set_context(current_boss.id if current_boss != null else "", table_morph)
+	_debug_overlay.set_enabled(debug_show_hit_rects)
 
 	# Заглушка (если конфиг сцены не задан)
 	_placeholder_label = Label.new()
@@ -417,7 +405,8 @@ func _build_scene_layers() -> void:
 	add_child(_sfx_player)
 
 	sync_table_projection()
-	_refresh_debug_hit_rects()
+	if _debug_overlay != null:
+		_debug_overlay.refresh()
 
 
 func _on_table_gui_input(event: InputEvent) -> void:
@@ -463,6 +452,8 @@ func set_boss(boss: BossDefinition) -> void:
 		else:
 			title_label.text = tr("UI_BOSS_TITLE")
 
+	if _debug_overlay != null:
+		_debug_overlay.set_context(current_boss.id if current_boss != null else "", table_morph)
 	_apply_scene_config()
 	_apply_emotion_texture("CALM")
 
@@ -494,7 +485,8 @@ func _apply_scene_config() -> void:
 		update_scene_layout()
 		_projection_dirty = true
 		sync_table_projection()
-		_refresh_debug_hit_rects()
+		if _debug_overlay != null:
+			_debug_overlay.refresh()
 		return
 
 	_placeholder_label.visible = false
@@ -538,7 +530,8 @@ func _apply_scene_config() -> void:
 	update_scene_layout()
 	_projection_dirty = true
 	sync_table_projection()
-	_refresh_debug_hit_rects()
+	if _debug_overlay != null:
+		_debug_overlay.refresh()
 
 
 func _clear_dynamic_nodes() -> void:
@@ -575,7 +568,8 @@ func _clear_dynamic_nodes() -> void:
 	_event_runtime.clear()
 	_table_flash_alpha = 0.0
 	_update_table_tint()
-	_refresh_debug_hit_rects()
+	if _debug_overlay != null:
+		_debug_overlay.refresh()
 
 
 func _build_prop(cfg: ScenePropConfig) -> void:
@@ -635,7 +629,8 @@ func _build_prop(cfg: ScenePropConfig) -> void:
 		"base_light_alpha": 0.0
 	}
 	_apply_prop_state(cfg.id, saved_state_id, true)
-	_refresh_debug_hit_rects()
+	if _debug_overlay != null:
+		_debug_overlay.refresh()
 
 
 func _on_prop_hit_gui_input(event: InputEvent, prop_id: String, hit_btn: Control) -> void:
@@ -850,17 +845,8 @@ func _process(delta: float) -> void:
 		if _projection_dirty:
 			sync_table_projection()
 
-	if _debug_hit_rect_layer != null:
-		if _debug_hit_rect_layer.visible != debug_show_hit_rects:
-			_debug_hit_rect_layer.visible = debug_show_hit_rects
-			if debug_show_hit_rects:
-				_debug_hit_rect_layer.queue_redraw()
-		if debug_show_hit_rects:
-			_sync_debug_hit_rects()
-			var mpos: Vector2 = _debug_hit_rect_layer.get_local_mouse_position()
-			if not mpos.is_equal_approx(_debug_last_mouse_pos):
-				_debug_last_mouse_pos = mpos
-				_debug_hit_rect_layer.queue_redraw()
+	if _debug_overlay != null and _debug_overlay.debug_enabled != debug_show_hit_rects:
+		_debug_overlay.set_enabled(debug_show_hit_rects)
 
 	for prop_id in _prop_runtime.keys():
 		var data: Dictionary = _prop_runtime[prop_id]
@@ -919,105 +905,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var ev: PeriodicEventConfig = (_event_runtime[ev_id] as Dictionary)["config"] as PeriodicEventConfig
 		if ev != null and ek.keycode == ev.debug_key:
 			trigger_periodic_event(ev_id)
-
-
-func _refresh_debug_hit_rects() -> void:
-	_debug_last_rects.clear()
-	if _debug_hit_rect_layer == null:
-		return
-	_debug_hit_rect_layer.visible = debug_show_hit_rects
-	if debug_show_hit_rects:
-		_sync_debug_hit_rects()
-		_debug_hit_rect_layer.queue_redraw()
-
-
-func _sync_debug_hit_rects() -> void:
-	var changed: bool = false
-	var seen_ids: Dictionary = {}
-	for prop_id_var in _prop_runtime.keys():
-		var prop_id: String = str(prop_id_var)
-		var data: Dictionary = _prop_runtime[prop_id]
-		var cfg: ScenePropConfig = data["config"] as ScenePropConfig
-		if cfg == null or not cfg.is_interactive:
-			continue
-		seen_ids[prop_id] = true
-		var hit_btn: Control = data.get("hit_btn", null) as Control
-		if hit_btn != null:
-			if not hit_btn.position.is_equal_approx(cfg.hit_rect.position):
-				hit_btn.position = cfg.hit_rect.position
-				changed = true
-			if not hit_btn.size.is_equal_approx(cfg.hit_rect.size):
-				hit_btn.size = cfg.hit_rect.size
-				changed = true
-		if not _debug_last_rects.has(prop_id) or (_debug_last_rects[prop_id] as Rect2) != cfg.hit_rect:
-			_debug_last_rects[prop_id] = cfg.hit_rect
-			changed = true
-	if _debug_last_rects.size() != seen_ids.size():
-		_debug_last_rects.clear()
-		for k in seen_ids.keys():
-			var d: Dictionary = _prop_runtime[k]
-			var c: ScenePropConfig = d["config"] as ScenePropConfig
-			if c != null:
-				_debug_last_rects[k] = c.hit_rect
-		changed = true
-	if changed and _debug_hit_rect_layer != null:
-		_debug_hit_rect_layer.queue_redraw()
-
-
-func _on_debug_hit_rect_layer_draw() -> void:
-	if not debug_show_hit_rects or _debug_hit_rect_layer == null:
-		return
-	var font: Font = ThemeDB.fallback_font
-	var font_size: int = 18
-
-	# Контур 4 углов трапеции стола в координатах 1920x1080
-	if _last_quad_points.size() == 4:
-		var q_col := Color(0.20, 0.90, 1.0, 0.95)
-		var labels: Array[String] = ["TL", "TR", "BR", "BL"]
-		for i in range(4):
-			var a: Vector2 = _last_quad_points[i] * BASE_SIZE
-			var b: Vector2 = _last_quad_points[(i + 1) % 4] * BASE_SIZE
-			_debug_hit_rect_layer.draw_line(a, b, q_col, 3.0)
-			_debug_hit_rect_layer.draw_circle(a, 7.0, q_col)
-			if font != null:
-				var q_txt: String = "%s (%.3f, %.3f)" % [labels[i], _last_quad_points[i].x, _last_quad_points[i].y]
-				var pos: Vector2 = a + Vector2(10.0, -10.0 if i < 2 else -18.0)
-				_debug_hit_rect_layer.draw_string(font, pos, q_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, q_col)
-
-	var color_idx: int = 0
-	for prop_id_var in _prop_runtime.keys():
-		var prop_id: String = str(prop_id_var)
-		var data: Dictionary = _prop_runtime[prop_id]
-		var cfg: ScenePropConfig = data["config"] as ScenePropConfig
-		if cfg == null or not cfg.is_interactive:
-			continue
-		var col: Color = DEBUG_HIT_RECT_COLORS[color_idx % DEBUG_HIT_RECT_COLORS.size()]
-		color_idx += 1
-		var r: Rect2 = cfg.hit_rect
-		_debug_hit_rect_layer.draw_rect(r, Color(col.r, col.g, col.b, 0.20), true)
-		_debug_hit_rect_layer.draw_rect(r, col, false, 3.0)
-		var center: Vector2 = r.get_center()
-		_debug_hit_rect_layer.draw_line(center + Vector2(-10.0, 0.0), center + Vector2(10.0, 0.0), col, 2.0)
-		_debug_hit_rect_layer.draw_line(center + Vector2(0.0, -10.0), center + Vector2(0.0, 10.0), col, 2.0)
-		if font != null:
-			var label_txt: String = "%s (%d, %d, %dx%d)" % [cfg.id, roundi(r.position.x), roundi(r.position.y), roundi(r.size.x), roundi(r.size.y)]
-			var sz: Vector2 = font.get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
-			var bg_pos: Vector2 = Vector2(r.position.x, maxf(4.0, r.position.y - sz.y - 8.0))
-			_debug_hit_rect_layer.draw_rect(Rect2(bg_pos - Vector2(4.0, 2.0), sz + Vector2(8.0, 6.0)), Color(0.0, 0.0, 0.0, 0.78), true)
-			_debug_hit_rect_layer.draw_string(font, Vector2(bg_pos.x, bg_pos.y + font_size - 2.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, col)
-
-	if font != null:
-		var mpos: Vector2 = _debug_hit_rect_layer.get_local_mouse_position()
-		if Rect2(Vector2.ZERO, BASE_SIZE).has_point(mpos):
-			var c_txt: String = "x=%d y=%d" % [roundi(mpos.x), roundi(mpos.y)]
-			var c_sz: Vector2 = font.get_string_size(c_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
-			var draw_p: Vector2 = mpos + Vector2(16.0, 20.0)
-			if draw_p.x + c_sz.x + 12.0 > BASE_SIZE.x:
-				draw_p.x = mpos.x - c_sz.x - 16.0
-			if draw_p.y + c_sz.y + 10.0 > BASE_SIZE.y:
-				draw_p.y = mpos.y - c_sz.y - 12.0
-			_debug_hit_rect_layer.draw_rect(Rect2(draw_p - Vector2(4.0, 2.0), c_sz + Vector2(8.0, 6.0)), Color(0.0, 0.0, 0.0, 0.80), true)
-			_debug_hit_rect_layer.draw_string(font, Vector2(draw_p.x, draw_p.y + font_size - 2.0), c_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color.WHITE)
 
 
 func refresh_stats(state: BattleState) -> void:
