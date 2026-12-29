@@ -100,3 +100,29 @@ func _on_dialogic_signal(argument: Variant) -> void:
 		var flag_name: String = cmd.get_slice(":", 1)
 		SaveManager.story_flags[flag_name] = true
 		SaveManager.save_game()
+	elif cmd.begins_with("choice:"):
+		var choice_payload: String = cmd.substr("choice:".length())
+		var choice_sep: int = choice_payload.find(":")
+		if choice_sep <= 0:
+			push_warning("GameDirector: некорректный сигнал choice '%s'" % cmd)
+			return
+		var group_name: String = choice_payload.substr(0, choice_sep).strip_edges()
+		var choice_val: String = choice_payload.substr(choice_sep + 1).strip_edges()
+		if group_name == "" or choice_val == "":
+			push_warning("GameDirector: пустые поля в сигнале choice '%s'" % cmd)
+			return
+		if SaveManager.record_choice(group_name, choice_val):
+			EventBus.character_lore_updated.emit("")
+	elif cmd.begins_with("lore_unlock:"):
+		var lore_payload: String = cmd.substr("lore_unlock:".length())
+		var lore_sep: int = lore_payload.find(":")
+		if lore_sep <= 0:
+			push_warning("GameDirector: некорректный сигнал lore_unlock '%s'" % cmd)
+			return
+		var char_id: String = lore_payload.substr(0, lore_sep).strip_edges()
+		var lore_id: String = lore_payload.substr(lore_sep + 1).strip_edges()
+		if char_id == "" or lore_id == "":
+			push_warning("GameDirector: пустые поля в сигнале lore_unlock '%s'" % cmd)
+			return
+		if SaveManager.unlock_lore(lore_id, char_id):
+			EventBus.character_lore_updated.emit(char_id)

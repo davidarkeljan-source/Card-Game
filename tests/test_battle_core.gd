@@ -829,7 +829,6 @@ func test_save_manager_legacy_migration_and_card_inspect_popup() -> void:
 
 	var legacy_data: Dictionary = {
 		"save_version": SaveManager.CURRENT_VERSION,
-		"gold": 250,
 		"locale": "en",
 		"equipped_env_id": "ENV_WINGS_HEAT",
 		"unlocked_env_ids": ["Арена Гнева", "Жар Крылышек"],

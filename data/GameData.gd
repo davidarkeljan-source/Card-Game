@@ -9,6 +9,8 @@ static var creatures: Dictionary = {}
 static var environments: Dictionary = {}
 static var bosses: Dictionary = {}
 static var boss_order: Array[String] = []
+static var characters: Dictionary = {}
+static var character_order: Array[String] = []
 
 
 static func ensure_loaded() -> void:
@@ -19,10 +21,13 @@ static func ensure_loaded() -> void:
 	environments.clear()
 	bosses.clear()
 	boss_order.clear()
+	characters.clear()
+	character_order.clear()
 	_load_spells()
 	_load_creatures()
 	_load_environments()
 	_load_bosses()
+	_load_characters()
 	_is_loaded = true
 
 
@@ -34,6 +39,23 @@ static func get_spell(spell_id: String) -> SpellDefinition:
 static func get_creature(creature_id: String) -> CardDefinition:
 	ensure_loaded()
 	return creatures.get(creature_id, null)
+
+
+static func get_creatures_by_spell(spell_id: String) -> Array[CardDefinition]:
+	ensure_loaded()
+	var result: Array[CardDefinition] = []
+	if spell_id == "":
+		return result
+	for cid in creatures.keys():
+		var def: CardDefinition = creatures[cid] as CardDefinition
+		if def != null and def.default_spell_id == spell_id:
+			result.append(def)
+	result.sort_custom(func(a: CardDefinition, b: CardDefinition) -> bool:
+		if a.mana_cost != b.mana_cost:
+			return a.mana_cost < b.mana_cost
+		return a.id < b.id
+	)
+	return result
 
 
 static func get_environment(env_id: String) -> ZoneEffect:
@@ -49,6 +71,11 @@ static func get_boss(boss_id: String) -> BossDefinition:
 	if not boss_order.is_empty():
 		return bosses[boss_order[0]]
 	return null
+
+
+static func get_character(char_id: String) -> CharacterDefinition:
+	ensure_loaded()
+	return characters.get(char_id, null)
 
 
 static func build_boss_deck(boss: BossDefinition) -> Array[CardDefinition]:
@@ -192,3 +219,48 @@ static func _load_bosses() -> void:
 		b.events = ev.duplicate(true)
 		bosses[b.id] = b
 		boss_order.append(b.id)
+
+
+static func _load_characters() -> void:
+	var root: Dictionary = _read_json("res://data/characters.json")
+	for item in root.get("characters", []):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item as Dictionary
+		var ch := CharacterDefinition.new()
+		ch.id = str(d.get("id", ""))
+		if ch.id == "":
+			continue
+		ch.name_key = str(d.get("name_key", ch.id))
+		ch.title_key = str(d.get("title_key", ""))
+		ch.role = str(d.get("role", ""))
+		ch.boss_id = str(d.get("boss_id", ""))
+		ch.portrait_path = str(d.get("portrait_path", ""))
+		ch.collection_visible = bool(d.get("collection_visible", true))
+		for raw_entry in d.get("lore_entries", []):
+			if typeof(raw_entry) != TYPE_DICTIONARY:
+				continue
+			var ed: Dictionary = raw_entry as Dictionary
+			var entry := LoreEntry.new()
+			entry.id = str(ed.get("id", ""))
+			if entry.id == "":
+				continue
+			entry.order = int(ed.get("order", 0))
+			entry.group = str(ed.get("group", ""))
+			entry.priority = int(ed.get("priority", 0))
+			entry.text_key = str(ed.get("text_key", ""))
+			for f in ed.get("required_flags", []):
+				entry.required_flags.append(str(f))
+			var req_choices_raw: Variant = ed.get("required_choices", {})
+			if typeof(req_choices_raw) == TYPE_DICTIONARY:
+				var req_choices_dict: Dictionary = req_choices_raw as Dictionary
+				for ck in req_choices_dict.keys():
+					entry.required_choices[str(ck)] = str(req_choices_dict[ck])
+			for bid in ed.get("required_defeated_bosses", []):
+				entry.required_defeated_bosses.append(str(bid))
+			for lid in ed.get("required_lore_ids", []):
+				entry.required_lore_ids.append(str(lid))
+			entry.is_spoiler = bool(ed.get("is_spoiler", false))
+			ch.lore_entries.append(entry)
+		characters[ch.id] = ch
+		character_order.append(ch.id)

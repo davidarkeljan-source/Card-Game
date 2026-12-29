@@ -1,0 +1,62 @@
+{
+	"characters": [
+		{
+			"id": "BOSS_CHICKEN_LORD",
+			"name_key": "BOSS_CHICKEN_LORD_NAME",
+			"title_key": "CHAR_CHICKEN_LORD_TITLE",
+			"role": "boss",
+			"boss_id": "BOSS_CHICKEN_LORD",
+			"portrait_path": "res://assets/boss_scenes/chicken_lord/Emotion3.png",
+			"collection_visible": true,
+			"lore_entries": [
+				{
+					"id": "cl_intro",
+					"order": 10,
+					"group": "cl_arc",
+					"priority": 10,
+					"text_key": "LORE_CL_INTRO",
+					"required_flags": [],
+					"required_choices": {},
+					"required_defeated_bosses": [],
+					"required_lore_ids": ["cl_intro"],
+					"is_spoiler": false
+				},
+				{
+					"id": "cl_defeated",
+					"order": 20,
+					"group": "cl_arc",
+					"priority": 20,
+					"text_key": "LORE_CL_DEFEATED",
+					"required_flags": [],
+					"required_choices": {},
+					"required_defeated_bosses": ["BOSS_CHICKEN_LORD"],
+					"required_lore_ids": [],
+					"is_spoiler": true
+				}
+			]
+		},
+		{
+			"id": "BOSS_ABYSS_MATRON",
+			"name_key": "BOSS_ABYSS_MATRON_NAME",
+			"title_key": "CHAR_ABYSS_MATRON_TITLE",
+			"role": "boss",
+			"boss_id": "BOSS_ABYSS_MATRON",
+			"portrait_path": "res://assets/portraits/boss_default.webp",
+			"collection_visible": true,
+			"lore_entries": [
+				{
+					"id": "am_defeated",
+					"order": 10,
+					"group": "am_arc",
+					"priority": 10,
+					"text_key": "LORE_AM_DEFEATED",
+					"required_flags": [],
+					"required_choices": {},
+					"required_defeated_bosses": ["BOSS_ABYSS_MATRON"],
+					"required_lore_ids": [],
+					"is_spoiler": true
+				}
+			]
+		}
+	]
+}

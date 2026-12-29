@@ -39,6 +39,9 @@ var unlocked_env_ids: Array[String] = []
 var equipped_env_id: String = DEFAULT_ENV_ID
 var defeated_bosses: Array[String] = []
 var story_flags: Dictionary = {}
+var story_choices: Dictionary = {}
+var unlocked_lore_ids: Array[String] = []
+var unread_lore_char_ids: Array[String] = []
 
 
 func _ready() -> void:
@@ -110,6 +113,41 @@ func reset_to_new_game() -> void:
 	equipped_env_id = start_env
 	defeated_bosses.clear()
 	story_flags.clear()
+	story_choices.clear()
+	unlocked_lore_ids.clear()
+	unread_lore_char_ids.clear()
+
+
+func record_choice(group: String, value: String) -> bool:
+	var g: String = group.strip_edges()
+	var v: String = value.strip_edges()
+	if g == "" or v == "":
+		return false
+	if story_choices.has(g) and str(story_choices[g]) == v:
+		return false
+	story_choices[g] = v
+	save_game()
+	return true
+
+
+func unlock_lore(lore_id: String, char_id: String) -> bool:
+	var lid: String = lore_id.strip_edges()
+	var cid: String = char_id.strip_edges()
+	if lid == "" or unlocked_lore_ids.has(lid):
+		return false
+	unlocked_lore_ids.append(lid)
+	if cid != "" and not unread_lore_char_ids.has(cid):
+		unread_lore_char_ids.append(cid)
+	save_game()
+	return true
+
+
+func mark_lore_read(char_id: String) -> void:
+	var cid: String = char_id.strip_edges()
+	if cid == "" or not unread_lore_char_ids.has(cid):
+		return
+	unread_lore_char_ids.erase(cid)
+	save_game()
 
 
 func get_deck_copies(creature_id: String) -> int:
@@ -188,7 +226,10 @@ func snapshot() -> Dictionary:
 		"unlocked_env_ids": unlocked_env_ids.duplicate(),
 		"equipped_env_id": equipped_env_id,
 		"defeated_bosses": defeated_bosses.duplicate(),
-		"story_flags": story_flags.duplicate(true)
+		"story_flags": story_flags.duplicate(true),
+		"story_choices": story_choices.duplicate(true),
+		"unlocked_lore_ids": unlocked_lore_ids.duplicate(),
+		"unread_lore_char_ids": unread_lore_char_ids.duplicate()
 	}
 
 
@@ -219,6 +260,31 @@ func restore(data: Dictionary) -> bool:
 	for bid in data.get("defeated_bosses", []):
 		defeated_bosses.append(str(bid))
 	story_flags = data.get("story_flags", {}).duplicate(true)
+
+	story_choices.clear()
+	var raw_choices: Variant = data.get("story_choices", {})
+	if typeof(raw_choices) == TYPE_DICTIONARY:
+		var choices_dict: Dictionary = raw_choices as Dictionary
+		for ck in choices_dict.keys():
+			var ck_str: String = str(ck)
+			if ck_str != "":
+				story_choices[ck_str] = str(choices_dict[ck])
+
+	unlocked_lore_ids.clear()
+	var raw_lore: Variant = data.get("unlocked_lore_ids", [])
+	if typeof(raw_lore) == TYPE_ARRAY:
+		for lid in raw_lore as Array:
+			var lid_str: String = str(lid)
+			if lid_str != "" and not unlocked_lore_ids.has(lid_str):
+				unlocked_lore_ids.append(lid_str)
+
+	unread_lore_char_ids.clear()
+	var raw_unread: Variant = data.get("unread_lore_char_ids", [])
+	if typeof(raw_unread) == TYPE_ARRAY:
+		for chid in raw_unread as Array:
+			var chid_str: String = str(chid)
+			if chid_str != "" and not unread_lore_char_ids.has(chid_str):
+				unread_lore_char_ids.append(chid_str)
 
 	owned_creatures.clear()
 	var raw_creatures: Dictionary = data.get("owned_creatures", {})

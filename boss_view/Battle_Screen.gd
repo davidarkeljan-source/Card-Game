@@ -336,13 +336,17 @@ func _check_battle_completion() -> void:
 	if sys.state.player_won:
 		var reward: Dictionary = GameDirector.claim_boss_victory(current_boss)
 		board_view.set_victory_reward(reward)
+		if current_boss != null and current_boss.id != "" and bool(reward.get("first_clear", false)):
+			if not SaveManager.unread_lore_char_ids.has(current_boss.id):
+				SaveManager.unread_lore_char_ids.append(current_boss.id)
+				SaveManager.save_game()
+			EventBus.character_lore_updated.emit(current_boss.id)
 		if current_boss != null and current_boss.post_victory_dtl != "" and ResourceLoader.exists(current_boss.post_victory_dtl):
 			_enqueue_timeline(current_boss.post_victory_dtl)
 
 	board_view.refresh_all()
 	if not is_timeline_playing and pending_timelines.is_empty() and is_boss_view_active:
 		_pan_camera_to_boss(false)
-
 
 func _on_toggle_boss_view(show_boss: bool) -> void:
 	if _is_exiting or Dialogic.current_timeline != null or is_timeline_playing:
