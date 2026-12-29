@@ -323,7 +323,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			if summoned_inst != null and cmd.slot_index >= 0 and cmd.slot_index < board.size():
 				summoned_inst.turns_on_board = 0
 				if cmd.spell_id != "":
-					var need_snap: bool = summoned_inst.bound_spell == null or summoned_inst.bound_spell.spell_level != maxi(1, cmd.spell_level)
+					var need_snap: bool = summoned_inst.bound_spell == null or summoned_inst.bound_spell.id != cmd.spell_id
 					if need_snap:
 						summoned_inst.bound_spell = _build_visual_spell_from_cmd(summoned_inst.creature_def, cmd)
 				elif summoned_inst.bound_spell == null and summoned_inst.creature_def != null and summoned_inst.creature_def.default_spell_id != "":
@@ -591,7 +591,6 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 
 		_:
 			pass
-
 
 func _get_slot(is_player: bool, slot_index: int) -> BoardSlot:
 	if board_view == null:

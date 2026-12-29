@@ -51,6 +51,7 @@ emotion_textures = Dictionary[String, Texture2D]({
 "AGGRESSIVE": ExtResource("8_em1"),
 "CALM": ExtResource("10_em3"),
 "NERVOUS": ExtResource("11_em4"),
+"PANIC": ExtResource("11_em4"),
 "SMUG": ExtResource("9_em2")
 })
 ambient_light_texture = ExtResource("6_cold")

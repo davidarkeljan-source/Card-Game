@@ -874,7 +874,7 @@ func _on_dialogic_started() -> void:
 
 
 func _on_dialogic_signal_event(argument: Variant) -> void:
-	var arg: String = str(argument)
+	var arg: String = str(argument).strip_edges()
 	if arg.begins_with("emotion:"):
 		var emo: String = arg.get_slice(":", 1).strip_edges()
 		_apply_emotion_texture(emo)

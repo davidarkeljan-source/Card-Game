@@ -152,10 +152,10 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _format_charge_tip(prep: ZoneEffect) -> String:
-	var base_line: String = tr("UI_ALTAR_CHARGE_FMT") % [prep.progress, prep.target_count]
+	var base_line: String = tr("UI_ALTAR_CHARGE") % [prep.current_progress, prep.target_count]
 	var target_n: int = maxi(0, prep.target_count)
 	match prep.condition_type:
-		ZoneEffect.ConditionType.UNIT_KILLS:
+		ZoneEffect.ConditionType.ENEMY_KILLS:
 			return "%s (%s)" % [base_line, tr_n("PLURAL_KILLS", "PLURAL_KILLS", target_n) % target_n]
 		ZoneEffect.ConditionType.TURNS_PASSED:
 			return "%s (%s)" % [base_line, tr_n("PLURAL_TURNS", "PLURAL_TURNS", target_n) % target_n]

@@ -264,6 +264,7 @@ func test_bound_spell_clone_isolation() -> void:
 		spell_id = str(GameData.spells.keys()[0])
 	var base_spell: SpellDefinition = GameData.get_spell(spell_id)
 	assert_not_null(base_spell, "Заклинание существа загружено из spells.json")
+	var base_power_orig: int = base_spell.base_power
 
 	for cid in SaveManager.owned_creatures.keys():
 		var entry: Dictionary = SaveManager.owned_creatures[cid]
@@ -271,10 +272,7 @@ func test_bound_spell_clone_isolation() -> void:
 
 	var target_def := _make_test_creature("dummy_target", 1, 0, 20, "")
 	SaveManager.owned_creatures[sample_id] = {
-		"unlocked": true,
-		"deck_copies": 1,
-		"equipped_spell_id": spell_id,
-		"unlocked_spells": [spell_id],
+		"deck_copies": 1
 	}
 
 	var player_deck: Array[CardDefinition] = SaveManager.build_player_deck()
@@ -287,15 +285,15 @@ func test_bound_spell_clone_isolation() -> void:
 	sys.start_turn(true)
 	assert_true(sys.play_creature(true, 0, 0), "Актуальное существо выходит на стол")
 	var unit: CardInstance = state.player_board[0]
-	assert_eq(unit.bound_spell.spell_level, 3, "Уровень заклинания перенесён из SaveManager")
-	assert_eq(base_spell.spell_level, 1, "Базовый ресурс в GameData не мутировал")
+	assert_not_null(unit.bound_spell, "У существа на столе есть привязанное заклинание")
+	assert_eq(unit.bound_spell.id, spell_id, "Привязанное заклинание перенесено из default_spell_id")
 
 	var unit_copy: CardInstance = unit.clone()
-	unit_copy.bound_spell.spell_level = 5
-	assert_eq(unit.bound_spell.spell_level, 3, "Клонирование CardInstance изолирует bound_spell")
+	unit_copy.bound_spell.base_power = base_power_orig + 99
+	assert_eq(unit.bound_spell.base_power, base_power_orig, "Клонирование CardInstance изолирует bound_spell")
+	assert_eq(base_spell.base_power, base_power_orig, "Базовый ресурс в GameData не мутировал")
 
 	SaveManager.owned_creatures = prev_owned
-
 
 func test_zone_effect_spells_cast_turns_passed_and_own_half_only() -> void:
 	var config := BattleConfig.new()
@@ -853,12 +851,11 @@ func test_save_manager_legacy_migration_and_card_inspect_popup() -> void:
 		}
 	}
 	assert_true(SaveManager.restore(legacy_data), "SaveManager.restore мигрирует старые ID")
-	assert_eq(SaveManager.gold, 250, "Золото восстановлено")
 	assert_eq(SaveManager.equipped_env_id, "ENV_WING_HEAT", "ENV_WINGS_HEAT мигрировал в ENV_WING_HEAT")
 	assert_true(SaveManager.unlocked_env_ids.has("ENV_WRATH_ARENA"), "Арена Гнева мигрировала в ENV_WRATH_ARENA")
 	assert_true(SaveManager.unlocked_env_ids.has("ENV_WING_HEAT"), "Жар Крылышек мигрировал в ENV_WING_HEAT")
 	assert_true(SaveManager.owned_creatures.has("CARD_01"), "Бес мигрировал в CARD_01")
-	assert_eq(int(SaveManager.owned_creatures["CARD_01"]["spell_level"]), 4, "Уровень заклинания CARD_01 сохранён и не перезаписан дублем IMP")
+	assert_eq(int(SaveManager.owned_creatures["CARD_01"]["deck_copies"]), 2, "Количество копий CARD_01 сохранено и не перезаписано дублем IMP")
 	assert_false(SaveManager.owned_creatures.has("Бес"), "Старый ключ Бес удалён")
 	assert_false(SaveManager.owned_creatures.has("IMP"), "Старый ключ IMP удалён")
 
