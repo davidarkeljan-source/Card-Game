@@ -125,7 +125,6 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 	details_label.text = text
 	visible = true
 
-
 func _format_live_state(inst: CardInstance) -> String:
 	var cd_left_str: String = tr("UI_STATUS_READY") if inst.spell_cooldown_left <= 0 else (tr_n("PLURAL_TURNS", "PLURAL_TURNS", inst.spell_cooldown_left) % inst.spell_cooldown_left)
 	var statuses: Array[String] = []
