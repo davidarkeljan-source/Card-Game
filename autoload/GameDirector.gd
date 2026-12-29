@@ -1,7 +1,7 @@
 extends Node
 
 const HUB_SCENE_PATH: String = "res://vn/hub_screen.tscn"
-const SHOP_SCENE_PATH: String = "res://ui/shop_screen.tscn"
+const COLLECTION_SCENE_PATH: String = "res://ui/collection_screen.tscn"
 const BATTLE_SCENE_PATH: String = "res://boss_view/battle_screen.tscn"
 
 var selected_boss_id: String = "BOSS_CHICKEN_LORD"
@@ -27,8 +27,8 @@ func go_to_hub() -> void:
 	_change_scene_safe(HUB_SCENE_PATH)
 
 
-func go_to_shop() -> void:
-	_change_scene_safe(SHOP_SCENE_PATH)
+func go_to_collection() -> void:
+	_change_scene_safe(COLLECTION_SCENE_PATH)
 
 
 func go_to_battle(boss_id: String = "") -> void:
@@ -63,9 +63,8 @@ func _do_change_scene(scene_path: String) -> void:
 
 func claim_boss_victory(boss: BossDefinition) -> Dictionary:
 	if boss == null:
-		return {"gold": 0, "env_id": ""}
+		return {"env_id": "", "first_clear": false}
 	var first_clear: bool = not SaveManager.defeated_bosses.has(boss.id)
-	var earned_gold: int = boss.reward_gold if first_clear else maxi(15, roundi(float(boss.reward_gold) * 0.35))
 	var unlocked_env: String = ""
 
 	if first_clear:
@@ -79,10 +78,8 @@ func claim_boss_victory(boss: BossDefinition) -> Dictionary:
 			SaveManager.unlocked_env_ids.append(canonical_id)
 			unlocked_env = canonical_id
 
-	SaveManager.gold += earned_gold
 	SaveManager.save_game()
 	last_battle_reward = {
-		"gold": earned_gold,
 		"env_id": unlocked_env,
 		"first_clear": first_clear
 	}
@@ -95,19 +92,10 @@ func _on_dialogic_signal(argument: Variant) -> void:
 		go_to_battle()
 	elif cmd.begins_with("start_battle:"):
 		go_to_battle(cmd.get_slice(":", 1))
-	elif cmd == "open_shop":
-		go_to_shop()
+	elif cmd == "open_collection":
+		go_to_collection()
 	elif cmd == "go_hub":
 		go_to_hub()
-	elif cmd.begins_with("give_gold:"):
-		var parts: PackedStringArray = cmd.split(":")
-		if parts.size() >= 2 and parts[1].is_valid_int():
-			var amount: int = int(parts[1])
-			var once_flag: String = parts[2] if parts.size() >= 3 else "dialog_gold_" + str(amount)
-			if not SaveManager.story_flags.has(once_flag):
-				SaveManager.story_flags[once_flag] = true
-				SaveManager.gold += amount
-				SaveManager.save_game()
 	elif cmd.begins_with("flag:"):
 		var flag_name: String = cmd.get_slice(":", 1)
 		SaveManager.story_flags[flag_name] = true

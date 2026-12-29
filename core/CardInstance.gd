@@ -50,9 +50,11 @@ static func create_creature(p_instance_id: int, def: CardDefinition, p_owner_is_
 	inst.spell_cooldown_left = 0
 	if def == null:
 		push_error("CardInstance.create_creature: передан def == null (проверь ID существ в data/bosses.json и savegame.json)")
+		inst.active_tags = []
+		inst.current_health = 0
+		inst.max_health = 0
+		inst.current_attack = 0
 		return inst
-	if inst.bound_spell != null and def.bound_spell_level > 1:
-		inst.bound_spell.spell_level = maxi(inst.bound_spell.spell_level, def.bound_spell_level)
 	inst.current_mana_cost = def.mana_cost
 	inst.current_attack = def.attack
 	inst.current_health = def.health
@@ -71,7 +73,6 @@ static func create_creature(p_instance_id: int, def: CardDefinition, p_owner_is_
 	inst.is_curse = inst.has_tag("abyssal_curse_token")
 	inst.is_trap = inst.has_tag("cast_when_drawn_token")
 	return inst
-
 
 func get_definition_id() -> String:
 	return creature_def.id if creature_def != null else ""
@@ -288,7 +289,7 @@ func get_bound_spell_power() -> int:
 		return 0
 	var usable_from_turn: int = 0 if has_spell_rush() else 1
 	var turns_since_usable: int = maxi(0, turns_on_board - usable_from_turn)
-	return bound_spell.compute_power(turns_since_usable, bound_spell.spell_level)
+	return bound_spell.compute_power(turns_since_usable)
 
 func clone() -> CardInstance:
 	var copy := CardInstance.new()

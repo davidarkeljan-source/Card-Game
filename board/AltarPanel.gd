@@ -152,17 +152,17 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _format_charge_tip(prep: ZoneEffect) -> String:
-	var base_line: String = tr("UI_ALTAR_CHARGE") % [prep.current_progress, prep.target_count]
+	var base_line: String = tr("UI_ALTAR_CHARGE_FMT") % [prep.progress, prep.target_count]
+	var target_n: int = maxi(0, prep.target_count)
 	match prep.condition_type:
-		ZoneEffect.ConditionType.ENEMY_KILLS:
-			return "%s (%s)" % [base_line, tr_n("PLURAL_KILLS", "PLURAL_KILLS", prep.target_count) % prep.target_count]
+		ZoneEffect.ConditionType.UNIT_KILLS:
+			return "%s (%s)" % [base_line, tr_n("PLURAL_KILLS", "PLURAL_KILLS", target_n) % target_n]
 		ZoneEffect.ConditionType.TURNS_PASSED:
-			return "%s (%s)" % [base_line, tr_n("PLURAL_TURNS", "PLURAL_TURNS", prep.target_count) % prep.target_count]
+			return "%s (%s)" % [base_line, tr_n("PLURAL_TURNS", "PLURAL_TURNS", target_n) % target_n]
 		ZoneEffect.ConditionType.DAMAGE_TO_ENEMY_UNITS:
-			return "%s (%s)" % [base_line, tr_n("PLURAL_DAMAGE", "PLURAL_DAMAGE", prep.target_count) % prep.target_count]
+			return "%s (%s)" % [base_line, tr_n("PLURAL_DAMAGE", "PLURAL_DAMAGE", target_n) % target_n]
 		_:
 			return base_line
-
 
 static func create_env_indicator() -> Dictionary:
 	var panel := PanelContainer.new()

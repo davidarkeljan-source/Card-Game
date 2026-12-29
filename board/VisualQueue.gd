@@ -54,7 +54,6 @@ func _build_visual_spell(def: CardDefinition) -> SpellDefinition:
 	if base_sp == null:
 		return null
 	var sp_copy: SpellDefinition = base_sp.duplicate()
-	sp_copy.spell_level = maxi(1, def.bound_spell_level)
 	return sp_copy
 
 
@@ -63,7 +62,6 @@ func _build_visual_spell_from_cmd(def: CardDefinition, cmd: VisualCommand) -> Sp
 		var snap_sp: SpellDefinition = GameData.get_spell(cmd.spell_id)
 		if snap_sp != null:
 			var snap_copy: SpellDefinition = snap_sp.duplicate()
-			snap_copy.spell_level = maxi(1, cmd.spell_level)
 			return snap_copy
 	return _build_visual_spell(def)
 
@@ -325,7 +323,7 @@ func _apply_and_animate(cmd: VisualCommand, v_state: BattleState) -> void:
 			if summoned_inst != null and cmd.slot_index >= 0 and cmd.slot_index < board.size():
 				summoned_inst.turns_on_board = 0
 				if cmd.spell_id != "":
-					var need_snap: bool = summoned_inst.bound_spell == null or summoned_inst.bound_spell.id != cmd.spell_id or summoned_inst.bound_spell.spell_level != maxi(1, cmd.spell_level)
+					var need_snap: bool = summoned_inst.bound_spell == null or summoned_inst.bound_spell.spell_level != maxi(1, cmd.spell_level)
 					if need_snap:
 						summoned_inst.bound_spell = _build_visual_spell_from_cmd(summoned_inst.creature_def, cmd)
 				elif summoned_inst.bound_spell == null and summoned_inst.creature_def != null and summoned_inst.creature_def.default_spell_id != "":

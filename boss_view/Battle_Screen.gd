@@ -292,7 +292,10 @@ func _on_player_end_turn() -> void:
 	var pre_state: BattleState = sys.state.clone()
 	sys.end_turn(true)
 	sys.start_turn(false)
-	EnemyAI.execute_turn(sys)
+	var ai_logs: Array[String] = EnemyAI.execute_turn(sys)
+	for entry in ai_logs:
+		if entry != "":
+			EventBus.battle_log_message.emit("[AI] %s" % entry)
 
 	if not sys.state.game_over:
 		sys.end_turn(false)
@@ -303,7 +306,6 @@ func _on_player_end_turn() -> void:
 	if _is_exiting or not is_inside_tree():
 		return
 	_check_battle_completion()
-
 
 func _on_visual_queue_finished() -> void:
 	if _is_exiting or not is_inside_tree() or sys == null or sys.state == null:

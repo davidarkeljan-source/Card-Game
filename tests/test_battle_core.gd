@@ -250,7 +250,7 @@ func test_7_slots_and_hand_limit_burn() -> void:
 	assert_false(sys.play_creature(true, 0, 7), "Слот с индексом 7 за пределами 7-слотового ряда")
 
 
-func test_bound_spell_level_and_clone_isolation() -> void:
+func test_bound_spell_clone_isolation() -> void:
 	GameData.ensure_loaded()
 	assert_gt(GameData.creatures.size(), 0, "В data/creatures.json есть хотя бы одно существо")
 	var prev_owned: Dictionary = SaveManager.owned_creatures.duplicate(true)
@@ -275,7 +275,6 @@ func test_bound_spell_level_and_clone_isolation() -> void:
 		"deck_copies": 1,
 		"equipped_spell_id": spell_id,
 		"unlocked_spells": [spell_id],
-		"spell_level": 3
 	}
 
 	var player_deck: Array[CardDefinition] = SaveManager.build_player_deck()
@@ -883,10 +882,10 @@ func test_save_manager_legacy_migration_and_card_inspect_popup() -> void:
 
 	var popup := CardInspectPopup.new()
 	add_child_autofree(popup)
-	popup.show_creature(delayed_def, "bolt", 1)
+	popup.show_creature(delayed_def, "bolt")
 	assert_true(popup.details_label.text.contains("2 / 3 / 4"), "CardInspectPopup показывает p0/p1/p2 (2 / 3 / 4) для карты без spell_rush")
 	assert_false(popup.details_label.text.contains("3 / 4 / 5"), "Сдвиг эскалации +1 ход устранён")
 
-	popup.show_creature(quick_def, "bolt", 1)
+	popup.show_creature(quick_def, "bolt")
 	assert_true(popup.details_label.text.contains("2"), "CardInspectPopup для spell_rush содержит p0 = 2")
 	assert_true(popup.details_label.text.contains("5"), "CardInspectPopup для spell_rush содержит p3 = 5")

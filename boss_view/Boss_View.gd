@@ -7,7 +7,6 @@ const HAND_FAN_INITIAL_POOL: int = 8
 const DIALOGIC_TO_MOOD: Dictionary = {
 	"DEFAULT": "CALM",
 	"CALM": "CALM",
-	"AGGRESIVE": "AGGRESSIVE",
 	"AGGRESSIVE": "AGGRESSIVE",
 	"NERVOUS": "NERVOUS",
 	"PANIC": "PANIC",
@@ -161,7 +160,18 @@ func _build_scene_layers() -> void:
 	_boss_emotion_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_boss_rig.add_child(_boss_emotion_rect)
 
-	# 3. Освещение комнаты и объектов (позади проекции стола; сам стол получает оттенок через uniform table_tint)
+	# 3. Живая перспективная проекция BoardView (стол + ХП босса + индикаторы окружения + все 14 слотов)
+	_table_perspective_rect = TextureRect.new()
+	_table_perspective_rect.name = "TablePerspectiveView"
+	_table_perspective_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_table_perspective_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_table_perspective_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_table_perspective_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	_table_perspective_rect.gui_input.connect(_on_table_gui_input)
+	_scene_stage.add_child(_table_perspective_rect)
+	_projection.attach_view(_table_perspective_rect)
+
+	# 4. Освещение комнаты и объектов (поверх стола)
 	_lighting_layer = Control.new()
 	_lighting_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lighting_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -180,23 +190,12 @@ func _build_scene_layers() -> void:
 	_ambient_light_rect = _make_fullscreen_tex_rect(Control.MOUSE_FILTER_IGNORE)
 	_lighting_layer.add_child(_ambient_light_rect)
 
-	# 4. Периодические события (вспышка молнии позади стола; стол подсвечивается через table_flash_tint)
+	# 5. Периодические события (вспышка молнии поверх стола)
 	_events_layer = Control.new()
 	_events_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_events_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scene_stage.add_child(_events_layer)
-
-	# 5. Живая перспективная проекция BoardView (стол + ХП босса + индикаторы окружения + все 14 слотов)
-	_table_perspective_rect = TextureRect.new()
-	_table_perspective_rect.name = "TablePerspectiveView"
-	_table_perspective_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_table_perspective_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_table_perspective_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_table_perspective_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_table_perspective_rect.gui_input.connect(_on_table_gui_input)
-	_scene_stage.add_child(_table_perspective_rect)
-	_projection.attach_view(_table_perspective_rect)
-
+	
 	# 6. Интерактивные и анимированные пропы (поверх стола, чтобы свеча не обрезалась и кликалась первой)
 	_props_layer = Control.new()
 	_props_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -874,11 +873,11 @@ func _on_dialogic_started() -> void:
 		_hide_dialogic_portraits()
 
 
-func _on_dialogic_signal_event(arg: String) -> void:
+func _on_dialogic_signal_event(argument: Variant) -> void:
+	var arg: String = str(argument)
 	if arg.begins_with("emotion:"):
 		var emo: String = arg.get_slice(":", 1).strip_edges()
 		_apply_emotion_texture(emo)
-
 
 func _hide_dialogic_portraits() -> void:
 	if Dialogic == null:

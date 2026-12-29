@@ -511,14 +511,14 @@ func refresh_all() -> void:
 		return_hub_btn.visible = true
 		if st.player_won:
 			if not victory_reward.is_empty():
-				var gold_earned: int = int(victory_reward.get("gold", 0))
 				var unlocked_env: String = str(victory_reward.get("env_id", ""))
-				var env_suffix: String = ""
 				if unlocked_env != "":
 					var z: ZoneEffect = GameData.get_environment(unlocked_env)
 					var env_name: String = tr(z.name_key) if z != null else tr(unlocked_env)
-					env_suffix = tr("UI_WIN_ENV_UNLOCKED") % env_name
-				hint_label.text = tr("UI_WIN_REWARD_HINT") % [gold_earned, env_suffix]
+					var env_suffix: String = tr("UI_WIN_ENV_UNLOCKED") % env_name
+					hint_label.text = tr("UI_WIN_REWARD_HINT") % env_suffix
+				else:
+					hint_label.text = tr("UI_WIN_HINT")
 			else:
 				hint_label.text = tr("UI_WIN_HINT")
 		else:

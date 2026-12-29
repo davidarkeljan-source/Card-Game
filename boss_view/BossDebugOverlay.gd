@@ -84,7 +84,6 @@ func set_quad_points(p_points: Array[Vector2], p_table_morph: float) -> void:
 
 func set_enabled(enabled: bool) -> void:
 	debug_enabled = enabled
-	visible = enabled
 	set_process(enabled)
 	if not enabled:
 		_cancel_drag()
@@ -210,6 +209,7 @@ func _on_handle_gui_input(event: InputEvent, index: int, handle: Control) -> voi
 			return
 		if mb.pressed:
 			if _table_morph < 0.999:
+				_cancel_drag()
 				_show_status(tr(KEY_DRAG_LOCKED), Color(1.0, 0.72, 0.25))
 				handle.accept_event()
 				return

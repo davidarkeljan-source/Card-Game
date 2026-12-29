@@ -5,7 +5,7 @@ var title_label: Label
 var info_label: Label
 var boss_desc_label: Label
 var talk_btn: Button
-var shop_btn: Button
+var collection_btn: Button
 var select_boss_btn: Button
 var battle_btn: Button
 var lang_btn: Button
@@ -52,13 +52,13 @@ func _build_ui() -> void:
 	talk_btn.pressed.connect(_on_talk_pressed)
 	vbox.add_child(talk_btn)
 
-	shop_btn = Button.new()
-	shop_btn.custom_minimum_size = Vector2(360, 48)
-	shop_btn.pressed.connect(func() -> void:
+	collection_btn = Button.new()
+	collection_btn.custom_minimum_size = Vector2(360, 48)
+	collection_btn.pressed.connect(func() -> void:
 		if Dialogic.current_timeline == null:
-			GameDirector.go_to_shop()
+			GameDirector.go_to_collection()
 	)
-	vbox.add_child(shop_btn)
+	vbox.add_child(collection_btn)
 
 	select_boss_btn = Button.new()
 	select_boss_btn.custom_minimum_size = Vector2(360, 48)
@@ -117,13 +117,13 @@ func _on_talk_pressed() -> void:
 func _refresh_info() -> void:
 	title_label.text = tr("UI_HUB_TITLE")
 	talk_btn.text = tr("UI_HUB_TALK")
-	shop_btn.text = tr("UI_HUB_SHOP")
+	collection_btn.text = tr("UI_HUB_COLLECTION")
 	battle_btn.text = tr("UI_HUB_BATTLE")
 	lang_btn.text = tr("UI_HUB_LANG")
 
 	var boss: BossDefinition = GameDirector.get_current_boss()
 	if boss != null:
-		var status_text: String = tr("UI_HUB_BOSS_DEFEATED") if SaveManager.defeated_bosses.has(boss.id) else (tr("UI_HUB_BOSS_ACTIVE") % [boss.max_hp, boss.reward_gold])
+		var status_text: String = tr("UI_HUB_BOSS_DEFEATED") if SaveManager.defeated_bosses.has(boss.id) else (tr("UI_HUB_BOSS_ACTIVE") % boss.max_hp)
 		select_boss_btn.text = tr("UI_HUB_BOSS_BTN") % [tr(boss.name_key), status_text]
 		boss_desc_label.text = tr(boss.desc_key)
 
@@ -134,7 +134,6 @@ func _refresh_info() -> void:
 
 	var flags_str: String = str(SaveManager.story_flags.keys()) if not SaveManager.story_flags.is_empty() else tr("UI_NONE")
 	info_label.text = tr("UI_HUB_INFO") % [
-		SaveManager.gold,
 		env_display,
 		flags_str
 	]

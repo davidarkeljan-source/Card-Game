@@ -138,12 +138,9 @@ static func _load_creatures() -> void:
 		c.mana_cost = int(d.get("mana_cost", 1))
 		c.attack = int(d.get("attack", 1))
 		c.health = int(d.get("health", 1))
-		c.unlock_cost = int(d.get("unlock_cost", 50))
 		c.default_spell_id = str(d.get("default_spell_id", ""))
 		for t in d.get("tags", []):
 			c.tags.append(str(t))
-		for alt in d.get("alt_spell_ids", []):
-			c.alt_spell_ids.append(str(alt))
 		creatures[c.id] = c
 
 
@@ -185,7 +182,6 @@ static func _load_bosses() -> void:
 		b.max_hp = int(d.get("max_hp", 30))
 		b.start_env_id = str(d.get("start_env_id", ""))
 		b.prepared_env_id = str(d.get("prepared_env_id", ""))
-		b.reward_gold = int(d.get("reward_gold", 50))
 		b.reward_env_id = str(d.get("reward_env_id", ""))
 		b.post_victory_dtl = str(d.get("post_victory_dtl", ""))
 		b.scene_config_path = str(d.get("scene_config_path", ""))

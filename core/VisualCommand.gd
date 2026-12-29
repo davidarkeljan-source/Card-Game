@@ -62,8 +62,6 @@ var affected_ids: Array[int] = []
 
 ## Фактически привязанное заклинание для CREATURE_SUMMONED
 var spell_id: String = ""
-var spell_level: int = -1
-
 
 static func make(p_type: Type, p_is_player: bool = true, p_source: int = -1, p_target: int = -1, p_slot: int = -1, p_val: int = 0, p_tag: String = "") -> VisualCommand:
 	var cmd := VisualCommand.new()
@@ -114,12 +112,9 @@ func with_affected_ids(p_ids: Array[int]) -> VisualCommand:
 	affected_ids.append_array(p_ids)
 	return self
 
-
-func with_spell_snapshot(p_spell_id: String, p_spell_level: int = 1) -> VisualCommand:
+func with_spell_snapshot(p_spell_id: String) -> VisualCommand:
 	spell_id = p_spell_id
-	spell_level = maxi(1, p_spell_level)
 	return self
-
 
 func has_unit_stat_delta() -> bool:
 	return atk_delta != 0 or hp_delta != 0 or max_hp_delta != 0

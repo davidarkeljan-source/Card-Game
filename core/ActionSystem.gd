@@ -61,10 +61,7 @@ func _build_bound_spell(def: CardDefinition) -> SpellDefinition:
 	var base_sp: SpellDefinition = spell_db.get(def.default_spell_id, null)
 	if base_sp == null:
 		return null
-	var sp_copy: SpellDefinition = base_sp.duplicate()
-	sp_copy.spell_level = maxi(1, def.bound_spell_level)
-	return sp_copy
-
+	return base_sp.duplicate()
 
 ## ============================================================================
 ## ПРАВИЛА АКТИВАЦИИ И ЭСКАЛАЦИИ ЗАКЛИНАНИЙ
@@ -276,7 +273,7 @@ func draw_card(for_player: bool) -> void:
 		hand.append(inst)
 		var draw_cmd := VisualCommand.make(VisualCommand.Type.CARD_DRAWN, for_player, inst.instance_id, -1, -1, 0, def.id)
 		if spell != null:
-			draw_cmd.with_spell_snapshot(spell.id, spell.spell_level)
+			draw_cmd.with_spell_snapshot(spell.id)
 		commands.append(draw_cmd)
 		return
 
@@ -362,7 +359,7 @@ func play_creature(for_player: bool, hand_index: int, slot_index: int) -> bool:
 	var def_id: String = card.creature_def.id if card.creature_def != null else ""
 	var sum_cmd := VisualCommand.make(VisualCommand.Type.CREATURE_SUMMONED, for_player, card.instance_id, -1, slot_index, 0, def_id)
 	if card.bound_spell != null:
-		sum_cmd.with_spell_snapshot(card.bound_spell.id, card.bound_spell.spell_level)
+		sum_cmd.with_spell_snapshot(card.bound_spell.id)
 	commands.append(sum_cmd)
 
 	AbilityResolver.process_corrupt_in_hand(state, commands, for_player, spent_mana)

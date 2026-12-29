@@ -169,7 +169,8 @@ func sync() -> bool:
 	var p3: Vector2 = OPEN_QUAD_BL.lerp(target_bl, _morph)
 	_last_quad_points = [p0, p1, p2, p3]
 
-	_compute_inverse_homography(p0, p1, p2, p3)
+	if not _compute_inverse_homography(p0, p1, p2, p3):
+		return false
 	_shader_mat.set_shader_parameter("inv_r0", _inv_r0)
 	_shader_mat.set_shader_parameter("inv_r1", _inv_r1)
 	_shader_mat.set_shader_parameter("inv_r2", _inv_r2)
@@ -191,7 +192,6 @@ func sync() -> bool:
 	_shader_mat.set_shader_parameter("table_tint", _current_tint)
 	_dirty = false
 	return true
-
 
 func pick_unit_at_local_pos(local_pos: Vector2) -> CardInstance:
 	if _table_rect == null or _board_view == null:
@@ -225,7 +225,7 @@ func _update_tint() -> void:
 		_shader_mat.set_shader_parameter("table_tint", _current_tint)
 
 
-func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) -> void:
+func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) -> bool:
 	var dx1: float = p1.x - p2.x
 	var dy1: float = p1.y - p2.y
 	var dx2: float = p3.x - p2.x
@@ -234,10 +234,11 @@ func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vect
 	var sy: float = p0.y - p1.y + p2.y - p3.y
 	var denom: float = dx1 * dy2 - dx2 * dy1
 	if absf(denom) < 0.000001:
+		push_warning("TableProjectionController: degenerate quad homography (absf(denom) < 1e-6)")
 		_inv_r0 = Vector3(1.0, 0.0, 0.0)
 		_inv_r1 = Vector3(0.0, 1.0, 0.0)
 		_inv_r2 = Vector3(0.0, 0.0, 1.0)
-		return
+		return false
 
 	var g: float = (sx * dy2 - dx2 * sy) / denom
 	var h: float = (dx1 * sy - sx * dy1) / denom
@@ -251,3 +252,4 @@ func _compute_inverse_homography(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vect
 	_inv_r0 = Vector3(e - f * h, c * h - b, b * f - c * e)
 	_inv_r1 = Vector3(f * g - d, a - c * g, c * d - a * f)
 	_inv_r2 = Vector3(d * h - e * g, b * g - a * h, a * e - b * d)
+	return true

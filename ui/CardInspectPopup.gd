@@ -63,20 +63,19 @@ func _build_ui() -> void:
 	vbox.add_child(close_btn)
 
 
-func show_creature(def: CardDefinition, equipped_spell_id: String, spell_level: int = 1) -> void:
+func show_creature(def: CardDefinition, equipped_spell_id: String) -> void:
 	if def == null:
 		return
 	var sp: SpellDefinition = GameData.get_spell(equipped_spell_id)
 	var def_tags: Array[String] = collect_def_tags(def)
-	_render_details(def, def.mana_cost, def.attack, def.health, sp, spell_level, def_tags, null)
+	_render_details(def, def.mana_cost, def.attack, def.health, sp, def_tags, null)
 
 
 func show_card_instance(inst: CardInstance) -> void:
 	if inst == null or inst.creature_def == null:
 		return
-	var lvl: int = inst.bound_spell.spell_level if inst.bound_spell != null else 1
 	var inst_tags: Array[String] = collect_instance_tags(inst)
-	_render_details(inst.creature_def, inst.current_mana_cost, inst.current_attack, inst.current_health, inst.bound_spell, lvl, inst_tags, inst)
+	_render_details(inst.creature_def, inst.current_mana_cost, inst.current_attack, inst.current_health, inst.bound_spell, inst_tags, inst)
 
 
 static func collect_def_tags(def: CardDefinition) -> Array[String]:
@@ -92,7 +91,7 @@ static func format_tag_descriptions(tags: Array[String], live_inst: CardInstance
 	return ", ".join(readable_tags) if not readable_tags.is_empty() else str(TranslationServer.translate("UI_NONE"))
 
 
-func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, spell_level: int, tags: Array[String], live_inst: CardInstance = null) -> void:
+func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: SpellDefinition, tags: Array[String], live_inst: CardInstance = null) -> void:
 	close_btn.text = tr("UI_INSPECT_CLOSE")
 	var school_str: String = tr(SchoolMeta.get_name_key(def.school))
 	var tags_str: String = format_tag_descriptions(tags, live_inst)
@@ -104,18 +103,18 @@ func _render_details(def: CardDefinition, cost: int, atk: int, hp: int, sp: Spel
 	if sp != null:
 		var sp_school: String = tr(SchoolMeta.get_name_key(sp.school))
 		var cd_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", sp.cooldown_turns) % sp.cooldown_turns
-		var p0: int = sp.compute_power(0, spell_level)
-		var p1: int = sp.compute_power(1, spell_level)
-		var p2: int = sp.compute_power(2, spell_level)
-		var p3: int = sp.compute_power(3, spell_level)
+		var p0: int = sp.compute_power(0)
+		var p1: int = sp.compute_power(1)
+		var p2: int = sp.compute_power(2)
+		var p3: int = sp.compute_power(3)
 		var has_quick_spell: bool = TraitRegistry.has_family(tags, "spell_rush") or TraitRegistry.has_family(tags, "rush_spell") or TraitRegistry.has_family(tags, "quickcast")
 		if has_quick_spell:
 			text += tr("UI_INSPECT_SPELL") % [
-				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3
+				tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3
 			]
 		else:
 			text += tr("UI_INSPECT_SPELL_DELAYED") % [
-				tr(sp.name_key), spell_level, sp.mana_cost, cd_str, sp_school, p0, p1, p2
+				tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2
 			]
 	else:
 		text += tr("UI_INSPECT_NO_SPELL")

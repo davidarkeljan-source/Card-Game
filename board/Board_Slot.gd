@@ -472,10 +472,11 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 		"board_spell":
 			if unit == null or not spell_drop_validator.is_valid():
 				return false
+			if unit.has_elusive() or unit.is_dormant() or unit.has_stealth:
+				return false
 			return bool(spell_drop_validator.call(int(d.get("caster_slot", -1)), self))
 		_:
 			return false
-
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	if typeof(data) != TYPE_DICTIONARY:

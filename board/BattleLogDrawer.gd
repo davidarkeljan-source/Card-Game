@@ -34,19 +34,28 @@ func _build_ui() -> void:
 
 	visible = is_expanded
 	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	offset_left = -620.0
-	offset_top = -590.0
-	offset_right = -18.0
-	offset_bottom = -360.0
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	anchor_left = 0.62
+	anchor_right = 0.99
+	anchor_top = 0.45
+	anchor_bottom = 0.68
+	offset_left = 0.0
+	offset_top = 0.0
+	offset_right = 0.0
+	offset_bottom = 0.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	_scroll = ScrollContainer.new()
+	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_scroll)
 
 	_history_label = Label.new()
+	_history_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_history_label.custom_minimum_size = Vector2(580.0, 0.0)
 	_history_label.add_theme_font_size_override("font_size", 16)
 	_history_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scroll.add_child(_history_label)
@@ -64,8 +73,10 @@ func create_last_label() -> Label:
 
 
 func create_toggle_button() -> Button:
-	if _toggle_btn != null and _toggle_btn.pressed.is_connected(toggle):
-		_toggle_btn.pressed.disconnect(toggle)
+	if is_instance_valid(_toggle_btn):
+		if _toggle_btn.pressed.is_connected(toggle):
+			_toggle_btn.pressed.disconnect(toggle)
+		_toggle_btn.queue_free()
 	_toggle_btn = Button.new()
 	_toggle_btn.text = tr("UI_LOG_HISTORY_HIDE" if is_expanded else "UI_LOG_HISTORY_SHOW")
 	_toggle_btn.custom_minimum_size = Vector2(160.0, 44.0)
