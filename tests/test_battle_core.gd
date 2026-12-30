@@ -827,11 +827,18 @@ func test_save_manager_legacy_migration_and_card_inspect_popup() -> void:
 	var prev_snap: Dictionary = SaveManager.snapshot()
 	var prev_locale: String = TranslationServer.get_locale()
 
+	var starter_ids: Array[String] = SaveManager.get_starter_creature_ids()
+	assert_eq(starter_ids.size(), SaveManager.STARTER_CREATURE_IDS.size(), "Количество стартовых существ совпадает со STARTER_CREATURE_IDS")
+	for sid in SaveManager.STARTER_CREATURE_IDS:
+		assert_true(starter_ids.has(sid), "Стартовое существо %s присутствует в SaveManager.get_starter_creature_ids()" % sid)
+
 	var legacy_data: Dictionary = {
 		"save_version": SaveManager.CURRENT_VERSION,
 		"locale": "en",
 		"equipped_env_id": "ENV_WINGS_HEAT",
 		"unlocked_env_ids": ["Арена Гнева", "Жар Крылышек"],
+		"defeated_bosses": ["BOSS_CHICKEN_LORD"],
+		"story_flags": {"accepted_challenge": true},
 		"owned_creatures": {
 			"Бес": {
 				"unlocked": true,
@@ -853,8 +860,11 @@ func test_save_manager_legacy_migration_and_card_inspect_popup() -> void:
 	assert_eq(SaveManager.equipped_env_id, "ENV_WING_HEAT", "ENV_WINGS_HEAT мигрировал в ENV_WING_HEAT")
 	assert_true(SaveManager.unlocked_env_ids.has("ENV_WRATH_ARENA"), "Арена Гнева мигрировала в ENV_WRATH_ARENA")
 	assert_true(SaveManager.unlocked_env_ids.has("ENV_WING_HEAT"), "Жар Крылышек мигрировал в ENV_WING_HEAT")
+	assert_true(SaveManager.defeated_bosses.has("BOSS_CHICKEN_LORD"), "defeated_bosses сохраняет побеждённых боссов")
+	assert_true(bool(SaveManager.story_flags.get("accepted_challenge", false)), "story_flags сохраняет сюжетные флаги")
 	assert_true(SaveManager.owned_creatures.has("CARD_01"), "Бес мигрировал в CARD_01")
 	assert_eq(int(SaveManager.owned_creatures["CARD_01"]["deck_copies"]), 2, "Количество копий CARD_01 сохранено и не перезаписано дублем IMP")
+	assert_false(SaveManager.owned_creatures["CARD_01"].has("spell_level"), "Удалённое поле spell_level не переносится в актуальное сохранение")
 	assert_false(SaveManager.owned_creatures.has("Бес"), "Старый ключ Бес удалён")
 	assert_false(SaveManager.owned_creatures.has("IMP"), "Старый ключ IMP удалён")
 

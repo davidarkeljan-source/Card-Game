@@ -15,8 +15,18 @@ func _ready() -> void:
 	GameData.ensure_loaded()
 	TranslationServer.set_locale(SaveManager.locale)
 	_build_ui()
+	if not EventBus.character_lore_updated.is_connected(_on_character_lore_updated):
+		EventBus.character_lore_updated.connect(_on_character_lore_updated)
 	_refresh_info()
 
+
+func _exit_tree() -> void:
+	if EventBus.character_lore_updated.is_connected(_on_character_lore_updated):
+		EventBus.character_lore_updated.disconnect(_on_character_lore_updated)
+
+
+func _on_character_lore_updated(_character_id: String) -> void:
+	_refresh_info()
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
@@ -117,7 +127,8 @@ func _on_talk_pressed() -> void:
 func _refresh_info() -> void:
 	title_label.text = tr("UI_HUB_TITLE")
 	talk_btn.text = tr("UI_HUB_TALK")
-	collection_btn.text = tr("UI_HUB_COLLECTION")
+	var unread_count: int = SaveManager.unread_lore_char_ids.size()
+	collection_btn.text = tr("UI_HUB_COLLECTION") if unread_count == 0 else "%s (%d)" % [tr("UI_HUB_COLLECTION"), unread_count]
 	battle_btn.text = tr("UI_HUB_BATTLE")
 	lang_btn.text = tr("UI_HUB_LANG")
 

@@ -1,4 +1,5 @@
 join boss center
 boss: Огонь погас... Твои жопные сухари оказались сильнее моего жопного огня.
 boss: Забирай «Жар Крылышек». Дальше тебя точно выебут.
+[signal arg="lore_unlock:BOSS_CHICKEN_LORD:cl_defeated"]
 leave boss

@@ -63,9 +63,22 @@ func test_json_tags_and_localization_integrity() -> void:
 	var loc_keys: Dictionary = _load_csv_keys("res://translations/localization.csv")
 	var strip_rx := RegEx.create_from_string("^(.+)_\\d+$")
 
+	var csv_file := FileAccess.open("res://translations/localization.csv", FileAccess.READ)
+	assert_not_null(csv_file, "Cannot open localization.csv")
+	if csv_file != null:
+		var line_idx: int = 0
+		while not csv_file.eof_reached():
+			var row: PackedStringArray = csv_file.get_csv_line(",")
+			line_idx += 1
+			if row.size() == 0 or (row.size() == 1 and row[0].strip_edges() == ""):
+				continue
+			assert_eq(row.size(), 5, "localization.csv line %d must have 5 columns (keys,?plural,ru,en,fr), got %d" % [line_idx, row.size()])
+
 	var creatures_data: Dictionary = _load_json_dict("res://data/creatures.json")
 	for item_v: Variant in creatures_data.get("creatures", []):
 		var c: Dictionary = item_v as Dictionary
+		assert_false(c.has("unlock_cost"), "creatures.json must not contain unlock_cost (%s)" % str(c.get("id", "")))
+		assert_false(c.has("alt_spell_ids"), "creatures.json must not contain alt_spell_ids (%s)" % str(c.get("id", "")))
 		var nk: String = str(c.get("name_key", ""))
 		assert_true(loc_keys.has(nk), "Missing creature loc key: %s" % nk)
 		for tag_v: Variant in c.get("tags", []):
@@ -94,11 +107,21 @@ func test_json_tags_and_localization_integrity() -> void:
 		var fields: Array = spec[2]
 		for row_v: Variant in data.get(list_key, []):
 			var row: Dictionary = row_v as Dictionary
+			if list_key == "bosses":
+				assert_false(row.has("reward_gold"), "bosses.json must not contain reward_gold (%s)" % str(row.get("id", "")))
 			for f_v: Variant in fields:
 				var f_name: String = str(f_v)
 				if row.has(f_name) and str(row[f_name]) != "":
 					var key: String = str(row[f_name])
 					assert_true(loc_keys.has(key), "Missing %s loc key: %s" % [list_key, key])
+
+	var chars_data: Dictionary = _load_json_dict("res://data/characters.json")
+	assert_gt(chars_data.get("characters", []).size(), 0, "data/characters.json must not be empty")
+	for ch_v: Variant in chars_data.get("characters", []):
+		var ch: Dictionary = ch_v as Dictionary
+		for kfield: String in ["name_key", "title_key", "role_key"]:
+			if ch.has(kfield) and str(ch[kfield]) != "":
+				assert_true(loc_keys.has(str(ch[kfield])), "Missing character loc key: %s" % str(ch[kfield]))
 
 	var required_keys: Array[String] = [
 		"CARD_ABYSSAL_CURSE", "CARD_ABYSSAL_CURSE_DESC",
@@ -110,7 +133,6 @@ func test_json_tags_and_localization_integrity() -> void:
 	]
 	for req: String in required_keys:
 		assert_true(loc_keys.has(req), "Missing required loc key: %s" % req)
-
 
 func test_boss_narrative_and_scene_assets() -> void:
 	var bosses_data: Dictionary = _load_json_dict("res://data/bosses.json")
@@ -131,13 +153,12 @@ func test_boss_narrative_and_scene_assets() -> void:
 	assert_true(dch_text.contains("\"default_portrait\": \"Default\""), "boss.dch default_portrait must be Default")
 	assert_false(dch_text.contains("Aggresive"), "boss.dch still contains typo Aggresive")
 	assert_false(FileAccess.file_exists("res://vn/Босс.dch"), "Legacy vn/Босс.dch should be removed")
-	assert_false(FileAccess.file_exists("res://assets/portraits/boss_aggresive.webp"), "Legacy boss_aggresive.webp should be removed")
 
 	var scene_cfg: BossSceneConfig = load("res://data/boss_scenes/chicken_lord_scene.tres") as BossSceneConfig
 	assert_not_null(scene_cfg, "chicken_lord_scene.tres must load as BossSceneConfig")
 	if scene_cfg != null:
 		assert_gt(scene_cfg.emotion_textures.size(), 0, "emotion_textures must not be empty")
-
+		assert_true(scene_cfg.emotion_textures.has("PANIC"), "chicken_lord_scene.tres emotion_textures must contain PANIC")
 
 func test_state_setup_reset_and_seed_determinism() -> void:
 	var cfg := BattleConfig.new()

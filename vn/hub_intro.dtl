@@ -1,5 +1,8 @@
 join boss center
 boss: Думаешь, ты переживёшь мой жопный огонь? Проверим за туалетом!
 [signal arg="flag:accepted_challenge"]
+[signal arg="lore_unlock:BOSS_CHICKEN_LORD:cl_intro"]
+[signal arg="choice:intro_path:accepted"]
 - Сразу в бой!
+	[signal arg="choice:intro_path:instant"]
 	[signal arg="start_battle"]
