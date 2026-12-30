@@ -26,7 +26,10 @@ static func activate_prepared_environment(state: BattleState, commands: Array[Vi
 		state.player_half_env = env_copy.clone_runtime()
 		state.enemy_half_env = env_copy.clone_runtime()
 
-	commands.append(VisualCommand.make(VisualCommand.Type.ENV_ACTIVATED, for_player, -1, -1, -1, env_copy.remaining_turns, env_copy.id))
+	commands.append(
+		VisualCommand.make(VisualCommand.Type.ENV_ACTIVATED, for_player, -1, -1, -1, env_copy.remaining_turns, env_copy.id)
+		.with_env_snapshot(env_copy.remaining_turns, 0, int(env_copy.replace_mode))
+	)
 	return true
 
 
@@ -46,10 +49,10 @@ static func process_environment_turn(state: BattleState, commands: Array[VisualC
 		if not damaged_ids.is_empty():
 			commands.append(
 				VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, dmg, target_half_env.id)
-					.with_affected_ids(damaged_ids)
+				.with_affected_ids(damaged_ids)
 			)
-			if run_death_reaper_cb.is_valid():
-				run_death_reaper_cb.call()
+		if run_death_reaper_cb.is_valid():
+			run_death_reaper_cb.call()
 
 	if own_half_env != null and own_half_env.owner_is_player == for_player:
 		var pwr: int = maxi(1, own_half_env.power)
@@ -62,7 +65,7 @@ static func process_environment_turn(state: BattleState, commands: Array[VisualC
 			if not healed_ids.is_empty():
 				commands.append(
 					VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, pwr, own_half_env.id)
-						.with_affected_ids(healed_ids)
+					.with_affected_ids(healed_ids)
 				)
 		elif own_half_env.effect_id == "ally_buff" or own_half_env.effect_id == "wrath_surge":
 			var buffed_ids: Array[int] = []
@@ -73,23 +76,41 @@ static func process_environment_turn(state: BattleState, commands: Array[VisualC
 			if not buffed_ids.is_empty():
 				commands.append(
 					VisualCommand.make(VisualCommand.Type.ENV_TICKED, for_player, -1, -1, -1, pwr, own_half_env.id)
-						.with_affected_ids(buffed_ids)
-						.with_unit_deltas(pwr, pwr, pwr)
+					.with_affected_ids(buffed_ids)
+					.with_unit_deltas(pwr, pwr, pwr)
 				)
 
 	if state.player_half_env != null and state.player_half_env.owner_is_player == for_player:
 		state.player_half_env.remaining_turns -= 1
+		var p_env_id: String = state.player_half_env.id
 		if state.player_half_env.remaining_turns <= 0:
-			var old_id: String = state.player_half_env.id
 			state.player_half_env = null
-			commands.append(VisualCommand.make(VisualCommand.Type.ENV_EXPIRED, true, -1, -1, -1, 0, old_id))
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ENV_EXPIRED, true, -1, -1, -1, 0, p_env_id)
+				.with_env_snapshot(0)
+			)
+		else:
+			var p_rem: int = state.player_half_env.remaining_turns
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ENV_TICKED, true, -1, -1, -1, p_rem, p_env_id)
+				.with_env_snapshot(p_rem)
+			)
 
 	if state.enemy_half_env != null and state.enemy_half_env.owner_is_player == for_player:
 		state.enemy_half_env.remaining_turns -= 1
+		var e_env_id: String = state.enemy_half_env.id
 		if state.enemy_half_env.remaining_turns <= 0:
-			var old_id: String = state.enemy_half_env.id
 			state.enemy_half_env = null
-			commands.append(VisualCommand.make(VisualCommand.Type.ENV_EXPIRED, false, -1, -1, -1, 0, old_id))
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ENV_EXPIRED, false, -1, -1, -1, 0, e_env_id)
+				.with_env_snapshot(0)
+			)
+		else:
+			var e_rem: int = state.enemy_half_env.remaining_turns
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ENV_TICKED, false, -1, -1, -1, e_rem, e_env_id)
+				.with_env_snapshot(e_rem)
+			)
 
 	advance_progress(state, commands, for_player, ZoneEffect.ConditionType.TURNS_PASSED, 1)
 
@@ -100,7 +121,10 @@ static func advance_progress(state: BattleState, commands: Array[VisualCommand],
 	var prep: ZoneEffect = state.player_prepared_env if for_player else state.enemy_prepared_env
 	if prep != null and prep.condition_type == cond_type:
 		prep.register_progress(amount)
-		commands.append(VisualCommand.make(VisualCommand.Type.ENV_PROGRESS, for_player, -1, -1, -1, prep.current_progress))
+		commands.append(
+			VisualCommand.make(VisualCommand.Type.ENV_PROGRESS, for_player, -1, -1, -1, prep.current_progress, prep.id)
+			.with_env_snapshot(-1, prep.current_progress)
+		)
 
 
 static func on_damage_to_enemy_units(state: BattleState, commands: Array[VisualCommand], attacker_is_player: bool, amount: int) -> void:

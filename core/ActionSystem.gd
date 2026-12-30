@@ -52,7 +52,7 @@ func _is_unit_stealthed(unit: CardInstance) -> bool:
 func _break_stealth(unit: CardInstance, for_player: bool) -> void:
 	if unit != null and unit.has_stealth:
 		unit.has_stealth = false
-		commands.append(VisualCommand.make(VisualCommand.Type.STEALTH_BROKEN, for_player, unit.instance_id))
+		commands.append(VisualCommand.make(VisualCommand.Type.STEALTH_BROKEN, for_player, unit.instance_id).mark_explicit())
 
 
 func _build_bound_spell(def: CardDefinition) -> SpellDefinition:
@@ -62,6 +62,7 @@ func _build_bound_spell(def: CardDefinition) -> SpellDefinition:
 	if base_sp == null:
 		return null
 	return base_sp.duplicate()
+
 
 ## ============================================================================
 ## ПРАВИЛА АКТИВАЦИИ И ЭСКАЛАЦИИ ЗАКЛИНАНИЙ
@@ -173,16 +174,21 @@ func end_turn(for_player: bool) -> void:
 	if state.game_over:
 		return
 	var board: Array[CardInstance] = state.player_board if for_player else state.enemy_board
-	for unit: CardInstance in board:
+	for slot_idx in range(board.size()):
+		var unit: CardInstance = board[slot_idx]
 		if unit != null and unit.stun_turns_left > 0:
 			unit.stun_turns_left -= 1
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_idx, unit.stun_turns_left, "stun_tick")
+					.with_status_overrides(-1, unit.stun_turns_left, -1)
+			)
 
 
 func _on_dormant_awaken(unit: CardInstance, for_player: bool, slot_idx: int) -> void:
 	var awake_actions: int = 0 if (unit.is_stunned or unit.fire_mage_spent) else unit.get_max_actions_per_turn()
 	commands.append(
 		VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_idx, 0, "dormant")
-			.with_status_overrides(-1, -1, awake_actions)
+			.with_status_overrides(-1, -1, awake_actions, 0)
 	)
 	AbilityResolver.trigger_on_play(state, commands, unit, for_player, slot_idx, false, _locked_mana, _next_turn_bonus_mana)
 
@@ -211,10 +217,11 @@ func _process_hand_curses_turn_start(for_player: bool) -> void:
 		if card.is_curse or _has_prop(card, "abyssal_curse"):
 			var dmg: int = maxi(1, _get_prop_value(card, "abyssal_curse", 2))
 			total_curse_dmg += dmg
-			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, card.instance_id, -1, -1, dmg, "abyssal_curse"))
+			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, card.instance_id, -1, -1, dmg, "abyssal_curse").mark_explicit())
 	if total_curse_dmg > 0:
 		AbilityResolver.damage_hero(state, commands, for_player, total_curse_dmg)
 		run_death_reaper()
+
 
 ## ============================================================================
 ## ДОБОР КАРТ, ЛОВУШКИ ПРИ ВЗЯТИИ (CAST WHEN DRAWN) И ПРОКЛЯТИЯ
@@ -251,7 +258,7 @@ func draw_card(for_player: bool) -> void:
 				var tmp: CardDefinition = deck[i]
 				deck[i] = deck[j]
 				deck[j] = tmp
-			commands.append(VisualCommand.make(VisualCommand.Type.DECK_RESHUFFLED, for_player))
+			commands.append(VisualCommand.make(VisualCommand.Type.DECK_RESHUFFLED, for_player).mark_explicit())
 
 		var def: CardDefinition = deck.pop_back()
 		if def == null:
@@ -264,7 +271,7 @@ func draw_card(for_player: bool) -> void:
 
 		if hand.size() >= state.config.hand_limit:
 			discard.append(def)
-			commands.append(VisualCommand.make(VisualCommand.Type.CARD_BURNED, for_player, -1, -1, -1, 0, def.id))
+			commands.append(VisualCommand.make(VisualCommand.Type.CARD_BURNED, for_player, -1, -1, -1, 0, def.id).mark_explicit())
 			return
 
 		var spell: SpellDefinition = _build_bound_spell(def)
@@ -273,6 +280,8 @@ func draw_card(for_player: bool) -> void:
 		var draw_cmd := VisualCommand.make(VisualCommand.Type.CARD_DRAWN, for_player, inst.instance_id, -1, -1, 0, def.id)
 		if spell != null:
 			draw_cmd.with_spell_snapshot(spell.id)
+		else:
+			draw_cmd.mark_explicit()
 		commands.append(draw_cmd)
 		return
 
@@ -280,7 +289,7 @@ func draw_card(for_player: bool) -> void:
 func _trigger_cast_when_drawn_trap(def: CardDefinition, for_player: bool) -> void:
 	var dmg: int = maxi(1, def.attack)
 	var trap_id: String = def.id if def.id != "" else "soul_agony"
-	commands.append(VisualCommand.make(VisualCommand.Type.TRAP_TRIGGERED, for_player, -1, -1, -1, dmg, trap_id))
+	commands.append(VisualCommand.make(VisualCommand.Type.TRAP_TRIGGERED, for_player, -1, -1, -1, dmg, trap_id).mark_explicit())
 	AbilityResolver.damage_hero(state, commands, for_player, dmg)
 	run_death_reaper()
 
@@ -301,7 +310,8 @@ func _add_curse_to_hand(target_is_player: bool, dmg: int = 2) -> void:
 	var curse_inst := CardInstance.create_creature(state.allocate_id(), curse_def, target_is_player, null)
 	curse_inst.is_curse = true
 	hand.append(curse_inst)
-	commands.append(VisualCommand.make(VisualCommand.Type.CURSE_ADDED, target_is_player, curse_inst.instance_id, -1, -1, safe_dmg, "abyssal_curse"))
+	commands.append(VisualCommand.make(VisualCommand.Type.CURSE_ADDED, target_is_player, curse_inst.instance_id, -1, -1, safe_dmg, "abyssal_curse").mark_explicit())
+
 
 ## ============================================================================
 ## РОЗЫГРЫШ СУЩЕСТВА ИЗ РУКИ И СЛИЯНИЕ (MAGNETIC / ABSORB)
@@ -357,6 +367,7 @@ func play_creature(for_player: bool, hand_index: int, slot_index: int) -> bool:
 	board[slot_index] = card
 	var def_id: String = card.creature_def.id if card.creature_def != null else ""
 	var sum_cmd := VisualCommand.make(VisualCommand.Type.CREATURE_SUMMONED, for_player, card.instance_id, -1, slot_index, 0, def_id)
+	sum_cmd.with_status_overrides(card.spell_cooldown_left, card.stun_turns_left, card.actions_left, card.dormant_turns_left)
 	if card.bound_spell != null:
 		sum_cmd.with_spell_snapshot(card.bound_spell.id)
 	commands.append(sum_cmd)
@@ -507,7 +518,12 @@ func _apply_spell_damage_to_unit(for_player: bool, caster: CardInstance, unit: C
 	var actual: int = AbilityResolver.deal_damage_to_unit(state, commands, caster, unit, amount, for_player, true)
 	if actual > 0:
 		if caster != null and caster.has_spell_poisonous() and unit.current_health > 0:
+			var poison_dmg: int = unit.current_health
 			unit.current_health = 0
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, for_player, caster.instance_id, unit.instance_id, -1, poison_dmg, "spell_poisonous")
+					.with_unit_deltas(0, -poison_dmg, 0)
+			)
 		if target_is_player_unit != for_player:
 			EnvironmentResolver.on_damage_to_enemy_units(state, commands, for_player, actual)
 		AbilityResolver.check_kill_triggers_from_damage(state, commands, caster, unit, pre_hp, actual, for_player)
@@ -579,7 +595,12 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 		if attacker.has_lifesteal():
 			AbilityResolver.heal_hero(state, commands, for_player, actual_to_def)
 		if attacker.has_poisonous() and defender.current_health > 0:
+			var poison_dmg: int = defender.current_health
 			defender.current_health = 0
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, for_player, attacker.instance_id, defender.instance_id, target_slot, poison_dmg, "poisonous")
+					.with_unit_deltas(0, -poison_dmg, 0)
+			)
 		AbilityResolver.check_kill_triggers_from_damage(state, commands, attacker, defender, def_pre_hp, actual_to_def, for_player)
 
 	## Cleave (Рассечение — урон соседним врагам)
@@ -595,7 +616,12 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 					if cl_actual > 0:
 						EnvironmentResolver.on_damage_to_enemy_units(state, commands, for_player, cl_actual)
 						if attacker.has_poisonous() and cleave_target.current_health > 0:
+							var cl_poison_dmg: int = cleave_target.current_health
 							cleave_target.current_health = 0
+							commands.append(
+								VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, for_player, attacker.instance_id, cleave_target.instance_id, adj_slot, cl_poison_dmg, "poisonous")
+									.with_unit_deltas(0, -cl_poison_dmg, 0)
+							)
 						AbilityResolver.check_kill_triggers_from_damage(state, commands, attacker, cleave_target, cl_pre_hp, cl_actual, for_player)
 
 	## Ответный удар защитника
@@ -607,7 +633,12 @@ func attack(for_player: bool, attacker_slot: int, target_slot: int) -> bool:
 			if defender.has_lifesteal():
 				AbilityResolver.heal_hero(state, commands, not for_player, actual_to_atk)
 			if defender.has_poisonous() and attacker.current_health > 0:
+				var ret_poison_dmg: int = attacker.current_health
 				attacker.current_health = 0
+				commands.append(
+					VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, not for_player, defender.instance_id, attacker.instance_id, attacker_slot, ret_poison_dmg, "poisonous")
+						.with_unit_deltas(0, -ret_poison_dmg, 0)
+				)
 			AbilityResolver.check_kill_triggers_from_damage(state, commands, defender, attacker, atk_pre_hp, actual_to_atk, not for_player)
 
 	run_death_reaper()
@@ -670,19 +701,22 @@ func run_death_reaper() -> void:
 					## Перерождение (Reborn): скрывает иконку reborn и сбрасывает атаку до базовой
 					if (u.has_reborn or u.has_tag("reborn") or u.has_tag("phoenix_rebirth")) and not u.reborn_used:
 						u.reset_for_rebirth()
-						commands.append(VisualCommand.make(VisualCommand.Type.UNIT_REBORN, side, u.instance_id, -1, i, 1, "reborn"))
+						commands.append(
+							VisualCommand.make(VisualCommand.Type.UNIT_REBORN, side, u.instance_id, -1, i, 1, "reborn")
+								.with_status_overrides(u.spell_cooldown_left, u.stun_turns_left, u.actions_left, u.dormant_turns_left)
+						)
 						continue
 
 					if u.creature_def != null:
 						discard.append(u.creature_def)
 					board[i] = null
-					commands.append(VisualCommand.make(VisualCommand.Type.UNIT_DIED, side, u.instance_id, -1, i))
+					commands.append(VisualCommand.make(VisualCommand.Type.UNIT_DIED, side, u.instance_id, -1, i).mark_explicit())
 					AbilityResolver.trigger_deathrattle(state, commands, u, side, Callable(self, "draw_card"))
 
 	if not state.game_over and (state.player_hp <= 0 or state.enemy_hp <= 0):
 		state.game_over = true
 		state.player_won = state.enemy_hp <= 0 and state.player_hp > 0
-		commands.append(VisualCommand.make(VisualCommand.Type.GAME_OVER, state.player_won))
+		commands.append(VisualCommand.make(VisualCommand.Type.GAME_OVER, state.player_won).mark_explicit())
 
 
 ## ============================================================================

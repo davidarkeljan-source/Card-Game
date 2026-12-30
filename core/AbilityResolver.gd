@@ -111,7 +111,10 @@ static func trigger_on_play(state: BattleState, commands: Array[VisualCommand], 
 		if rem_mana > 0:
 			var carried: int = mini(rem_mana, inv_cap)
 			next_turn_bonus_mana[for_player] = int(next_turn_bonus_mana.get(for_player, 0)) + carried
-			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, carried, "invest"))
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, unit.instance_id, -1, slot_index, carried, "invest")
+					.with_mana_deltas(0, 0, 0, carried)
+			)
 
 	## 6. Adj_buff (Усиление соседей — ключ TraitRegistry: "adj_buff")
 	if _has_prop(unit, "adj_buff"):
@@ -204,7 +207,10 @@ static func check_kill_triggers_from_damage(state: BattleState, commands: Array[
 		return
 	var excess: int = actual_dmg - maxi(0, pre_hp)
 	if excess > 0 and killer.has_overkill():
-		commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, killer_is_player, killer.instance_id, -1, -1, excess, "overkill"))
+		commands.append(
+			VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, killer_is_player, killer.instance_id, -1, -1, excess, "overkill")
+				.mark_explicit()
+		)
 		damage_hero(state, commands, not killer_is_player, excess)
 	elif excess == 0 and killer.has_honorable_kill():
 		killer.spell_cooldown_left = 0
@@ -230,7 +236,10 @@ static func deal_damage_to_unit(state: BattleState, commands: Array[VisualComman
 	var target_is_player: bool = state.player_board.has(target)
 	var actual: int = target.take_damage(amount)
 	if actual == 0:
-		commands.append(VisualCommand.make(VisualCommand.Type.SHIELD_BROKEN, target_is_player, -1, target.instance_id))
+		commands.append(
+			VisualCommand.make(VisualCommand.Type.SHIELD_BROKEN, target_is_player, -1, target.instance_id)
+				.mark_explicit()
+		)
 		return 0
 	if emit_damage_cmd:
 		commands.append(
@@ -304,7 +313,10 @@ static func on_friendly_unit_died(state: BattleState, commands: Array[VisualComm
 						.with_unit_deltas(3, 3, 3)
 				)
 			else:
-				commands.append(VisualCommand.make(VisualCommand.Type.CARD_INFUSED, owner_is_player, c.instance_id, -1, -1, c.infuse_progress, "infuse"))
+				commands.append(
+					VisualCommand.make(VisualCommand.Type.CARD_INFUSED, owner_is_player, c.instance_id, -1, -1, c.infuse_progress, "infuse")
+						.mark_explicit()
+				)
 
 	## Пассивный рост Гордыни Люцифера на столе при гибели союзника
 	var board: Array[CardInstance] = state.player_board if owner_is_player else state.enemy_board
@@ -323,7 +335,10 @@ static func trigger_deathrattle(state: BattleState, commands: Array[VisualComman
 		return
 	if _has_prop(unit, "deathrattle_draw"):
 		var draw_cnt: int = maxi(1, _get_prop_value(unit, "deathrattle_draw", 1))
-		commands.append(VisualCommand.make(VisualCommand.Type.DEATHRATTLE_TRIGGERED, owner_is_player, unit.instance_id, -1, -1, draw_cnt, "deathrattle_draw"))
+		commands.append(
+			VisualCommand.make(VisualCommand.Type.DEATHRATTLE_TRIGGERED, owner_is_player, unit.instance_id, -1, -1, draw_cnt, "deathrattle_draw")
+				.mark_explicit()
+		)
 		for _i in range(draw_cnt):
 			if draw_card_cb.is_valid():
 				draw_card_cb.call(owner_is_player)
@@ -362,12 +377,12 @@ static func damage_hero(state: BattleState, commands: Array[VisualCommand], targ
 		else:
 			state.enemy_armor = armor - absorbed_by_armor
 		remaining -= absorbed_by_armor
-	if remaining <= 0:
-		commands.append(
-			VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, not target_is_player, -1, -1, -1, 0, "armor")
-				.with_hero_deltas(0, -absorbed_by_armor)
-		)
-		return 0
+		if remaining <= 0:
+			commands.append(
+				VisualCommand.make(VisualCommand.Type.DAMAGE_DEALT, not target_is_player, -1, -1, -1, 0, "armor")
+					.with_hero_deltas(0, -absorbed_by_armor)
+			)
+			return 0
 	if target_is_player:
 		state.player_hp -= remaining
 	else:
