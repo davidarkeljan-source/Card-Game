@@ -208,14 +208,13 @@ func _process_hand_curses_turn_start(for_player: bool) -> void:
 	for card: CardInstance in hand:
 		if card == null:
 			continue
-		if card.is_curse or _has_prop(card, "abyssal_curse_token") or _has_prop(card, "abyssal_curse"):
-			var dmg: int = maxi(1, _get_prop_value(card, "abyssal_curse", _get_prop_value(card, "abyssal_curse_token", 2)))
+		if card.is_curse or _has_prop(card, "abyssal_curse"):
+			var dmg: int = maxi(1, _get_prop_value(card, "abyssal_curse", 2))
 			total_curse_dmg += dmg
 			commands.append(VisualCommand.make(VisualCommand.Type.ABILITY_TRIGGERED, for_player, card.instance_id, -1, -1, dmg, "abyssal_curse"))
 	if total_curse_dmg > 0:
 		AbilityResolver.damage_hero(state, commands, for_player, total_curse_dmg)
 		run_death_reaper()
-
 
 ## ============================================================================
 ## ДОБОР КАРТ, ЛОВУШКИ ПРИ ВЗЯТИИ (CAST WHEN DRAWN) И ПРОКЛЯТИЯ
@@ -290,6 +289,7 @@ func _add_curse_to_hand(target_is_player: bool, dmg: int = 2) -> void:
 	var hand: Array[CardInstance] = state.player_hand if target_is_player else state.enemy_hand
 	if hand.size() >= state.config.hand_limit:
 		return
+	var safe_dmg: int = maxi(1, dmg)
 	var curse_def := CardDefinition.new()
 	curse_def.id = "abyssal_curse"
 	curse_def.name_key = "CARD_ABYSSAL_CURSE"
@@ -297,12 +297,11 @@ func _add_curse_to_hand(target_is_player: bool, dmg: int = 2) -> void:
 	curse_def.mana_cost = 2
 	curse_def.attack = 0
 	curse_def.health = 1
-	curse_def.tags = ["abyssal_curse_%d" % maxi(1, dmg)]
+	curse_def.tags = ["abyssal_curse_%d" % safe_dmg]
 	var curse_inst := CardInstance.create_creature(state.allocate_id(), curse_def, target_is_player, null)
 	curse_inst.is_curse = true
 	hand.append(curse_inst)
-	commands.append(VisualCommand.make(VisualCommand.Type.CURSE_ADDED, target_is_player, curse_inst.instance_id, -1, -1, dmg, "abyssal_curse"))
-
+	commands.append(VisualCommand.make(VisualCommand.Type.CURSE_ADDED, target_is_player, curse_inst.instance_id, -1, -1, safe_dmg, "abyssal_curse"))
 
 ## ============================================================================
 ## РОЗЫГРЫШ СУЩЕСТВА ИЗ РУКИ И СЛИЯНИЕ (MAGNETIC / ABSORB)

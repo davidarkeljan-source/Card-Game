@@ -49,7 +49,7 @@ static func _handle_hand_curses(sys: ActionSystem, logs: Array[String]) -> void:
 		var card: CardInstance = state.enemy_hand[i]
 		if card == null:
 			continue
-		if card.is_curse or sys._has_prop(card, "abyssal_curse_token") or sys._has_prop(card, "abyssal_curse"):
+		if card.is_curse or sys._has_prop(card, "abyssal_curse"):
 			var should_cleanse: bool = state.enemy_hp <= 12 or state.enemy_mana >= card.current_mana_cost + 2
 			if should_cleanse and card.current_mana_cost <= state.enemy_mana:
 				var empty_slot: int = _find_empty_slot(state.enemy_board)
@@ -67,7 +67,7 @@ static func _play_creatures_on_curve(sys: ActionSystem, logs: Array[String]) -> 
 			var card: CardInstance = state.enemy_hand[i]
 			if card == null or card.current_mana_cost > state.enemy_mana:
 				continue
-			if card.is_curse or sys._has_prop(card, "abyssal_curse_token") or sys._has_prop(card, "abyssal_curse"):
+			if card.is_curse or sys._has_prop(card, "abyssal_curse"):
 				continue
 
 			var target_slot: int = _choose_summon_slot(sys, card)
@@ -95,7 +95,6 @@ static func _play_creatures_on_curve(sys: ActionSystem, logs: Array[String]) -> 
 		if slot == -1 or not sys.play_creature(false, best_hand_idx, slot):
 			break
 		logs.append("SUMMON:" + chosen.get_definition_id())
-
 
 static func _choose_summon_slot(sys: ActionSystem, card: CardInstance) -> int:
 	var board: Array[CardInstance] = sys.state.enemy_board

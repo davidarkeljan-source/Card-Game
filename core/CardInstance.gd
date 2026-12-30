@@ -70,7 +70,7 @@ static func create_creature(p_instance_id: int, def: CardDefinition, p_owner_is_
 	inst.has_reborn = inst.has_tag("reborn") or inst.has_tag("phoenix_rebirth")
 	inst.dormant_turns_left = TraitRegistry.get_family_param(inst.active_tags, "dormant")
 	inst.fire_mage_charging = inst.has_tag("fire_mage_charge")
-	inst.is_curse = inst.has_tag("abyssal_curse_token")
+	inst.is_curse = inst.has_tag("abyssal_curse") or TraitRegistry.has_family(inst.active_tags, "abyssal_curse")
 	inst.is_trap = inst.has_tag("cast_when_drawn_token")
 	return inst
 

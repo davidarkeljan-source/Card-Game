@@ -212,16 +212,11 @@ func setup(def: CardDefinition, copies: int, deck_full: bool) -> void:
 	_school_label.text = tr(SchoolMeta.get_name_key(def.school))
 	_stats_label.text = tr("UI_COL_TILE_STATS") % [def.attack, def.health]
 
-	if def.art_path != "" and ResourceLoader.exists(def.art_path):
-		var tex := load(def.art_path) as Texture2D
-		if tex != null:
-			_art_rect.texture = tex
-			_art_rect.visible = true
-			_art_placeholder.visible = false
-		else:
-			_art_rect.visible = false
-			_art_placeholder.color = school_col.darkened(0.35)
-			_art_placeholder.visible = true
+	var tex: Texture2D = CardWidget._resolve_card_texture(def)
+	if tex != null:
+		_art_rect.texture = tex
+		_art_rect.visible = true
+		_art_placeholder.visible = false
 	else:
 		_art_rect.visible = false
 		_art_placeholder.color = school_col.darkened(0.35)
@@ -238,7 +233,6 @@ func setup(def: CardDefinition, copies: int, deck_full: bool) -> void:
 		_spell_label.text = tr("UI_INSPECT_NO_SPELL").strip_edges()
 
 	update_deck_state(copies, deck_full)
-
 
 func update_deck_state(copies: int, deck_full: bool) -> void:
 	if not _built:

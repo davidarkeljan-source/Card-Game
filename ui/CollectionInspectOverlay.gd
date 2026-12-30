@@ -576,29 +576,17 @@ func show_character(char_def: CharacterDefinition, filtered_list: Array, index: 
 	character_opened.emit(char_def.id)
 
 
-func _format_spell_block(sp: SpellDefinition, caster_tags: Array[String]) -> String:
+func _format_spell_block(sp: SpellDefinition, tags: Array[String]) -> String:
+	var sp_school: String = tr(SchoolMeta.get_name_key(sp.school))
 	var cd_str: String = tr_n("PLURAL_TURNS", "PLURAL_TURNS", sp.cooldown_turns) % sp.cooldown_turns
 	var p0: int = sp.compute_power(0)
 	var p1: int = sp.compute_power(1)
 	var p2: int = sp.compute_power(2)
 	var p3: int = sp.compute_power(3)
-	var has_spell_rush: bool = TraitRegistry.has_family(caster_tags, "spell_rush")
-	if has_spell_rush:
-		return tr("UI_INSPECT_SPELL") % [
-			tr(sp.name_key),
-			sp.mana_cost,
-			cd_str,
-			tr(SchoolMeta.get_name_key(sp.school)),
-			p0, p1, p2, p3
-		]
-	return tr("UI_INSPECT_SPELL_DELAYED") % [
-		tr(sp.name_key),
-		sp.mana_cost,
-		cd_str,
-		tr(SchoolMeta.get_name_key(sp.school)),
-		p1, p2, p3
-	]
-
+	var has_quick: bool = TraitRegistry.has_family(tags, "spell_rush") or TraitRegistry.has_family(tags, "rush_spell") or TraitRegistry.has_family(tags, "quickcast")
+	if has_quick:
+		return (tr("UI_INSPECT_SPELL") % [tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2, p3]).strip_edges()
+	return (tr("UI_INSPECT_SPELL_DELAYED") % [tr(sp.name_key), sp.mana_cost, cd_str, sp_school, p0, p1, p2]).strip_edges()
 
 func _rebuild_spell_escalation_table(sp: SpellDefinition) -> void:
 	_escalation_title_label.text = tr("UI_COL_ESCALATION_TITLE")
