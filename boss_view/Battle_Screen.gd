@@ -232,7 +232,8 @@ func _start_campaign_battle() -> void:
 	GameData.ensure_loaded()
 	current_boss = GameDirector.get_current_boss()
 
-	var config := BattleConfig.new()
+	var loaded_cfg: BattleConfig = load("res://data/default_battle_config.tres") as BattleConfig
+	var config: BattleConfig = loaded_cfg if loaded_cfg != null else BattleConfig.new()
 	var player_deck: Array[CardDefinition] = SaveManager.build_player_deck()
 	var enemy_deck: Array[CardDefinition] = GameData.build_boss_deck(current_boss)
 	if enemy_deck.is_empty():
@@ -276,7 +277,6 @@ func _start_campaign_battle() -> void:
 	if _is_exiting or not is_inside_tree():
 		return
 	_check_battle_completion()
-
 
 func _on_player_end_turn() -> void:
 	if (

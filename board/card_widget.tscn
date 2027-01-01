@@ -2,15 +2,54 @@
 
 [ext_resource type="Script" uid="uid://cf4wjpjyvw7yy" path="res://board/Card_Widget.gd" id="1_6ed4y"]
 
-[node name="CardWidget" type="PanelContainer" unique_id=1511466067]
+[node name="CardWidget" type="PanelContainer"]
 custom_minimum_size = Vector2(190, 278)
-offset_right = 40.0
-offset_bottom = 40.0
+offset_right = 190.0
+offset_bottom = 278.0
+mouse_filter = 0
 script = ExtResource("1_6ed4y")
 
-[node name="Label" type="Label" parent="." unique_id=1540558589]
+[node name="Label" type="Label" parent="."]
+visible = false
 custom_minimum_size = Vector2(110, 0)
 layout_mode = 2
+mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
+
+[node name="MainVBox" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="TopHBox" type="HBoxContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ArtPanel" type="PanelContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="SchoolLabel" type="Label" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="TraitsLabel" type="Label" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="SpellPanel" type="PanelContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2

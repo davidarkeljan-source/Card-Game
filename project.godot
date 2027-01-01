@@ -85,6 +85,10 @@ window/stretch/aspect="expand"
 
 enabled=PackedStringArray("res://addons/dialogic/plugin.cfg", "res://addons/gut/plugin.cfg")
 
+[gui]
+
+theme/custom="res://ui/main_theme.tres"
+
 [input]
 
 dialogic_default_action={

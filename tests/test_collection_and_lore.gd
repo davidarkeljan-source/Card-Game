@@ -74,3 +74,27 @@ func test_lore_evaluator_unlock_and_unread_tracking() -> void:
 
 	SaveManager.restore(prev_snap)
 	SaveManager.save_game()
+
+func test_lore_graph_and_deck_slots() -> void:
+	GameData.ensure_loaded()
+	var prev_snap: Dictionary = SaveManager.snapshot()
+
+	var chars: Array[CharacterDefinition] = []
+	for cid in GameData.characters.keys():
+		var ch: CharacterDefinition = GameData.get_character(str(cid))
+		if ch != null:
+			chars.append(ch)
+
+	var issues: Array[String] = LoreEvaluator.validate_graph(chars)
+	assert_eq(issues.size(), 0, "Граф сюжета не содержит циклов и битых ссылок")
+
+	var first_id: String = str(GameData.creatures.keys()[0])
+	SaveManager.set_deck_copies(first_id, 2)
+	assert_true(SaveManager.switch_deck_slot(1), "Переключение на слот колоды 1")
+	SaveManager.set_deck_copies(first_id, 0)
+	assert_eq(SaveManager.get_deck_copies(first_id), 0, "Слот 1 хранит свои копии")
+	assert_true(SaveManager.switch_deck_slot(0), "Возврат на слот колоды 0")
+	assert_eq(SaveManager.get_deck_copies(first_id), 2, "Слот 0 сохранил свои копии")
+
+	SaveManager.restore(prev_snap)
+	SaveManager.save_game()

@@ -7,6 +7,7 @@ const CURRENT_VERSION: int = 1
 const MIN_DECK_SIZE: int = 20
 const MAX_DECK_SIZE: int = 25
 const MAX_COPIES_PER_CREATURE: int = 2
+const MAX_DECK_SLOTS: int = 3
 const DEFAULT_ENV_ID: String = "ENV_WRATH_ARENA"
 const SUPPORTED_LOCALES: Array[String] = ["ru", "en", "fr"]
 const STARTER_CREATURE_IDS: Array[String] = ["CARD_01", "CARD_11", "CARD_12", "CARD_17", "CARD_22"]
@@ -35,6 +36,8 @@ const LEGACY_ENV_IDS: Dictionary = {
 
 var locale: String = "ru"
 var owned_creatures: Dictionary = {}
+var decks: Array[Dictionary] = []
+var active_deck_index: int = 0
 var unlocked_env_ids: Array[String] = []
 var equipped_env_id: String = DEFAULT_ENV_ID
 var defeated_bosses: Array[String] = []
@@ -98,17 +101,70 @@ func _normalize_env_id(raw_id: String) -> String:
 	return str(LEGACY_ENV_IDS.get(raw_id, raw_id))
 
 
+func _ensure_deck_slots_initialized() -> void:
+	GameData.ensure_loaded()
+	var starters: Array[String] = get_starter_creature_ids()
+	var fallback_copies: Dictionary = {}
+	for cid in GameData.creatures.keys():
+		var cid_str: String = str(cid)
+		var entry: Dictionary = owned_creatures.get(cid_str, {}) as Dictionary
+		var default_c: int = MAX_COPIES_PER_CREATURE if starters.has(cid_str) else 0
+		fallback_copies[cid_str] = clampi(int(entry.get("deck_copies", default_c)), 0, MAX_COPIES_PER_CREATURE)
+
+	var normalized: Array[Dictionary] = []
+	for i in range(MAX_DECK_SLOTS):
+		var src: Dictionary = decks[i] if i < decks.size() else {}
+		var slot_name: String = str(src.get("name", "Deck %d" % (i + 1)))
+		var src_cards: Dictionary = src.get("cards", {}) as Dictionary if typeof(src.get("cards", {})) == TYPE_DICTIONARY else {}
+		var cards_map: Dictionary = {}
+		for cid in GameData.creatures.keys():
+			var cid_str: String = str(cid)
+			if i == 0 and src_cards.is_empty():
+				cards_map[cid_str] = int(fallback_copies.get(cid_str, 0))
+			else:
+				cards_map[cid_str] = clampi(int(src_cards.get(cid_str, 0)), 0, MAX_COPIES_PER_CREATURE)
+		normalized.append({
+			"name": slot_name,
+			"cards": cards_map
+		})
+
+	decks = normalized
+	active_deck_index = clampi(active_deck_index, 0, MAX_DECK_SLOTS - 1)
+	_sync_owned_from_active_deck()
+
+
+func _sync_owned_from_active_deck() -> void:
+	var active_cards: Dictionary = decks[active_deck_index].get("cards", {}) as Dictionary
+	for cid in GameData.creatures.keys():
+		var cid_str: String = str(cid)
+		var entry: Dictionary = ensure_creature_entry(cid_str)
+		entry["deck_copies"] = clampi(int(active_cards.get(cid_str, 0)), 0, MAX_COPIES_PER_CREATURE)
+
+
+func switch_deck_slot(index: int) -> bool:
+	if index < 0 or index >= MAX_DECK_SLOTS:
+		return false
+	_ensure_deck_slots_initialized()
+	active_deck_index = index
+	_sync_owned_from_active_deck()
+	save_game()
+	return true
+
+
 func reset_to_new_game() -> void:
 	GameData.ensure_loaded()
 	var starters: Array[String] = get_starter_creature_ids()
 	var start_env: String = _resolve_default_env_id()
 	owned_creatures.clear()
+	decks.clear()
+	active_deck_index = 0
 	for cid in GameData.creatures.keys():
 		var cid_str: String = str(cid)
 		var is_starter: bool = starters.has(cid_str)
 		owned_creatures[cid_str] = {
 			"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0
 		}
+	_ensure_deck_slots_initialized()
 	unlocked_env_ids = [start_env]
 	equipped_env_id = start_env
 	defeated_bosses.clear()
@@ -168,9 +224,12 @@ func set_deck_copies(creature_id: String, copies: int) -> bool:
 	GameData.ensure_loaded()
 	if not GameData.creatures.has(creature_id):
 		return false
+	_ensure_deck_slots_initialized()
 	var entry: Dictionary = ensure_creature_entry(creature_id)
 	var clamped: int = clampi(copies, 0, MAX_COPIES_PER_CREATURE)
 	entry["deck_copies"] = clamped
+	var active_cards: Dictionary = decks[active_deck_index].get("cards", {}) as Dictionary
+	active_cards[creature_id] = clamped
 	save_game()
 	return true
 
@@ -219,10 +278,13 @@ func _make_custom_card_def(base_def: CardDefinition) -> CardDefinition:
 
 
 func snapshot() -> Dictionary:
+	_ensure_deck_slots_initialized()
 	return {
 		"save_version": CURRENT_VERSION,
 		"locale": locale,
 		"owned_creatures": owned_creatures.duplicate(true),
+		"decks": decks.duplicate(true),
+		"active_deck_index": active_deck_index,
 		"unlocked_env_ids": unlocked_env_ids.duplicate(),
 		"equipped_env_id": equipped_env_id,
 		"defeated_bosses": defeated_bosses.duplicate(),
@@ -308,6 +370,30 @@ func restore(data: Dictionary) -> bool:
 			owned_creatures[cid_str] = {
 				"deck_copies": MAX_COPIES_PER_CREATURE if is_starter else 0
 			}
+
+	decks.clear()
+	var raw_decks: Variant = data.get("decks", [])
+	if typeof(raw_decks) == TYPE_ARRAY:
+		for d_item in raw_decks as Array:
+			if typeof(d_item) != TYPE_DICTIONARY:
+				continue
+			var d_dict: Dictionary = d_item as Dictionary
+			var d_name: String = str(d_dict.get("name", "Deck"))
+			var raw_cards: Variant = d_dict.get("cards", {})
+			var clean_cards: Dictionary = {}
+			if typeof(raw_cards) == TYPE_DICTIONARY:
+				var c_dict: Dictionary = raw_cards as Dictionary
+				for cid in c_dict.keys():
+					var norm_cid: String = _normalize_creature_id(str(cid))
+					if GameData.creatures.has(norm_cid):
+						clean_cards[norm_cid] = clampi(int(c_dict[cid]), 0, MAX_COPIES_PER_CREATURE)
+			decks.append({
+				"name": d_name,
+				"cards": clean_cards
+			})
+
+	active_deck_index = clampi(int(data.get("active_deck_index", 0)), 0, MAX_DECK_SLOTS - 1)
+	_ensure_deck_slots_initialized()
 	return true
 
 
