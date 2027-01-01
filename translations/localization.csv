@@ -429,3 +429,5 @@ UI_COL_LORE_EMPTY,,"Пока нет открытых записей сюжета
 UI_COL_SCHOOLS_FILTER_TITLE,,"Школа","School","École"
 UI_COL_CHAR_INFO_HEADER,,"%s\n%s\nРоль: %s | Статус: %s","%s\n%s\nRole: %s | Status: %s","%s\n%s\nRôle : %s | Statut : %s"
 UI_COL_ROLE_NPC,,"Персонаж","Character","Personnage"
+LOG_ENV_EXPIRED,,"Окружение «%s» рассеялось.","Environment ""%s"" expired.","L'environnement « %s » s'est dissipé."
+LOG_ENV_HALF_CLEANSED,,"Окружение «%s» очищено с половины стола.","Environment ""%s"" was cleansed from a half of the board.","L'environnement « %s » a été purifié d'une moitié du plateau."

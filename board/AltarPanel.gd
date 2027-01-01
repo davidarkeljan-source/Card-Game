@@ -8,8 +8,6 @@ const ENV_ART_EXTENSIONS: Array[String] = ["png", "webp", "jpg"]
 const SQUARE_SIZE: float = 190.0
 const MARGIN: float = 16.0
 
-static var _env_art_cache: Dictionary = {}
-
 var _ui_built: bool = false
 var _can_activate: bool = false
 var _style: StyleBoxFlat
@@ -201,17 +199,12 @@ static func resolve_env_texture(env_id: String, active_variant: bool) -> Texture
 	if env_id == "":
 		return null
 	var suffix: String = "_active" if active_variant else ""
-	var cache_key: String = env_id + suffix
-	if _env_art_cache.has(cache_key):
-		return _env_art_cache[cache_key] as Texture2D
-	var resolved: Texture2D = null
 	for ext in ENV_ART_EXTENSIONS:
 		var candidate: String = "%s%s%s.%s" % [ENV_ART_DIR, env_id, suffix, ext]
-		if ResourceLoader.exists(candidate):
-			resolved = load(candidate) as Texture2D
-			break
-	_env_art_cache[cache_key] = resolved
-	return resolved
+		var resolved: Texture2D = AssetCache.get_texture(candidate, true)
+		if resolved != null:
+			return resolved
+	return null
 
 
 static func _make_box(bg: Color, border: Color, border_w: int, radius: int) -> StyleBoxFlat:

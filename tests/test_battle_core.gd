@@ -895,3 +895,307 @@ func test_save_manager_legacy_migration_and_card_inspect_popup() -> void:
 	popup.show_creature(quick_def, "bolt")
 	assert_true(popup.details_label.text.contains("2"), "CardInspectPopup для spell_rush содержит p0 = 2")
 	assert_true(popup.details_label.text.contains("5"), "CardInspectPopup для spell_rush содержит p3 = 5")
+
+func _assert_visual_state_matches(v_state: BattleState, s_state: BattleState, ctx: String) -> void:
+	assert_eq(v_state.turn_number, s_state.turn_number, "%s: turn_number" % ctx)
+	assert_eq(v_state.player_turns_taken, s_state.player_turns_taken, "%s: player_turns_taken" % ctx)
+	assert_eq(v_state.enemy_turns_taken, s_state.enemy_turns_taken, "%s: enemy_turns_taken" % ctx)
+	assert_eq(v_state.is_player_turn, s_state.is_player_turn, "%s: is_player_turn" % ctx)
+	assert_eq(v_state.game_over, s_state.game_over, "%s: game_over" % ctx)
+	assert_eq(v_state.player_won, s_state.player_won, "%s: player_won" % ctx)
+
+	assert_eq(v_state.player_hp, s_state.player_hp, "%s: player_hp" % ctx)
+	assert_eq(v_state.player_max_hp, s_state.player_max_hp, "%s: player_max_hp" % ctx)
+	assert_eq(v_state.player_armor, s_state.player_armor, "%s: player_armor" % ctx)
+	assert_eq(v_state.enemy_hp, s_state.enemy_hp, "%s: enemy_hp" % ctx)
+	assert_eq(v_state.enemy_max_hp, s_state.enemy_max_hp, "%s: enemy_max_hp" % ctx)
+	assert_eq(v_state.enemy_armor, s_state.enemy_armor, "%s: enemy_armor" % ctx)
+
+	assert_eq(v_state.player_mana, s_state.player_mana, "%s: player_mana" % ctx)
+	assert_eq(v_state.player_max_mana, s_state.player_max_mana, "%s: player_max_mana" % ctx)
+	assert_eq(v_state.player_locked_mana, s_state.player_locked_mana, "%s: player_locked_mana" % ctx)
+	assert_eq(v_state.enemy_mana, s_state.enemy_mana, "%s: enemy_mana" % ctx)
+	assert_eq(v_state.enemy_max_mana, s_state.enemy_max_mana, "%s: enemy_max_mana" % ctx)
+	assert_eq(v_state.enemy_locked_mana, s_state.enemy_locked_mana, "%s: enemy_locked_mana" % ctx)
+
+	assert_eq(v_state.cards_played_this_turn, s_state.cards_played_this_turn, "%s: cards_played_this_turn" % ctx)
+	assert_eq(v_state.spells_cast_this_turn, s_state.spells_cast_this_turn, "%s: spells_cast_this_turn" % ctx)
+	assert_eq(v_state.next_instance_id, s_state.next_instance_id, "%s: next_instance_id" % ctx)
+
+	var pile_names: Array[String] = ["player_deck", "player_discard", "enemy_deck", "enemy_discard"]
+	var v_piles: Array = [v_state.player_deck, v_state.player_discard, v_state.enemy_deck, v_state.enemy_discard]
+	var s_piles: Array = [s_state.player_deck, s_state.player_discard, s_state.enemy_deck, s_state.enemy_discard]
+	for p_idx in range(pile_names.size()):
+		var v_ids: Array[String] = []
+		var s_ids: Array[String] = []
+		for def_v: CardDefinition in v_piles[p_idx]:
+			v_ids.append(def_v.id if def_v != null else "")
+		for def_s: CardDefinition in s_piles[p_idx]:
+			s_ids.append(def_s.id if def_s != null else "")
+		v_ids.sort()
+		s_ids.sort()
+		assert_eq(v_ids, s_ids, "%s: %s (multiset)" % [ctx, pile_names[p_idx]])
+
+	var hand_names: Array[String] = ["player_hand", "enemy_hand"]
+	var v_hands: Array = [v_state.player_hand, v_state.enemy_hand]
+	var s_hands: Array = [s_state.player_hand, s_state.enemy_hand]
+	for h_idx in range(hand_names.size()):
+		var vh: Array[CardInstance] = v_hands[h_idx]
+		var sh: Array[CardInstance] = s_hands[h_idx]
+		assert_eq(vh.size(), sh.size(), "%s: %s size" % [ctx, hand_names[h_idx]])
+		if vh.size() != sh.size():
+			continue
+		for i in range(sh.size()):
+			var vc: CardInstance = vh[i]
+			var sc: CardInstance = sh[i]
+			assert_eq(vc != null, sc != null, "%s: %s[%d] nullness" % [ctx, hand_names[h_idx], i])
+			if vc == null or sc == null:
+				continue
+			assert_eq(vc.instance_id, sc.instance_id, "%s: %s[%d].instance_id" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.get_definition_id(), sc.get_definition_id(), "%s: %s[%d].def_id" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.current_mana_cost, sc.current_mana_cost, "%s: %s[%d].mana" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.current_attack, sc.current_attack, "%s: %s[%d].atk" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.current_health, sc.current_health, "%s: %s[%d].hp" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.max_health, sc.max_health, "%s: %s[%d].max_hp" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.is_corrupted, sc.is_corrupted, "%s: %s[%d].is_corrupted" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.is_infused, sc.is_infused, "%s: %s[%d].is_infused" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.infuse_progress, sc.infuse_progress, "%s: %s[%d].infuse_progress" % [ctx, hand_names[h_idx], i])
+			assert_eq(vc.is_curse, sc.is_curse, "%s: %s[%d].is_curse" % [ctx, hand_names[h_idx], i])
+			var v_sp: String = vc.bound_spell.id if vc.bound_spell != null else ""
+			var s_sp: String = sc.bound_spell.id if sc.bound_spell != null else ""
+			assert_eq(v_sp, s_sp, "%s: %s[%d].bound_spell" % [ctx, hand_names[h_idx], i])
+
+	var board_names: Array[String] = ["player_board", "enemy_board"]
+	var v_boards: Array = [v_state.player_board, v_state.enemy_board]
+	var s_boards: Array = [s_state.player_board, s_state.enemy_board]
+	for b_idx in range(board_names.size()):
+		var vb: Array[CardInstance] = v_boards[b_idx]
+		var sb: Array[CardInstance] = s_boards[b_idx]
+		assert_eq(vb.size(), sb.size(), "%s: %s size" % [ctx, board_names[b_idx]])
+		if vb.size() != sb.size():
+			continue
+		for i in range(sb.size()):
+			var vu: CardInstance = vb[i]
+			var su: CardInstance = sb[i]
+			assert_eq(vu != null, su != null, "%s: %s[%d] nullness" % [ctx, board_names[b_idx], i])
+			if vu == null or su == null:
+				continue
+			assert_eq(vu.instance_id, su.instance_id, "%s: %s[%d].instance_id" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.get_definition_id(), su.get_definition_id(), "%s: %s[%d].def_id" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.current_attack, su.current_attack, "%s: %s[%d].atk" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.current_health, su.current_health, "%s: %s[%d].hp" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.max_health, su.max_health, "%s: %s[%d].max_hp" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.turns_on_board, su.turns_on_board, "%s: %s[%d].turns_on_board" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.actions_left, su.actions_left, "%s: %s[%d].actions_left" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.stun_turns_left, su.stun_turns_left, "%s: %s[%d].stun_turns_left" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.spell_cooldown_left, su.spell_cooldown_left, "%s: %s[%d].spell_cooldown_left" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.has_divine_shield, su.has_divine_shield, "%s: %s[%d].has_divine_shield" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.has_stealth, su.has_stealth, "%s: %s[%d].has_stealth" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.has_reborn, su.has_reborn, "%s: %s[%d].has_reborn" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.reborn_used, su.reborn_used, "%s: %s[%d].reborn_used" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.dormant_turns_left, su.dormant_turns_left, "%s: %s[%d].dormant_turns_left" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.frenzy_triggered, su.frenzy_triggered, "%s: %s[%d].frenzy_triggered" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.fire_mage_charging, su.fire_mage_charging, "%s: %s[%d].fire_mage_charging" % [ctx, board_names[b_idx], i])
+			assert_eq(vu.fire_mage_spent, su.fire_mage_spent, "%s: %s[%d].fire_mage_spent" % [ctx, board_names[b_idx], i])
+			var v_bsp: String = vu.bound_spell.id if vu.bound_spell != null else ""
+			var s_bsp: String = su.bound_spell.id if su.bound_spell != null else ""
+			assert_eq(v_bsp, s_bsp, "%s: %s[%d].bound_spell" % [ctx, board_names[b_idx], i])
+			var v_tags: Array[String] = vu.active_tags.duplicate()
+			var s_tags: Array[String] = su.active_tags.duplicate()
+			v_tags.sort()
+			s_tags.sort()
+			assert_eq(v_tags, s_tags, "%s: %s[%d].active_tags" % [ctx, board_names[b_idx], i])
+
+	var env_names: Array[String] = ["player_prepared_env", "enemy_prepared_env", "player_half_env", "enemy_half_env"]
+	var v_envs: Array[ZoneEffect] = [v_state.player_prepared_env, v_state.enemy_prepared_env, v_state.player_half_env, v_state.enemy_half_env]
+	var s_envs: Array[ZoneEffect] = [s_state.player_prepared_env, s_state.enemy_prepared_env, s_state.player_half_env, s_state.enemy_half_env]
+	for e_idx in range(env_names.size()):
+		var ve: ZoneEffect = v_envs[e_idx]
+		var se: ZoneEffect = s_envs[e_idx]
+		assert_eq(ve != null, se != null, "%s: %s nullness" % [ctx, env_names[e_idx]])
+		if ve == null or se == null:
+			continue
+		assert_eq(ve.id, se.id, "%s: %s.id" % [ctx, env_names[e_idx]])
+		assert_eq(ve.owner_is_player, se.owner_is_player, "%s: %s.owner_is_player" % [ctx, env_names[e_idx]])
+		assert_eq(ve.remaining_turns, se.remaining_turns, "%s: %s.remaining_turns" % [ctx, env_names[e_idx]])
+		assert_eq(ve.current_progress, se.current_progress, "%s: %s.current_progress" % [ctx, env_names[e_idx]])
+		
+func _run_scripted_player_turn(sys: ActionSystem) -> void:
+	var st: BattleState = sys.state
+	if st.game_over:
+		return
+	if st.player_prepared_env != null and st.player_prepared_env.is_ready_to_activate():
+		sys.activate_prepared_environment(true)
+
+	var safety_plays: int = 0
+	while not st.game_over and safety_plays < 12:
+		safety_plays += 1
+		var played: bool = false
+		for h_idx in range(st.player_hand.size()):
+			var card: CardInstance = st.player_hand[h_idx]
+			if card == null or card.current_mana_cost > st.player_mana:
+				continue
+			var chosen_slot: int = -1
+			if card.has_magnetic():
+				for s_idx in range(st.player_board.size()):
+					if st.player_board[s_idx] != null and not st.player_board[s_idx].is_dormant():
+						chosen_slot = s_idx
+						break
+			if chosen_slot == -1:
+				for s_idx in range(st.player_board.size()):
+					if st.player_board[s_idx] == null:
+						chosen_slot = s_idx
+						break
+			if chosen_slot != -1 and sys.play_creature(true, h_idx, chosen_slot):
+				played = true
+				break
+		if not played:
+			break
+
+	for s_idx in range(st.player_board.size()):
+		if st.game_over:
+			break
+		var caster: CardInstance = st.player_board[s_idx]
+		if caster == null or not sys.can_unit_cast_spell(caster, st.player_mana):
+			continue
+		var sp: SpellDefinition = caster.bound_spell
+		var target_id: int = -999
+		match sp.target_type:
+			SpellDefinition.TargetType.NONE, SpellDefinition.TargetType.ALL_ENEMIES, SpellDefinition.TargetType.ENEMY_HERO:
+				target_id = -1
+			SpellDefinition.TargetType.ALLY_UNIT:
+				for ally: CardInstance in st.player_board:
+					if ally != null and not ally.is_dormant():
+						target_id = ally.instance_id
+						break
+			SpellDefinition.TargetType.ENEMY_UNIT, SpellDefinition.TargetType.ANY_UNIT:
+				for enemy: CardInstance in st.enemy_board:
+					if enemy != null and not enemy.is_dormant() and not enemy.has_stealth and not enemy.has_elusive():
+						target_id = enemy.instance_id
+						break
+				if target_id == -999 and sp.target_type == SpellDefinition.TargetType.ENEMY_UNIT and sp.effect_type != SpellDefinition.EffectType.STUN_CONTROL:
+					target_id = -1
+		if target_id != -999:
+			sys.cast_unit_spell(true, s_idx, target_id)
+
+	for s_idx in range(st.player_board.size()):
+		if st.game_over:
+			break
+		var attacker: CardInstance = st.player_board[s_idx]
+		if attacker == null or attacker.actions_left <= 0 or attacker.is_stunned or attacker.is_dormant() or attacker.current_attack <= 0:
+			continue
+		var taunt_slot: int = -1
+		var first_valid_slot: int = -1
+		for e_idx in range(st.enemy_board.size()):
+			var defender: CardInstance = st.enemy_board[e_idx]
+			if defender == null or defender.is_dormant() or defender.has_stealth:
+				continue
+			if first_valid_slot == -1:
+				first_valid_slot = e_idx
+			if defender.has_taunt() and taunt_slot == -1:
+				taunt_slot = e_idx
+		if taunt_slot != -1:
+			sys.attack(true, s_idx, taunt_slot)
+		elif first_valid_slot != -1:
+			sys.attack(true, s_idx, first_valid_slot)
+		elif not (attacker.turns_on_board == 0 and attacker.has_rush() and not attacker.has_charge()):
+			sys.attack(true, s_idx, -1)
+			
+func test_visual_state_matches_battle_state_seeded() -> void:
+	GameData.ensure_loaded()
+	var pool: Array[CardDefinition] = []
+	for idx in range(1, 36):
+		var def: CardDefinition = GameData.get_creature("CARD_%02d" % idx)
+		if def != null:
+			pool.append(def)
+	assert_true(pool.size() >= 12, "Загружен пул существ CARD_01..CARD_35 для проверки синхронности")
+
+	var seeds: Array[int] = [101, 202, 303]
+	var env_wrath: ZoneEffect = GameData.get_environment("ENV_WRATH_ARENA")
+	var env_wing: ZoneEffect = GameData.get_environment("ENV_WING_HEAT")
+
+	for seed_val: int in seeds:
+		var cfg := BattleConfig.new()
+		cfg.start_mana = 2
+		cfg.player_start_hp = 30
+		var p_deck: Array[CardDefinition] = []
+		var e_deck: Array[CardDefinition] = []
+		for i in range(12):
+			p_deck.append(pool[(i * 3 + seed_val) % pool.size()])
+			e_deck.append(pool[(i * 5 + seed_val + 1) % pool.size()])
+		p_deck.append(ActionSystem.create_soul_agony_trap_def(1))
+		e_deck.append(ActionSystem.create_soul_agony_trap_def(1))
+
+		var st := BattleState.new()
+		st.setup(cfg, p_deck, e_deck, 30, seed_val)
+		if env_wrath != null:
+			st.player_prepared_env = env_wrath.clone_runtime()
+		if env_wing != null:
+			st.enemy_prepared_env = env_wing.clone_runtime()
+
+		var sys := ActionSystem.new(st)
+		var v_state: BattleState = sys.state.clone()
+
+		for _d in range(cfg.start_hand_size):
+			sys.draw_card(true)
+			sys.draw_card(false)
+		var init_cmds: Array[VisualCommand] = sys.pop_commands()
+		for cmd: VisualCommand in init_cmds:
+			VisualStateApplier.apply_command_to_state(v_state, cmd)
+		_assert_visual_state_matches(v_state, sys.state, "seed=%d init" % seed_val)
+
+		for turn_idx in range(1, 13):
+			if sys.state.game_over:
+				break
+
+			sys.start_turn(true)
+			var p_start_cmds: Array[VisualCommand] = sys.pop_commands()
+			for cmd: VisualCommand in p_start_cmds:
+				VisualStateApplier.apply_command_to_state(v_state, cmd)
+			if sys.state.game_over:
+				assert_eq(v_state.game_over, true, "seed=%d turn=%d p_start game_over" % [seed_val, turn_idx])
+				assert_eq(v_state.player_won, sys.state.player_won, "seed=%d turn=%d p_start player_won" % [seed_val, turn_idx])
+				assert_eq(v_state.player_hp, sys.state.player_hp, "seed=%d turn=%d p_start player_hp" % [seed_val, turn_idx])
+				assert_eq(v_state.enemy_hp, sys.state.enemy_hp, "seed=%d turn=%d p_start enemy_hp" % [seed_val, turn_idx])
+				break
+			_assert_visual_state_matches(v_state, sys.state, "seed=%d turn=%d p_start" % [seed_val, turn_idx])
+
+			_run_scripted_player_turn(sys)
+			var p_play_cmds: Array[VisualCommand] = sys.pop_commands()
+			for cmd: VisualCommand in p_play_cmds:
+				VisualStateApplier.apply_command_to_state(v_state, cmd)
+			_assert_visual_state_matches(v_state, sys.state, "seed=%d turn=%d p_play" % [seed_val, turn_idx])
+			if sys.state.game_over:
+				break
+
+			sys.end_turn(true)
+			var p_end_cmds: Array[VisualCommand] = sys.pop_commands()
+			for cmd: VisualCommand in p_end_cmds:
+				VisualStateApplier.apply_command_to_state(v_state, cmd)
+			_assert_visual_state_matches(v_state, sys.state, "seed=%d turn=%d p_end" % [seed_val, turn_idx])
+
+			sys.start_turn(false)
+			var e_start_cmds: Array[VisualCommand] = sys.pop_commands()
+			for cmd: VisualCommand in e_start_cmds:
+				VisualStateApplier.apply_command_to_state(v_state, cmd)
+			if sys.state.game_over:
+				assert_eq(v_state.game_over, true, "seed=%d turn=%d e_start game_over" % [seed_val, turn_idx])
+				assert_eq(v_state.player_won, sys.state.player_won, "seed=%d turn=%d e_start player_won" % [seed_val, turn_idx])
+				assert_eq(v_state.player_hp, sys.state.player_hp, "seed=%d turn=%d e_start player_hp" % [seed_val, turn_idx])
+				assert_eq(v_state.enemy_hp, sys.state.enemy_hp, "seed=%d turn=%d e_start enemy_hp" % [seed_val, turn_idx])
+				break
+			_assert_visual_state_matches(v_state, sys.state, "seed=%d turn=%d e_start" % [seed_val, turn_idx])
+
+			EnemyAI.execute_turn(sys)
+			var e_play_cmds: Array[VisualCommand] = sys.pop_commands()
+			for cmd: VisualCommand in e_play_cmds:
+				VisualStateApplier.apply_command_to_state(v_state, cmd)
+			_assert_visual_state_matches(v_state, sys.state, "seed=%d turn=%d e_play" % [seed_val, turn_idx])
+			if sys.state.game_over:
+				break
+
+			sys.end_turn(false)
+			var e_end_cmds: Array[VisualCommand] = sys.pop_commands()
+			for cmd: VisualCommand in e_end_cmds:
+				VisualStateApplier.apply_command_to_state(v_state, cmd)
+			_assert_visual_state_matches(v_state, sys.state, "seed=%d turn=%d e_end" % [seed_val, turn_idx])

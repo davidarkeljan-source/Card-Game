@@ -7,8 +7,6 @@ signal card_double_clicked(widget: CardWidget)
 const CARD_ART_DIR: String = "res://assets/cards/"
 const ART_EXTENSIONS: Array[String] = ["png", "webp", "jpg"]
 
-static var _art_cache: Dictionary = {}
-
 var hand_index: int = 0
 var card: CardInstance = null
 var is_selected: bool = false
@@ -348,23 +346,19 @@ func setup_card(p_index: int, p_card: CardInstance) -> void:
 static func _resolve_card_texture(def: CardDefinition) -> Texture2D:
 	if def == null:
 		return null
-	var cache_key: String = "%s|%s" % [def.id, def.art_path]
-	if _art_cache.has(cache_key):
-		return _art_cache[cache_key] as Texture2D
 
-	var resolved: Texture2D = null
-	if def.art_path != "" and ResourceLoader.exists(def.art_path):
-		resolved = load(def.art_path) as Texture2D
+	var resolved: Texture2D = AssetCache.get_texture(def.art_path)
+	if resolved != null:
+		return resolved
 
-	if resolved == null and def.id != "":
+	if def.id != "":
 		for ext in ART_EXTENSIONS:
 			var candidate: String = "%s%s.%s" % [CARD_ART_DIR, def.id, ext]
-			if ResourceLoader.exists(candidate):
-				resolved = load(candidate) as Texture2D
-				break
+			resolved = AssetCache.get_texture(candidate)
+			if resolved != null:
+				return resolved
 
-	_art_cache[cache_key] = resolved
-	return resolved
+	return null
 
 
 func _format_compact_spell(spell_name: String, mana_cost: int) -> String:

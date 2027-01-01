@@ -176,11 +176,6 @@ static func _apply_turn_started(v_state: BattleState, cmd: VisualCommand) -> voi
 	v_state.spells_cast_this_turn = 0
 	_apply_mana_deltas(v_state, cmd.is_player, cmd)
 
-	var opp_board: Array[CardInstance] = v_state.enemy_board if cmd.is_player else v_state.player_board
-	for opp_u: CardInstance in opp_board:
-		if opp_u != null and opp_u.stun_turns_left > 0:
-			opp_u.stun_turns_left -= 1
-
 	var own_board: Array[CardInstance] = v_state.player_board if cmd.is_player else v_state.enemy_board
 	for own_u: CardInstance in own_board:
 		if own_u == null:
@@ -197,7 +192,6 @@ static func _apply_turn_started(v_state: BattleState, cmd: VisualCommand) -> voi
 			own_u.actions_left = 0 if own_u.is_stunned else own_u.get_max_actions_per_turn()
 		if own_u.spell_cooldown_left > 0:
 			own_u.spell_cooldown_left -= 1
-
 
 static func _apply_curse_added(v_state: BattleState, cmd: VisualCommand) -> void:
 	var hand: Array[CardInstance] = v_state.player_hand if cmd.is_player else v_state.enemy_hand
