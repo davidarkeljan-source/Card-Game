@@ -21,6 +21,8 @@ var spell_drop_validator: Callable = Callable()
 var _ui_built: bool = false
 var _last_click_msec: int = 0
 var _panel_style: StyleBoxFlat
+var _frame_style_cache: Dictionary = {}
+var _current_frame_style_key: String = ""
 var _header_label: Label
 var _art_panel: PanelContainer
 var _art_placeholder: ColorRect
@@ -37,6 +39,7 @@ var _spell_btn: Button
 var _cd_wheel_wrap: Control
 var _cd_wheel_rect: TextureRect
 var _cd_wheel_tex: GradientTexture2D
+var _last_cd_ratio: float = -1.0
 var _cd_label: Label
 
 
@@ -366,8 +369,15 @@ func _collect_short_badges(inst: CardInstance) -> Array[String]:
 
 
 func _update_cd_wheel(cd_left: int, cd_max: int) -> void:
+	_cd_label.text = str(cd_left)
 	var ratio: float = clampf(float(cd_left) / float(maxi(1, cd_max)), 0.0, 1.0)
-	var grad := Gradient.new()
+	if is_equal_approx(_last_cd_ratio, ratio):
+		return
+	_last_cd_ratio = ratio
+	var grad: Gradient = _cd_wheel_tex.gradient
+	if grad == null:
+		grad = Gradient.new()
+		_cd_wheel_tex.gradient = grad
 	var cut: float = clampf(ratio, 0.002, 0.998)
 	grad.offsets = PackedFloat32Array([0.0, cut, minf(0.999, cut + 0.001), 1.0])
 	grad.colors = PackedColorArray([
@@ -376,9 +386,6 @@ func _update_cd_wheel(cd_left: int, cd_max: int) -> void:
 		Color(0.14, 0.16, 0.20, 0.85),
 		Color(0.14, 0.16, 0.20, 0.85)
 	])
-	_cd_wheel_tex.gradient = grad
-	_cd_label.text = str(cd_left)
-
 
 func set_highlighted(active: bool) -> void:
 	is_highlighted = active
@@ -393,36 +400,68 @@ func set_valid_drop_target(active: bool) -> void:
 func _apply_frame_style() -> void:
 	if _panel_style == null:
 		return
+	var style_key: String = ""
+	var bg_col: Color
+	var border_col: Color
+	var border_w: int = 2
+
 	if unit == null or unit.creature_def == null:
-		_panel_style.bg_color = Color(0.14, 0.17, 0.18, 0.62)
-		_panel_style.border_color = Color(0.38, 0.92, 0.64, 1.0) if is_valid_drop_target else Color(0.34, 0.38, 0.42, 0.72)
-		_panel_style.set_border_width_all(3 if is_valid_drop_target else 2)
-		return
-
-	_panel_style.bg_color = SchoolMeta.get_color(unit.creature_def.school)
-
-	if is_highlighted:
-		_panel_style.border_color = Color(1.0, 0.52, 0.18, 1.0)
-		_panel_style.set_border_width_all(4)
-	elif is_valid_drop_target:
-		_panel_style.border_color = Color(0.32, 0.96, 0.88, 1.0)
-		_panel_style.set_border_width_all(3)
-	elif unit.is_dormant():
-		_panel_style.border_color = Color(0.42, 0.46, 0.56, 0.82)
-		_panel_style.set_border_width_all(2)
-	elif unit.has_divine_shield:
-		_panel_style.border_color = Color(1.0, 0.88, 0.30, 1.0)
-		_panel_style.set_border_width_all(3)
-	elif unit.has_taunt():
-		_panel_style.border_color = Color(0.45, 0.78, 1.0, 1.0)
-		_panel_style.set_border_width_all(3)
-	elif is_player_side and unit.actions_left > 0 and not unit.is_stunned:
-		_panel_style.border_color = Color(0.44, 0.95, 0.56, 1.0)
-		_panel_style.set_border_width_all(3)
+		style_key = "empty_drop" if is_valid_drop_target else "empty_normal"
+		bg_col = Color(0.14, 0.17, 0.18, 0.62)
+		border_col = Color(0.38, 0.92, 0.64, 1.0) if is_valid_drop_target else Color(0.34, 0.38, 0.42, 0.72)
+		border_w = 3 if is_valid_drop_target else 2
 	else:
-		_panel_style.border_color = Color(0.54, 0.56, 0.60, 0.92)
-		_panel_style.set_border_width_all(2)
+		var school: CardDefinition.School = unit.creature_def.school
+		bg_col = SchoolMeta.get_color(school)
+		var state_name: String = "normal"
+		if is_highlighted:
+			state_name = "highlight"
+			border_col = Color(1.0, 0.52, 0.18, 1.0)
+			border_w = 4
+		elif is_valid_drop_target:
+			state_name = "drop_target"
+			border_col = Color(0.32, 0.96, 0.88, 1.0)
+			border_w = 3
+		elif unit.is_dormant():
+			state_name = "dormant"
+			border_col = Color(0.42, 0.46, 0.56, 0.82)
+			border_w = 2
+		elif unit.has_divine_shield:
+			state_name = "shield"
+			border_col = Color(1.0, 0.88, 0.30, 1.0)
+			border_w = 3
+		elif unit.has_taunt():
+			state_name = "taunt"
+			border_col = Color(0.45, 0.78, 1.0, 1.0)
+			border_w = 3
+		elif is_player_side and unit.actions_left > 0 and not unit.is_stunned:
+			state_name = "ready"
+			border_col = Color(0.44, 0.95, 0.56, 1.0)
+			border_w = 3
+		else:
+			state_name = "normal"
+			border_col = Color(0.54, 0.56, 0.60, 0.92)
+			border_w = 2
+		style_key = "%d:%s" % [int(school), state_name]
 
+	if style_key == _current_frame_style_key:
+		return
+	_current_frame_style_key = style_key
+
+	var cached: StyleBoxFlat = _frame_style_cache.get(style_key, null) as StyleBoxFlat
+	if cached == null:
+		cached = StyleBoxFlat.new()
+		cached.bg_color = bg_col
+		cached.border_color = border_col
+		cached.set_border_width_all(border_w)
+		cached.set_corner_radius_all(10)
+		cached.content_margin_left = 6
+		cached.content_margin_right = 6
+		cached.content_margin_top = 6
+		cached.content_margin_bottom = 6
+		_frame_style_cache[style_key] = cached
+	_panel_style = cached
+	add_theme_stylebox_override("panel", cached)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

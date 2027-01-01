@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode blend_premul_alpha;
 
 uniform vec3 inv_r0 = vec3(1.0, 0.0, 0.0);
 uniform vec3 inv_r1 = vec3(0.0, 1.0, 0.0);
@@ -24,7 +25,7 @@ void fragment() {
 				* smoothstep(0.0, edge, q.y)
 				* smoothstep(0.0, edge, 1.0 - q.y);
 			vec3 tinted = mix(tex.rgb, table_tint.rgb, table_tint.a);
-			COLOR = vec4(tinted, mask);
+			COLOR = vec4(tinted * mask, mask);
 		}
 	}
 }

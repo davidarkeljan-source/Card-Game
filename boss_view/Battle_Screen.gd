@@ -43,7 +43,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	disable_subviewport_input()
-
+	AssetCache.clear_battle_cache()
 
 func _sync_board_vp_update_mode() -> void:
 	if board_vp == null or not is_instance_valid(board_vp):

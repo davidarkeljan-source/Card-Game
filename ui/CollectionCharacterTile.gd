@@ -212,9 +212,7 @@ func setup(char_def: CharacterDefinition) -> void:
 	_unread_label.text = tr("UI_COL_TILE_UNREAD")
 	_unread_badge.visible = is_unread
 
-	var portrait_tex: Texture2D = null
-	if char_def.portrait_path != "" and ResourceLoader.exists(char_def.portrait_path):
-		portrait_tex = load(char_def.portrait_path) as Texture2D
+	var portrait_tex: Texture2D = AssetCache.get_texture(char_def.portrait_path)
 
 	if portrait_tex != null:
 		_portrait_rect.texture = portrait_tex
